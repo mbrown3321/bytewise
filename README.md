@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/mbrown3321/bytewise/actions/workflows/ci.yml/badge.svg)](https://github.com/mbrown3321/bytewise/actions/workflows/ci.yml)
 
+**Live site:** https://bytewise-rouge.vercel.app
+
 Learn computer science and software development fundamentals through short lessons and hands-on exercises that run in your browser. Sign in to save progress, keep a streak, and earn badges.
 
 ## Tracks
