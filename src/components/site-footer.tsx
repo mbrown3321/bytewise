@@ -1,12 +1,11 @@
+import { navLinkClass, REPO_URL } from "@/lib/site";
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+      <div className="container-page flex flex-col gap-2 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Bytewise is built in public, one commit at a time.</p>
-        <a
-          href="https://github.com/mbrown3321/bytewise"
-          className="transition-colors hover:text-foreground"
-        >
+        <a href={REPO_URL} className={navLinkClass}>
           Source on GitHub
         </a>
       </div>

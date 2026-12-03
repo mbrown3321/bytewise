@@ -9,6 +9,7 @@
   --muted: #5b5b66;
   --border: #e4e4e7;
   --surface: #ffffff;
+  /* --accent and --accent-foreground (light and dark) are also hard-coded in app/icon.svg. */
   --accent: #4338ca;
   --accent-foreground: #ffffff;
   --accent-soft: #eef0ff;
@@ -38,6 +39,13 @@
   --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Shared page width and gutter for header, footer, and page sections. */
+@utility container-page {
+  margin-inline: auto;
+  max-width: var(--container-5xl);
+  padding-inline: --spacing(4);
 }
 
 html {

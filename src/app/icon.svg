@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#4338ca"/>
-  <text x="16" y="22.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="19" font-weight="600" fill="#ffffff">b</text>
+  <style>
+    rect { fill: #4338ca; }
+    text { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #a5b4fc; }
+      text { fill: #111133; }
+    }
+  </style>
+  <rect width="32" height="32" rx="7"/>
+  <text x="16" y="22.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="19" font-weight="600">b</text>
 </svg>

@@ -53,7 +53,7 @@ const steps = [
 export default function Home() {
   return (
     <>
-      <section className="mx-auto max-w-5xl px-4 pt-16 pb-14 sm:pt-24">
+      <section className="container-page pt-16 pb-14 sm:pt-24">
         <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted">
           <span aria-hidden className="size-1.5 rounded-full bg-accent" />
           Under construction: lessons are on the way
@@ -79,8 +79,11 @@ export default function Home() {
         aria-labelledby="tracks-heading"
         className="scroll-mt-4 border-t border-border bg-surface"
       >
-        <div className="mx-auto max-w-5xl px-4 py-14">
-          <h2 id="tracks-heading" className="text-2xl font-semibold tracking-tight">
+        <div className="container-page py-14">
+          <h2
+            id="tracks-heading"
+            className="text-2xl font-semibold tracking-tight"
+          >
             Two tracks, one goal
           </h2>
           <p className="mt-2 text-muted">
@@ -113,10 +116,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="how-heading"
-        className="mx-auto max-w-5xl px-4 py-14"
-      >
+      <section aria-labelledby="how-heading" className="container-page py-14">
         <h2 id="how-heading" className="text-2xl font-semibold tracking-tight">
           How it works
         </h2>
