@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
+/* Design tokens. Components use the Tailwind names from @theme below
+   (bg-background, text-muted, border-border, ...) instead of raw colors,
+   so light and dark mode stay in sync. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbfbfa;
+  --foreground: #18181b;
+  --muted: #5b5b66;
+  --border: #e4e4e7;
+  --surface: #ffffff;
+  --accent: #4338ca;
+  --accent-foreground: #ffffff;
+  --accent-soft: #eef0ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0c0c0f;
+    --foreground: #ececef;
+    --muted: #a1a1aa;
+    --border: #27272a;
+    --surface: #141418;
+    --accent: #a5b4fc;
+    --accent-foreground: #111133;
+    --accent-soft: #1c1d36;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light dark;
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
