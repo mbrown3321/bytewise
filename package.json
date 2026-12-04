@@ -9,9 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:db": "supabase test db",
-    "db:types": "supabase gen types typescript > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
-    "typecheck": "next typegen && tsc --noEmit"
+    "test:db": "scripts/supabase.sh test db",
+    "db:types": "scripts/supabase.sh gen types typescript > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "supabase": "scripts/supabase.sh"
   },
   "dependencies": {
     "@mdx-js/mdx": "^3.1.1",
