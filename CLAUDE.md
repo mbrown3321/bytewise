@@ -26,7 +26,7 @@ With everyone using AI for their development workflows, it's easy to let fundame
 
 ### Hooks (`.claude/settings.json`)
 
-- `guard-git.sh` (PreToolUse, Bash): `git commit` runs lint, typecheck, and tests first and is blocked if any fail. The checks cover the whole working tree, unstaged changes included. `git push` always asks the user.
+- `guard-git.sh` (PreToolUse, Bash): `git commit` runs lint, typecheck, and tests first and is blocked if any fail. The checks run in the repository being committed to (the session's cwd, followed through any `cd <dir>` before the commit and `git -C <dir>`; a target the hook can't resolve, like a shell variable, blocks the commit), so commits in agent worktrees under `.claude/worktrees/` are checked too; a worktree without `node_modules` is blocked until you run `npm ci` there. The checks cover the whole working tree, unstaged changes included. `git push` always asks the user.
 - `session-context.sh` (SessionStart): reports unpushed commits (awaiting review) and uncommitted changes.
 
 ## Conventions

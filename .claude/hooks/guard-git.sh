@@ -5,7 +5,9 @@
 # Other commands pass through untouched.
 set -uo pipefail
 
-command=$(jq -r '.tool_input.command // ""')
+input=$(cat)
+command=$(jq -r '.tool_input.command // ""' <<<"$input")
+cwd=$(jq -r '.cwd // ""' <<<"$input")
 
 # Match git as a command word, so "git log --grep=commit" doesn't count.
 runs_git() {
@@ -24,7 +26,38 @@ if runs_git push; then
 fi
 
 if runs_git commit; then
-  cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" || exit 0
+  # Run the checks in the repository being committed to, which may be a
+  # worktree: start from the session's cwd, then follow each `cd <dir>` before
+  # the commit and a `git -C <dir> commit`. If the target can't be resolved
+  # (e.g. it's a shell variable), block rather than skip the checks.
+  unresolved() {
+    echo "Commit blocked: couldn't find the repository from '$1'. Use a literal path, e.g. \`git -C /path/to/worktree commit\`." >&2
+    exit 2
+  }
+  goto() {
+    local quotes="\"'" dir
+    dir=${1//[$quotes]/}
+    cd "${dir/#\~/$HOME}" 2>/dev/null || unresolved "$1"
+  }
+  cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" || unresolved "${cwd:-.}"
+  rest=${command%%git*commit*}
+  cd_re='(^|[;&|(])[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)(.*)'
+  dash_c_re='git[[:space:]]+-C[[:space:]]+([^[:space:];&|]+)[[:space:]]+commit'
+  while [[ $rest =~ $cd_re ]]; do
+    goto "${BASH_REMATCH[2]}"
+    rest=${BASH_REMATCH[3]}
+  done
+  if [[ $command =~ $dash_c_re ]]; then
+    goto "${BASH_REMATCH[1]}"
+  fi
+  repo=$(git rev-parse --show-toplevel 2>/dev/null) || unresolved "$PWD"
+  cd "$repo" || unresolved "$repo"
+
+  if [[ ! -d node_modules ]]; then
+    echo "Commit blocked: $repo has no node_modules, so the checks can't run. Run \`npm ci\` there, then commit again." >&2
+    exit 2
+  fi
+
   for check in lint typecheck test; do
     if ! output=$(npm run --silent "$check" 2>&1); then
       {
