@@ -6,11 +6,24 @@ An educational site that teaches CS and software development fundamentals. The f
 
 ## Workflow
 
-- Linear is the task tracker and scratchpad. Pick up the next issue in the active milestone, move it to In Progress, and mark it Done when it ships. Record notes and decisions as issue comments.
+- Linear is the task tracker and scratchpad. Pick up the next issue in the active milestone. Record notes and decisions as issue comments.
 - Keep each change small enough to ship in a day. A steady daily commit history is a project goal.
-- Commit messages start with the issue key: `MAT-96: load lessons from content/`.
-- Run `npm run lint`, `npm run typecheck`, and `npm test` before committing. CI (`.github/workflows/ci.yml`) runs the same checks plus `npm run build` on every push and PR.
+- Work one ticket at a time. For each ticket:
+  1. Move the Linear issue to In Progress.
+  2. Implement it with tests, then run `npm run lint`, `npm run typecheck`, and `npm test`.
+  3. Run `/simplify` on the changes, then re-run the checks.
+  4. Run `/code-review` in a fresh subagent, never in the session that wrote the code, so the reviewer isn't biased by the author's reasoning. Give it only the diff, the Linear ticket's description, and this file. Fix real findings, note dismissed ones with a reason, and re-run the checks.
+  5. Commit locally. Start the message with the issue key: `MAT-96: load lessons from content/`. Don't push.
+  6. Hand off for review: the `hunk show` command, a summary of the changes, the review findings, and how to verify.
+  7. Push only after the user approves, confirm CI passes, then mark the Linear issue Done.
+- The user may edit files during review. Treat those edits as intentional, never discard them, and fold them in before pushing.
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests, and `npm run build` on every push and PR.
 - Tests live next to the code they cover as `*.test.ts(x)` under `src/`. Vitest can't render async Server Components; cover those with E2E tests later.
+
+### Hooks (`.claude/settings.json`)
+
+- `guard-git.sh` (PreToolUse, Bash): `git commit` runs lint, typecheck, and tests first and is blocked if any fail. The checks cover the whole working tree, unstaged changes included. `git push` always asks the user.
+- `session-context.sh` (SessionStart): reports unpushed commits (awaiting review) and uncommitted changes.
 
 ## Conventions
 
