@@ -1,0 +1,73 @@
+Every app on your phone, every website you visit, and every game you've played is a program. So is the code that runs a microwave's timer. By the end of this lesson you'll know what a program actually is, why computers need them, and what you'll be writing for the rest of this track.
+
+## A program is a list of instructions
+
+A **program** is a set of instructions that tells a computer what to do, written precisely enough that the computer can follow them without any help.
+
+You already know something similar: a recipe.
+
+1. Preheat the oven to 180°C.
+2. Mix the flour, sugar, and eggs in a bowl.
+3. Pour the mixture into a tin.
+4. Bake for 25 minutes.
+
+A recipe is a list of steps, done in order, that turns ingredients into a cake. A program is a list of steps, done in order, that turns **input** (things you type, click, or load) into **output** (things shown on screen, saved, or sent somewhere).
+
+| | Recipe | Program |
+| --- | --- | --- |
+| Instructions | Steps written for a cook | Code written for a computer |
+| Input | Ingredients | Data, such as text, numbers, or clicks |
+| Output | A cake | A result, such as text on screen or a saved file |
+
+## Computers do exactly what you say
+
+There's one big difference between a cook and a computer. A cook fills in gaps. If a recipe says "add sugar" without saying how much, a cook makes a sensible guess. If the steps are slightly out of order, a cook notices.
+
+A computer never guesses. It does exactly what the instructions say, in exactly the order they're written, even when the result is obviously wrong to a human. It is very fast and never gets bored, but it has no common sense.
+
+Here's a classic way to feel this. Imagine giving these instructions to someone who follows them perfectly literally:
+
+1. Put peanut butter on the bread.
+2. Put the bread on the plate.
+
+They might put the whole jar on the loaf, still in its bag. You meant "open the jar, take a knife, spread some peanut butter on one slice," but you didn't say so.
+
+That's what programming is like. Most of the work is breaking a task into steps small and clear enough that there's only one way to follow them. This is a skill, and it's the main thing this track will teach you.
+
+## Programming languages
+
+Computers don't understand English. Deep down, the processor in a computer only runs very simple instructions encoded as numbers, like "add these two numbers" or "copy this value to that place." Writing programs that way by hand would be slow and error-prone.
+
+So we write programs in a **programming language**: a language that people can read and write, but with strict rules so there's no ambiguity. Another program then translates it into the instructions the computer can run.
+
+The text you write in a programming language is called **source code**, or just **code**. Here is a complete program in Python:
+
+```python
+print("Hello! What a lovely day.")
+```
+
+When you run it, it shows this:
+
+```text
+Hello! What a lovely day.
+```
+
+Even without knowing any Python, you can probably guess what `print` does. That readability is one reason this track uses Python. It's widely used for web servers, data analysis, scientific research, automation, and teaching, so what you learn here carries over to real work.
+
+There are hundreds of other languages, such as JavaScript, Java, C, and Rust. They look different on the surface, but the core ideas you'll learn here (values, variables, decisions, loops, functions, and collections) appear in almost all of them. Learn them well once and picking up a second language is much easier.
+
+## How Python runs your code
+
+Python comes with a program called the **interpreter**. When you run your code, the interpreter reads it from top to bottom and carries out each instruction, one line after another. Later you'll learn ways to skip lines, repeat lines, and jump to other parts of a program, but "top to bottom, one line at a time" is the starting point for everything.
+
+When something goes wrong, the interpreter stops and shows an **error message** explaining what went wrong and where. Before running anything, it checks that the whole program follows Python's grammar rules, so a typo like a missing quote stops the program before even the first line runs. Other problems, like asking for something that doesn't exist, are only discovered when the interpreter reaches that line, so the lines before it have already run. Errors are normal. Professional programmers see them many times a day. An error isn't the computer telling you you've failed; it's the computer telling you exactly which instruction it couldn't follow.
+
+## Recap
+
+- A **program** is a precise list of instructions that turns input into output.
+- Computers follow instructions exactly and never guess, so instructions must be clear and complete.
+- We write programs in a **programming language**, and the text we write is called **source code**.
+- Python's **interpreter** runs your code from top to bottom, one line at a time.
+- **Error messages** are a normal part of programming. They tell you which instruction the computer couldn't follow.
+
+In the next lesson, you'll write and run your first Python program.

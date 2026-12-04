@@ -1,0 +1,268 @@
+Time to write some code. In this lesson you'll run your first Python program, show text and numbers on screen, leave notes in your code, and read your first error messages.
+
+## Running Python
+
+Soon you'll be able to run examples right here on the page. Until then, run them on your computer: install Python 3 from [python.org](https://www.python.org/downloads/), create a file called `hello.py`, write your code in it, and run it from a terminal with `python3 hello.py` (on Windows, use `py hello.py`).
+
+Try each example in this lesson yourself. Typing code out, rather than copying it, is one of the fastest ways to learn it.
+
+## Hello, world
+
+The tradition when learning a new language is to start with a program that says hello. In Python, it's one line:
+
+```python
+print("Hello, world!")
+```
+
+Run it, and you'll see:
+
+```text
+Hello, world!
+```
+
+Congratulations: you've written a program. Let's look at what each part does.
+
+- `print` is a **function**: a named instruction that does a job. The job of `print` is to show something on the screen. Python has many built-in functions, and later you'll write your own.
+- The parentheses `( )` after `print` **call** the function, which means "do your job now." Whatever goes inside the parentheses is what you hand to the function to work with.
+- `"Hello, world!"` is a **string**: a piece of text. The quotation marks tell Python where the text starts and ends. They aren't part of the text, which is why they don't appear in the output.
+
+You can use double quotes or single quotes for strings, as long as both ends match:
+
+```python
+print("Double quotes work.")
+print('Single quotes work too.')
+```
+
+## One instruction per line
+
+A program usually has many lines. Python runs them from top to bottom, one at a time:
+
+```python
+print("Three...")
+print("Two...")
+print("One...")
+print("Liftoff!")
+```
+
+```text
+Three...
+Two...
+One...
+Liftoff!
+```
+
+Each `print` shows its text on a new line. Try swapping two lines and running the program again. The output changes to match, because the order of the code is the order things happen.
+
+## Printing numbers
+
+`print` can show numbers as well as text. Numbers don't need quotes:
+
+```python
+print(42)
+print(3.5)
+```
+
+```text
+42
+3.5
+```
+
+Python can also do arithmetic. Put a calculation inside `print`, and Python works out the answer first, then prints it:
+
+```python
+print(2 + 3)
+print(10 - 4)
+print(6 * 7)
+print(20 / 4)
+```
+
+```text
+5
+6
+42
+5.0
+```
+
+Programming languages use `*` for multiplication and `/` for division, because `×` and `÷` aren't on most keyboards. Dividing with `/` always gives a number with a decimal point, so `20 / 4` gives `5.0` rather than `5`. You'll learn why later in this track.
+
+## Text or number?
+
+Quotes make a big difference. Compare these two lines:
+
+```python
+print(2 + 3)
+print("2 + 3")
+```
+
+```text
+5
+2 + 3
+```
+
+Without quotes, `2 + 3` is a calculation, and Python prints the answer. With quotes, `"2 + 3"` is just text, and Python prints it exactly as written. It doesn't look inside a string for maths to do.
+
+Here's a stranger one:
+
+```python
+print("2" + "3")
+```
+
+```text
+23
+```
+
+`"2"` and `"3"` are strings, not numbers. Using `+` on two strings joins them end to end, so you get the text `23`. The difference between text and numbers will come up again and again, so keep an eye on your quotes.
+
+## Printing several things at once
+
+You can give `print` more than one thing to show by separating them with commas. It puts a space between each one:
+
+```python
+print("The answer is", 6 * 7)
+print("Apples:", 3, "Pears:", 5)
+```
+
+```text
+The answer is 42
+Apples: 3 Pears: 5
+```
+
+Calling `print` with nothing in the parentheses prints an empty line, which is handy for spacing out your output:
+
+```python
+print("Line one")
+print()
+print("Line three")
+```
+
+```text
+Line one
+
+Line three
+```
+
+## Comments
+
+Any text after a `#` symbol is a **comment**. Python ignores comments completely. They're notes for the humans reading the code, including future you.
+
+```python
+# Work out how many minutes are in a week.
+print(7 * 24 * 60)  # days * hours * minutes
+```
+
+```text
+10080
+```
+
+Good comments explain _why_ code does something, or what a tricky line is for. You don't need to comment every line, especially when the code already says what it does clearly.
+
+Comments are also useful for switching a line off without deleting it. Putting `#` in front of a line of code turns it into a comment, so it won't run:
+
+```python
+print("This runs.")
+# print("This doesn't.")
+```
+
+```text
+This runs.
+```
+
+## Your first errors
+
+Sooner or later (usually sooner) you'll type something Python can't understand. When that happens, it stops and shows an error message. Learning to read these is one of the most useful skills you can build, so let's make some errors on purpose.
+
+### Forgetting a quote
+
+```python
+print("Hello)
+```
+
+```text
+  File "hello.py", line 1
+    print("Hello)
+          ^
+SyntaxError: unterminated string literal (detected at line 1)
+```
+
+A **syntax error** means the code breaks Python's grammar rules, so Python can't even start running it. Read the message from the bottom up:
+
+- The last line names the kind of error, `SyntaxError`, and describes the problem: a string was started but never finished ("unterminated").
+- The lines above show where. It's in `hello.py`, on line 1, and the `^` points to where the problem string begins.
+
+The fix is to add the missing closing quote: `print("Hello")`.
+
+### Misspelling a name
+
+```python
+Print("Hello")
+```
+
+```text
+Traceback (most recent call last):
+  File "hello.py", line 1, in <module>
+    Print("Hello")
+    ^^^^^
+NameError: name 'Print' is not defined. Did you mean: 'print'?
+```
+
+Python is **case-sensitive**: `print` and `Print` are different names. Python knows `print`, but it has never heard of `Print`, so it reports a `NameError`. It even suggests what you probably meant.
+
+The "Traceback" heading means the error happened while the program was running. The lines underneath trace the path to the problem, and the last line, as always, says what went wrong.
+
+### Forgetting quotes around text
+
+```python
+print(Hello)
+```
+
+```text
+Traceback (most recent call last):
+  File "hello.py", line 1, in <module>
+    print(Hello)
+          ^^^^^
+NameError: name 'Hello' is not defined
+```
+
+Without quotes, Python doesn't treat `Hello` as text. It treats it as a **name** that should refer to something, and nothing called `Hello` exists. You'll learn how to create names of your own later in this track. For now, the fix is to add the quotes: `print("Hello")`.
+
+The exact layout of error messages varies a little between Python versions and editors, so yours may not match these character for character.
+
+## Try it yourself
+
+Write a program that prints a short introduction, like this:
+
+```text
+Hi! I'm learning Python.
+I started today.
+
+Fun fact: there are 8760 hours in a year.
+```
+
+Some hints:
+
+- Use one `print` for each line, and an empty `print()` for the blank line.
+- Let Python work out the number of hours: `365 * 24`.
+- Add a comment at the top saying what the program does.
+
+One possible solution:
+
+```python
+# Introduce myself, with a fun fact calculated by Python.
+print("Hi! I'm learning Python.")
+print("I started today.")
+print()
+print("Fun fact: there are", 365 * 24, "hours in a year.")
+```
+
+Notice the string `"Hi! I'm learning Python."` uses double quotes because it contains an apostrophe. With single quotes, `'Hi! I'm learning Python.'`, Python would think the string ended at the apostrophe. Try it and see what error you get.
+
+## Recap
+
+- `print(...)` shows values on the screen. Each call prints on a new line.
+- A **string** is text inside quotes. Numbers don't need quotes.
+- Python can do arithmetic with `+`, `-`, `*`, and `/`.
+- `"2" + "3"` joins two strings to make `"23"`, while `2 + 3` adds two numbers to make `5`.
+- Separate several values with commas to print them on one line.
+- `#` starts a **comment**, which Python ignores.
+- Python is **case-sensitive**.
+- Read error messages from the bottom up: the last line says what went wrong, and the lines above say where.
