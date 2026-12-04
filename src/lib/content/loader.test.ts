@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ContentError,
   getLesson,
@@ -28,6 +28,7 @@ function contentTree(files: Record<string, string | object>) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -63,9 +64,37 @@ const track = (slug: string, modules: object[] = [], overrides: Overrides = {}) 
 
 const curriculum = (...tracks: object[]) => ({ "curriculum.json": { tracks } });
 
+/** A curriculum with one lesson, t/m/l, whose body is at `file`. */
+const oneLesson = (file: string, overrides: Overrides = {}) =>
+  curriculum(track("t", [mod("m", [lesson("l", file, overrides)])]));
+
 describe("getTracks", () => {
-  it("returns no tracks when there's no curriculum.json", () => {
-    expect(getTracks("/definitely/not/a/real/path")).toEqual([]);
+  it("caches the result for each content root", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const root = contentTree(curriculum(track("foundations")));
+    const first = getTracks(root);
+
+    fs.rmSync(path.join(root, "curriculum.json"));
+    expect(getTracks(root)).toBe(first);
+  });
+
+  it("freezes the shared result so callers can't change it", () => {
+    const root = contentTree(curriculum(track("b"), track("a", [mod("m")])));
+    const tracks = getTracks(root);
+    expect(() => tracks.reverse()).toThrow(TypeError);
+    expect(() => tracks[1].modules.pop()).toThrow(TypeError);
+  });
+
+  it("re-reads content on every call in development", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const root = contentTree(curriculum(track("foundations")));
+    getTracks(root);
+
+    fs.writeFileSync(
+      path.join(root, "curriculum.json"),
+      JSON.stringify({ tracks: [track("changed")] }),
+    );
+    expect(getTracks(root).map((t) => t.slug)).toEqual(["changed"]);
   });
 
   it("keeps the order from curriculum.json, not file names", () => {
@@ -173,6 +202,17 @@ describe("validation errors", () => {
     expect(() => getTracks(root)).toThrow(message);
   }
 
+  it("reports a missing curriculum.json instead of returning no tracks", () => {
+    expectError({ "notes.txt": "" }, /curriculum\.json: not found/);
+  });
+
+  it("reports read failures separately from invalid JSON", () => {
+    expectError(
+      { "curriculum.json/placeholder.txt": "" },
+      /curriculum\.json: can't read \(EISDIR/,
+    );
+  });
+
   it("reports invalid JSON with the file path", () => {
     expectError(
       { "curriculum.json": "{ tracks: oops" },
@@ -190,9 +230,7 @@ describe("validation errors", () => {
   it("rejects unknown keys so typos don't go unnoticed", () => {
     expectError(
       {
-        ...curriculum(
-          track("t", [mod("m", [lesson("l", "l.mdx", { minuts: 10 })])]),
-        ),
+        ...oneLesson("l.mdx", { minuts: 10 }),
         "l.mdx": "# L",
       },
       /Unrecognized key: "minuts"/,
@@ -202,9 +240,7 @@ describe("validation errors", () => {
   it("rejects non-integer minutes", () => {
     expectError(
       {
-        ...curriculum(
-          track("t", [mod("m", [lesson("l", "l.mdx", { minutes: 7.5 })])]),
-        ),
+        ...oneLesson("l.mdx", { minutes: 7.5 }),
         "l.mdx": "# L",
       },
       /expected int[\s\S]*minutes/,
@@ -237,18 +273,31 @@ describe("validation errors", () => {
 
   it("rejects lesson files outside content/ or that aren't .mdx", () => {
     expectError(
-      curriculum(track("t", [mod("m", [lesson("l", "../secret.mdx")])])),
+      oneLesson("../secret.mdx"),
       /must be a path inside content\//,
     );
     expectError(
-      curriculum(track("t", [mod("m", [lesson("l", "notes.md")])])),
+      oneLesson("notes.md"),
       /must be an \.mdx file/,
+    );
+  });
+
+  it("rejects absolute and Windows-style lesson paths", () => {
+    for (const file of ["/etc/l.mdx", "C:/l.mdx", "c:l.mdx"]) {
+      expectError(
+        oneLesson(file),
+        /must be a path inside content\//,
+      );
+    }
+    expectError(
+      oneLesson("..\\secret.mdx"),
+      /use forward slashes/,
     );
   });
 
   it("rejects lesson files that don't exist", () => {
     expectError(
-      curriculum(track("t", [mod("m", [lesson("l", "missing.mdx")])])),
+      oneLesson("missing.mdx"),
       /lesson "t\/m\/l" points to missing\.mdx, which doesn't exist/,
     );
   });
@@ -267,6 +316,102 @@ describe("validation errors", () => {
     );
   });
 
+  it("rejects two lessons sharing one file under different spellings", () => {
+    expectError(
+      {
+        ...curriculum(
+          track("t", [
+            mod("m", [
+              lesson("one", "intro/a.mdx"),
+              lesson("two", "./intro//a.mdx"),
+            ]),
+          ]),
+        ),
+        "intro/a.mdx": "# A",
+      },
+      /lessons "t\/m\/one" and "t\/m\/two" both use intro\/a\.mdx/,
+    );
+  });
+
+  it("accepts and normalizes a ./ path to a used file", () => {
+    const root = contentTree({
+      ...oneLesson("./basics/a.mdx"),
+      "basics/a.mdx": "# A",
+    });
+    expect(getLesson("t", "m", "l", root)?.file).toBe("basics/a.mdx");
+  });
+
+  it("rejects a lesson file that is a folder", () => {
+    expectError(
+      {
+        ...oneLesson("intro.mdx"),
+        "intro.mdx/image.png": "",
+      },
+      /points to intro\.mdx, which doesn't exist/,
+    );
+  });
+
+  it("treats lesson file names as case-sensitive on every platform", () => {
+    expectError(
+      {
+        ...oneLesson("Basics/Intro.mdx"),
+        "basics/intro.mdx": "# Intro",
+      },
+      /doesn't exist \(did you mean basics\/intro\.mdx\?/,
+    );
+  });
+
+  it("checks .mdx files inside symlinked folders", () => {
+    const shared = contentTree({ "forgotten.mdx": "# Forgotten" });
+    const root = contentTree(curriculum(track("t")));
+    fs.symlinkSync(shared, path.join(root, "shared"), "dir");
+    expect(() => getTracks(root)).toThrow(
+      /shared\/forgotten\.mdx: not used by any lesson/,
+    );
+  });
+
+  it("lists a folder under every name that reaches it", () => {
+    // Whichever name the OS lists first, the alias is reported unused.
+    const root = contentTree({
+      ...oneLesson("basics/a.mdx"),
+      "basics/a.mdx": "# A",
+    });
+    fs.symlinkSync(path.join(root, "basics"), path.join(root, "alias"), "dir");
+    expect(() => getTracks(root)).toThrow(
+      /alias\/a\.mdx: not used by any lesson/,
+    );
+  });
+
+  it("stops at symlink loops", () => {
+    const root = contentTree({ ...oneLesson("a/l.mdx"), "a/l.mdx": "# L" });
+    fs.symlinkSync(path.join(root, "a"), path.join(root, "a/self"), "dir");
+    expect(() => getTracks(root)).not.toThrow();
+  });
+
+  it("reports a symlink that can't be followed", () => {
+    const root = contentTree(curriculum(track("t")));
+    fs.symlinkSync("loop.mdx", path.join(root, "loop.mdx"));
+    expect(() => getTracks(root)).toThrow(
+      /loop\.mdx: can't follow symlink \(ELOOP/,
+    );
+  });
+
+  it("rejects lesson files in hidden folders", () => {
+    expectError(
+      { ...oneLesson(".drafts/wip.mdx"), ".drafts/wip.mdx": "# WIP" },
+      /hidden files and folders can't hold lessons/,
+    );
+  });
+
+  it("ignores hidden folders and files", () => {
+    const root = contentTree({
+      ...curriculum(track("t")),
+      ".drafts/wip.mdx": "# WIP",
+      ".scratch.mdx": "# Scratch",
+    });
+    expect(() => getTracks(root)).not.toThrow();
+  });
+
   it("rejects .mdx files that no lesson uses", () => {
     expectError(
       {
@@ -280,11 +425,23 @@ describe("validation errors", () => {
   it("rejects frontmatter in lesson files", () => {
     expectError(
       {
-        ...curriculum(track("t", [mod("m", [lesson("l", "l.mdx")])])),
+        ...oneLesson("l.mdx"),
         "l.mdx": "---\ntitle: Old style\n---\n\n# L",
       },
       /l\.mdx: remove the frontmatter; lesson metadata belongs in curriculum\.json/,
     );
+  });
+
+  it("rejects frontmatter after a byte-order mark or blank lines", () => {
+    for (const body of ["\uFEFF---\ntitle: x\n---\n", "\n\n---\ntitle: x\n---\n"]) {
+      expectError(
+        {
+          ...oneLesson("l.mdx"),
+          "l.mdx": body,
+        },
+        /remove the frontmatter/,
+      );
+    }
   });
 });
 

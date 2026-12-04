@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 
 // Shape of content/curriculum.json. Array position sets display order.
@@ -16,9 +17,18 @@ const slug = z
 const lessonFile = z
   .string()
   .regex(/\.mdx$/, "must be an .mdx file")
+  .refine((file) => !file.includes("\\"), "use forward slashes")
   .refine(
-    (file) => !file.startsWith("/") && !file.split("/").includes(".."),
+    // A leading slash or drive letter (C:) makes the path absolute.
+    (file) => !/^(\/|[a-z]:)/i.test(file) && !file.split("/").includes(".."),
     "must be a path inside content/",
+  )
+  // One spelling per file ("./a.mdx" and "a//b.mdx" become "a.mdx" and
+  // "a/b.mdx"), so shared and unused file checks compare like with like.
+  .transform((file) => path.posix.normalize(file))
+  .refine(
+    (file) => !file.split("/").some((part) => part.startsWith(".")),
+    "hidden files and folders can't hold lessons",
   );
 
 export const lessonSchema = z.strictObject({

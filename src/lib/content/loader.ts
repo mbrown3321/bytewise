@@ -11,12 +11,15 @@ import {
 // content/curriculum.json defines every track, module, and lesson: its URL
 // slug, its metadata, and (for lessons) the .mdx file holding its body.
 // Order in the JSON is display order; file and folder names don't matter.
-// Every call validates the whole curriculum, so one bad entry fails the
-// build instead of a single page.
+// The first call validates the whole curriculum, so one bad entry fails the
+// build instead of a single page. Results are cached per root, except in
+// development, where content edits should show up without a restart.
 
 export const CONTENT_ROOT = path.join(process.cwd(), "content");
 
 const CURRICULUM_FILE = "curriculum.json";
+
+const cache = new Map<string, Track[]>();
 
 export type LessonSummary = LessonConfig & {
   trackSlug: string;
@@ -40,9 +43,25 @@ export class ContentError extends Error {
 }
 
 export function getTracks(root = CONTENT_ROOT): Track[] {
-  const file = path.join(root, CURRICULUM_FILE);
-  if (!fs.existsSync(file)) return [];
+  const cached = cache.get(root);
+  if (cached) return cached;
 
+  // Frozen because every caller shares the cached result.
+  const tracks = deepFreeze(loadTracks(root));
+  if (process.env.NODE_ENV !== "development") cache.set(root, tracks);
+  return tracks;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function loadTracks(root: string): Track[] {
+  const file = path.join(root, CURRICULUM_FILE);
   const curriculum = parseCurriculum(file);
   checkUniqueSlugs(file, curriculum.tracks);
   checkLessonFiles(root, file, curriculum.tracks);
@@ -90,9 +109,19 @@ export function getLesson(
 }
 
 function parseCurriculum(file: string) {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new ContentError(file, "not found");
+    }
+    throw new ContentError(file, `can't read (${(error as Error).message})`);
+  }
+
   let data: unknown;
   try {
-    data = JSON.parse(fs.readFileSync(file, "utf8"));
+    data = JSON.parse(raw);
   } catch (error) {
     throw new ContentError(file, `invalid JSON (${(error as Error).message})`);
   }
@@ -142,6 +171,10 @@ function assertUnique(
  * once; every .mdx file under content/ must belong to a lesson.
  */
 function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
+  // Matching against this list, not the filesystem, keeps lookups
+  // case-sensitive on macOS too, so local runs agree with Linux CI.
+  const mdxFiles = listMdxFiles(root);
+  const onDisk = new Set(mdxFiles);
   const referenced = new Map<string, string>();
   for (const track of tracks) {
     for (const mod of track.modules) {
@@ -156,14 +189,19 @@ function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
         }
         referenced.set(lesson.file, where);
 
-        const full = path.join(root, lesson.file);
-        if (!fs.existsSync(full)) {
+        if (!onDisk.has(lesson.file)) {
+          const match = mdxFiles.find(
+            (mdx) => mdx.toLowerCase() === lesson.file.toLowerCase(),
+          );
           throw new ContentError(
             file,
-            `lesson "${where}" points to ${lesson.file}, which doesn't exist`,
+            `lesson "${where}" points to ${lesson.file}, which doesn't exist` +
+              (match ? ` (did you mean ${match}? names are case-sensitive)` : ""),
           );
         }
-        if (/^---\r?\n/.test(fs.readFileSync(full, "utf8"))) {
+        const full = path.join(root, lesson.file);
+        // Allow a byte-order mark or blank lines before the opening fence.
+        if (/^\uFEFF?\s*---\r?\n/.test(fs.readFileSync(full, "utf8"))) {
           throw new ContentError(
             full,
             "remove the frontmatter; lesson metadata belongs in curriculum.json",
@@ -173,7 +211,7 @@ function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
     }
   }
 
-  for (const mdx of listMdxFiles(root)) {
+  for (const mdx of mdxFiles) {
     if (!referenced.has(mdx)) {
       throw new ContentError(
         path.join(root, mdx),
@@ -183,13 +221,36 @@ function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
   }
 }
 
-/** All .mdx files under root, as posix paths relative to it. */
-function listMdxFiles(root: string, dir = ""): string[] {
-  return fs
-    .readdirSync(path.join(root, dir), { withFileTypes: true })
-    .flatMap((entry) => {
-      const rel = path.posix.join(dir, entry.name);
-      if (entry.isDirectory()) return listMdxFiles(root, rel);
-      return entry.name.endsWith(".mdx") ? [rel] : [];
-    });
+/**
+ * All .mdx files under root, as posix paths relative to it. Follows
+ * symlinks, stopping at a folder that is already on the current path so
+ * loops end, and skips hidden entries like editor or tool folders.
+ */
+function listMdxFiles(
+  root: string,
+  dir = "",
+  ancestors: string[] = [],
+): string[] {
+  const full = path.join(root, dir);
+  const real = fs.realpathSync(full);
+  if (ancestors.includes(real)) return [];
+  const chain = [...ancestors, real];
+
+  return fs.readdirSync(full, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name.startsWith(".")) return [];
+    const rel = path.posix.join(dir, entry.name);
+    const type = entry.isSymbolicLink() ? linkTarget(root, rel) : entry;
+    if (type?.isDirectory()) return listMdxFiles(root, rel, chain);
+    return type?.isFile() && entry.name.endsWith(".mdx") ? [rel] : [];
+  });
+}
+
+/** What a symlink points to, or undefined for a broken link. */
+function linkTarget(root: string, rel: string) {
+  const full = path.join(root, rel);
+  try {
+    return fs.statSync(full, { throwIfNoEntry: false });
+  } catch (error) {
+    throw new ContentError(full, `can't follow symlink (${(error as Error).message})`);
+  }
 }
