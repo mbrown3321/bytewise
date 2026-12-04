@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /* Design tokens. Components use the Tailwind names from @theme below
    (bg-background, text-muted, border-border, ...) instead of raw colors,
@@ -68,4 +69,51 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Lesson typography (the `prose` class), in the site's colors so it
+   follows light and dark mode. */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-lead: var(--muted);
+  --tw-prose-links: var(--accent);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted);
+  --tw-prose-bullets: var(--muted);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--border);
+  --tw-prose-captions: var(--muted);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-pre-code: var(--foreground);
+  --tw-prose-kbd: var(--foreground);
+  --tw-prose-kbd-shadows: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+}
+
+/* Inline code gets a soft background instead of literal backticks. */
+.prose :where(:not(pre) > code) {
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  padding: 0.125em 0.375em;
+  font-weight: 500;
+}
+
+.prose :where(:not(pre) > code)::before,
+.prose :where(:not(pre) > code)::after {
+  content: none;
+}
+
+/* Code blocks get their colors from Shiki, inline (see lib/content/mdx.ts).
+   The rest is set here, not by `prose`, so blocks inside quizzes (which
+   opt out of prose) look the same and scroll instead of overflowing. */
+pre.shiki {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.875em 1.125em;
+  font-size: 0.875em;
+  line-height: 1.7;
 }

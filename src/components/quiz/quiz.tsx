@@ -55,7 +55,7 @@ export function Quiz({
   return (
     <section
       aria-label={title}
-      className="my-8 flex flex-col gap-6 rounded-xl border border-border bg-surface p-6"
+      className="not-prose my-8 flex flex-col gap-6 rounded-xl border border-border bg-surface p-6"
     >
       {children}
     </section>

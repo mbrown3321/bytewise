@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Breadcrumbs, type Crumb } from "@/components/breadcrumbs";
 import type { Module, Track } from "@/lib/content/loader";
 import {
   LEARN_PATH,
@@ -6,7 +7,6 @@ import {
   moduleHref,
   trackHref,
 } from "@/lib/content/urls";
-import { navLinkClass } from "@/lib/site";
 
 // The /learn index pages: all tracks, one track's modules, and one module's
 // lessons. They share a layout and differ only in what they list.
@@ -92,7 +92,7 @@ function IndexPage({
   empty,
   items,
 }: {
-  crumbs?: { href: string; label: string }[];
+  crumbs?: Crumb[];
   eyebrow?: string;
   title: string;
   description: string;
@@ -102,24 +102,7 @@ function IndexPage({
 }) {
   return (
     <div className="container-page py-12 sm:py-16">
-      {crumbs && (
-        <nav aria-label="Breadcrumb" className="mb-6 text-sm">
-          <ol className="flex flex-wrap items-center gap-2">
-            {crumbs.map((crumb, i) => (
-              <li key={crumb.href} className="flex items-center gap-2">
-                {i > 0 && (
-                  <span aria-hidden className="text-muted">
-                    /
-                  </span>
-                )}
-                <Link href={crumb.href} className={navLinkClass}>
-                  {crumb.label}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
+      {crumbs && <Breadcrumbs crumbs={crumbs} />}
       {eyebrow && (
         <p className={eyebrowClass}>{eyebrow}</p>
       )}

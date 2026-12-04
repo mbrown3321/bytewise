@@ -7,6 +7,7 @@ import {
   getModule,
   getTrack,
   getTracks,
+  readLessonSource,
 } from "./loader";
 import { contentTree, curriculum, lesson, mod, track } from "./test-fixtures";
 
@@ -144,6 +145,12 @@ describe("lookups", () => {
     expect(getModule("foundations", "nope", root)).toBeUndefined();
     expect(getLesson("foundations", "basics", "nope", root)).toBeUndefined();
     expect(getLesson("nope", "basics", "variables", root)).toBeUndefined();
+  });
+
+  it("reads a lesson's MDX body", () => {
+    const root = contentTree(files);
+    const found = getLesson("foundations", "basics", "variables", root);
+    expect(found && readLessonSource(found, root)).toBe("# Variables");
   });
 });
 

@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { LessonBody } from "@/components/lesson-body";
+import { LessonPage } from "@/components/lesson-page";
+import { getLesson, getTrack, readLessonSource } from "@/lib/content/loader";
+import { adjacentLessons } from "@/lib/content/navigation";
+import { lessonParams } from "@/lib/content/params";
+
+export function generateStaticParams() {
+  return lessonParams();
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/learn/[track]/[module]/[lesson]">): Promise<Metadata> {
+  const { track, module, lesson: slug } = await params;
+  const lesson = getLesson(track, module, slug);
+  return lesson ? { title: lesson.title, description: lesson.summary } : {};
+}
+
+export default async function Page({
+  params,
+}: PageProps<"/learn/[track]/[module]/[lesson]">) {
+  const { track: trackSlug, module, lesson: slug } = await params;
+  const track = getTrack(trackSlug);
+  const mod = track?.modules.find((m) => m.slug === module);
+  const lesson = mod?.lessons.find((l) => l.slug === slug);
+  if (!track || !mod || !lesson) notFound();
+
+  return (
+    <LessonPage
+      track={track}
+      mod={mod}
+      lesson={lesson}
+      {...adjacentLessons(track, lesson)}
+    >
+      <LessonBody source={readLessonSource(lesson)} file={lesson.file} />
+    </LessonPage>
+  );
+}

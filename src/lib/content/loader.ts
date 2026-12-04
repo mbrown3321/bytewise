@@ -108,6 +108,16 @@ export function getLesson(
   );
 }
 
+/** A lesson's MDX body, read fresh so edits show up in development. */
+export function readLessonSource(
+  lesson: Pick<LessonConfig, "file">,
+  root = CONTENT_ROOT,
+): string {
+  // next.config.ts ships content/ with the server, so tracing can skip this.
+  const file = path.join(/*turbopackIgnore: true*/ root, lesson.file);
+  return fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8");
+}
+
 function parseCurriculum(file: string) {
   let raw: string;
   try {
