@@ -40,11 +40,16 @@ Computers don't understand English. Deep down, the processor in a computer only 
 
 So we write programs in a **programming language**: a language that people can read and write, but with strict rules so there's no ambiguity. Another program then translates it into the instructions the computer can run.
 
-The text you write in a programming language is called **source code**, or just **code**. Here is a complete program in Python:
+The text you write in a programming language is called **source code**, or just **code**. Here is a complete program in Python and in JavaScript. Use the tabs to switch between them:
 
+<CodeTabs>
 ```python
 print("Hello! What a lovely day.")
 ```
+```js
+console.log("Hello! What a lovely day.");
+```
+</CodeTabs>
 
 When you run it, it shows this:
 
@@ -52,22 +57,24 @@ When you run it, it shows this:
 Hello! What a lovely day.
 ```
 
-Even without knowing any Python, you can probably guess what `print` does. That readability is one reason this track uses Python. It's widely used for web servers, data analysis, scientific research, automation, and teaching, so what you learn here carries over to real work.
+Even without knowing either language, you can probably guess which part shows the message on the screen.
 
-There are hundreds of other languages, such as JavaScript, Java, C, and Rust. They look different on the surface, but the core ideas you'll learn here (values, variables, decisions, loops, functions, and collections) appear in almost all of them. Learn them well once and picking up a second language is much easier.
+This track shows every example in both Python and JavaScript. Pick one and stick with it: your choice of tab applies to every tabbed example on the site, so you only ever need to read one. Both are good first languages, and both are used for real work. Python is popular for automation, data analysis, scientific research, and web servers. JavaScript runs in every web browser, so it powers the interactive parts of almost every website, and it runs web servers too.
 
-## How Python runs your code
+There are hundreds of other languages, such as Java, C, and Rust. They look different on the surface, but the core ideas you'll learn here (values, variables, decisions, loops, functions, and collections) appear in almost all of them. The two tabs above already show this: the same idea, spelled a little differently. Learn the ideas well once and picking up a second language is much easier.
 
-Python comes with a program called the **interpreter**. When you run your code, the interpreter reads it from top to bottom and carries out each instruction, one line after another. Later you'll learn ways to skip lines, repeat lines, and jump to other parts of a program, but "top to bottom, one line at a time" is the starting point for everything.
+## How your code runs
 
-When something goes wrong, the interpreter stops and shows an **error message** explaining what went wrong and where. Before running anything, it checks that the whole program follows Python's grammar rules, so a typo like a missing quote stops the program before even the first line runs. Other problems, like asking for something that doesn't exist, are only discovered when the interpreter reaches that line, so the lines before it have already run. Errors are normal. Professional programmers see them many times a day. An error isn't the computer telling you you've failed; it's the computer telling you exactly which instruction it couldn't follow.
+To run your code, you hand it to another program that understands your language: a Python **interpreter** or a JavaScript **engine**. Every web browser has a JavaScript engine built in, and Node.js lets you use one outside the browser. That program reads your code from top to bottom and carries out each instruction, one line after another. Later you'll learn ways to skip lines, repeat lines, and jump to other parts of a program, but "top to bottom, one line at a time" is the starting point for everything.
+
+When something goes wrong, the interpreter or engine stops and shows an **error message** explaining what went wrong and where. Before running anything, it checks that the whole program follows the language's grammar rules, so a typo like a missing quote stops the program before even the first line runs. Other problems, like asking for something that doesn't exist, are only discovered when that line is reached, so the lines before it have already run. Errors are normal. Professional programmers see them many times a day. An error isn't the computer telling you you've failed; it's the computer telling you exactly which instruction it couldn't follow.
 
 ## Recap
 
 - A **program** is a precise list of instructions that turns input into output.
 - Computers follow instructions exactly and never guess, so instructions must be clear and complete.
-- We write programs in a **programming language**, and the text we write is called **source code**.
-- Python's **interpreter** runs your code from top to bottom, one line at a time.
+- We write programs in a **programming language**, and the text we write is called **source code**. This track uses Python and JavaScript; pick one.
+- Your code runs from top to bottom, one line at a time.
 - **Error messages** are a normal part of programming. They tell you which instruction the computer couldn't follow.
 
-In the next lesson, you'll write and run your first Python program.
+In the next lesson, you'll write and run your first program.

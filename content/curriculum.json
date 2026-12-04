@@ -3,26 +3,26 @@
     {
       "slug": "foundations",
       "title": "Foundations",
-      "description": "Learn to program from scratch in Python: values and variables, decisions and loops, functions, collections, and how to debug your code.",
+      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, and how to debug your code.",
       "audience": "Complete beginners with no programming experience.",
       "modules": [
         {
           "slug": "programs",
           "title": "Programs",
-          "description": "What a program is, how a computer runs one, and how to write and run your first Python program.",
+          "description": "What a program is, how a computer runs one, and how to write and run your first program.",
           "lessons": [
             {
               "slug": "what-is-a-program",
               "title": "What is a program?",
-              "summary": "Programs are precise instructions that turn input into output. Learn why computers need them and how Python runs them.",
-              "minutes": 6,
+              "summary": "Programs are precise instructions that turn input into output. Learn why computers need them and how your code runs.",
+              "minutes": 7,
               "file": "foundations/programs/what-is-a-program.mdx"
             },
             {
               "slug": "your-first-program",
               "title": "Your first program",
               "summary": "Print text and numbers, do some arithmetic, write comments, and read your first error messages.",
-              "minutes": 12,
+              "minutes": 14,
               "file": "foundations/programs/your-first-program.mdx"
             }
           ]

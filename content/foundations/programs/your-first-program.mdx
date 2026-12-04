@@ -1,18 +1,26 @@
-Time to write some code. In this lesson you'll run your first Python program, show text and numbers on screen, leave notes in your code, and read your first error messages.
+Time to write some code. In this lesson you'll run your first program, show text and numbers on screen, leave notes in your code, and read your first error messages.
 
-## Running Python
+## Running your code
 
-Soon you'll be able to run examples right here on the page. Until then, run them on your computer: install Python 3 from [python.org](https://www.python.org/downloads/), create a file called `hello.py`, write your code in it, and run it from a terminal with `python3 hello.py` (on Windows, use `py hello.py`).
+Soon you'll be able to run examples right here on the page. Until then, run them on your computer. Write your code in a file, then run that file from a terminal:
+
+- **Python:** install Python 3 from [python.org](https://www.python.org/downloads/). Save your code in a file called `hello.py` and run it with `python3 hello.py` (on Windows, use `py hello.py`).
+- **JavaScript:** install Node.js from [nodejs.org](https://nodejs.org/). Save your code in a file called `hello.js` and run it with `node hello.js`.
 
 Try each example in this lesson yourself. Typing code out, rather than copying it, is one of the fastest ways to learn it.
 
 ## Hello, world
 
-The tradition when learning a new language is to start with a program that says hello. In Python, it's one line:
+The tradition when learning a new language is to start with a program that says hello. It's one line:
 
+<CodeTabs>
 ```python
 print("Hello, world!")
 ```
+```js
+console.log("Hello, world!");
+```
+</CodeTabs>
 
 Run it, and you'll see:
 
@@ -22,27 +30,43 @@ Hello, world!
 
 Congratulations: you've written a program. Let's look at what each part does.
 
-- `print` is a **function**: a named instruction that does a job. The job of `print` is to show something on the screen. Python has many built-in functions, and later you'll write your own.
-- The parentheses `( )` after `print` **call** the function, which means "do your job now." Whatever goes inside the parentheses is what you hand to the function to work with.
-- `"Hello, world!"` is a **string**: a piece of text. The quotation marks tell Python where the text starts and ends. They aren't part of the text, which is why they don't appear in the output.
+- `print` in Python and `console.log` in JavaScript are **functions**: named instructions that do a job. Their job is to show something on the screen. (In `console.log`, the dot means `log` belongs to `console`, a built-in set of tools for showing messages.) Each language has many built-in functions, and later you'll write your own.
+- The parentheses `( )` after the function's name **call** it, which means "do your job now." Whatever goes inside the parentheses is what you hand to the function to work with.
+- `"Hello, world!"` is a **string**: a piece of text. The quotation marks show where the text starts and ends. They aren't part of the text, which is why they don't appear in the output.
+
+The JavaScript version ends with a semicolon `;`, which marks the end of an instruction. Python uses the end of the line instead.
 
 You can use double quotes or single quotes for strings, as long as both ends match:
 
+<CodeTabs>
 ```python
 print("Double quotes work.")
 print('Single quotes work too.')
 ```
+```js
+console.log("Double quotes work.");
+console.log('Single quotes work too.');
+```
+</CodeTabs>
 
 ## One instruction per line
 
-A program usually has many lines. Python runs them from top to bottom, one at a time:
+A program usually has many lines. They run from top to bottom, one at a time:
 
+<CodeTabs>
 ```python
 print("Three...")
 print("Two...")
 print("One...")
 print("Liftoff!")
 ```
+```js
+console.log("Three...");
+console.log("Two...");
+console.log("One...");
+console.log("Liftoff!");
+```
+</CodeTabs>
 
 ```text
 Three...
@@ -51,61 +75,93 @@ One...
 Liftoff!
 ```
 
-Each `print` shows its text on a new line. Try swapping two lines and running the program again. The output changes to match, because the order of the code is the order things happen.
+Each instruction shows its text on a new line. Try swapping two lines of code and running the program again. The output changes to match, because the order of the code is the order things happen.
 
 ## Printing numbers
 
-`print` can show numbers as well as text. Numbers don't need quotes:
+You can show numbers as well as text. Numbers don't need quotes:
 
+<CodeTabs>
 ```python
 print(42)
 print(3.5)
 ```
+```js
+console.log(42);
+console.log(3.5);
+```
+</CodeTabs>
 
 ```text
 42
 3.5
 ```
 
-Python can also do arithmetic. Put a calculation inside `print`, and Python works out the answer first, then prints it:
+The computer can also do arithmetic. Put a calculation inside the parentheses, and it works out the answer first, then shows it:
 
+<CodeTabs>
 ```python
 print(2 + 3)
 print(10 - 4)
 print(6 * 7)
 print(20 / 4)
 ```
-
-```text
+```text python
 5
 6
 42
 5.0
 ```
+```js
+console.log(2 + 3);
+console.log(10 - 4);
+console.log(6 * 7);
+console.log(20 / 4);
+```
+```text js
+5
+6
+42
+5
+```
+</CodeTabs>
 
-Programming languages use `*` for multiplication and `/` for division, because `×` and `÷` aren't on most keyboards. Dividing with `/` always gives a number with a decimal point, so `20 / 4` gives `5.0` rather than `5`. You'll learn why later in this track.
+Programming languages use `*` for multiplication and `/` for division, because `×` and `÷` aren't on most keyboards.
+
+Depending on your language, `20 / 4` shows as `5.0` or `5`. Python treats whole numbers and numbers with a decimal point as different kinds of number, and `/` always gives one with a decimal point, even when the answer is whole. JavaScript leaves off the `.0` whenever a number is whole. You'll learn more about kinds of numbers later in this track.
 
 ## Text or number?
 
 Quotes make a big difference. Compare these two lines:
 
+<CodeTabs>
 ```python
 print(2 + 3)
 print("2 + 3")
 ```
+```js
+console.log(2 + 3);
+console.log("2 + 3");
+```
+</CodeTabs>
 
 ```text
 5
 2 + 3
 ```
 
-Without quotes, `2 + 3` is a calculation, and Python prints the answer. With quotes, `"2 + 3"` is just text, and Python prints it exactly as written. It doesn't look inside a string for maths to do.
+Without quotes, `2 + 3` is a calculation, and you get the answer. With quotes, `"2 + 3"` is just text, and it's shown exactly as written. The computer doesn't look inside a string for maths to do.
 
 Here's a stranger one:
 
+<CodeTabs>
 ```python
 print("2" + "3")
 ```
+```js
+console.log("2" + "3");
+```
+</CodeTabs>
 
 ```text
 23
@@ -115,25 +171,38 @@ print("2" + "3")
 
 ## Printing several things at once
 
-You can give `print` more than one thing to show by separating them with commas. It puts a space between each one:
+You can show more than one thing at a time by separating them with commas. A space goes between each one:
 
+<CodeTabs>
 ```python
 print("The answer is", 6 * 7)
 print("Apples:", 3, "Pears:", 5)
 ```
+```js
+console.log("The answer is", 6 * 7);
+console.log("Apples:", 3, "Pears:", 5);
+```
+</CodeTabs>
 
 ```text
 The answer is 42
 Apples: 3 Pears: 5
 ```
 
-Calling `print` with nothing in the parentheses prints an empty line, which is handy for spacing out your output:
+Leaving the parentheses empty prints an empty line, which is handy for spacing out your output:
 
+<CodeTabs>
 ```python
 print("Line one")
 print()
 print("Line three")
 ```
+```js
+console.log("Line one");
+console.log();
+console.log("Line three");
+```
+</CodeTabs>
 
 ```text
 Line one
@@ -143,12 +212,18 @@ Line three
 
 ## Comments
 
-Any text after a `#` symbol is a **comment**. Python ignores comments completely. They're notes for the humans reading the code, including future you.
+A **comment** is a note in your code that the computer ignores completely. Comments are for the humans reading the code, including future you. Each language has a symbol that starts one: `#` in Python and `//` in JavaScript. Everything after it, up to the end of the line, is a comment, unless the symbol is inside a string's quotes.
 
+<CodeTabs>
 ```python
 # Work out how many minutes are in a week.
 print(7 * 24 * 60)  # days * hours * minutes
 ```
+```js
+// Work out how many minutes are in a week.
+console.log(7 * 24 * 60); // days * hours * minutes
+```
+</CodeTabs>
 
 ```text
 10080
@@ -156,12 +231,18 @@ print(7 * 24 * 60)  # days * hours * minutes
 
 Good comments explain _why_ code does something, or what a tricky line is for. You don't need to comment every line, especially when the code already says what it does clearly.
 
-Comments are also useful for switching a line off without deleting it. Putting `#` in front of a line of code turns it into a comment, so it won't run:
+Comments are also useful for switching a line off without deleting it. Putting the comment symbol in front of a line of code turns it into a comment, so it won't run:
 
+<CodeTabs>
 ```python
 print("This runs.")
 # print("This doesn't.")
 ```
+```js
+console.log("This runs.");
+// console.log("This doesn't.");
+```
+</CodeTabs>
 
 ```text
 This runs.
@@ -169,70 +250,105 @@ This runs.
 
 ## Your first errors
 
-Sooner or later (usually sooner) you'll type something Python can't understand. When that happens, it stops and shows an error message. Learning to read these is one of the most useful skills you can build, so let's make some errors on purpose.
+Sooner or later (usually sooner) you'll type something the computer can't understand. When that happens, it stops and shows an error message. Learning to read these is one of the most useful skills you can build, so let's make some errors on purpose.
+
+Each language words and lays out its errors a little differently, but they all tell you the same two things:
+
+- **What went wrong.** Look for the line that starts with the kind of error, a name ending in `Error`, followed by a description of the problem.
+- **Where it went wrong.** The message names your file and the line number, shows that line of code, and puts `^` marks under the problem.
+
+Yours may not match these exactly: the layout varies between versions and tools, we've cut extra lines that come after the message (JavaScript in Node adds a list of `at ...` lines and its version number), and you'll see your own folder where these show `/home/you/`.
 
 ### Forgetting a quote
 
+<CodeTabs>
 ```python
 print("Hello)
 ```
-
-```text
-  File "hello.py", line 1
+```text python
+  File "/home/you/hello.py", line 1
     print("Hello)
           ^
 SyntaxError: unterminated string literal (detected at line 1)
 ```
+```js
+console.log("Hello);
+```
+```text js
+/home/you/hello.js:1
+console.log("Hello);
+            ^^^^^^^^
 
-A **syntax error** means the code breaks Python's grammar rules, so Python can't even start running it. Read the message from the bottom up:
+SyntaxError: Invalid or unexpected token
+```
+</CodeTabs>
 
-- The last line names the kind of error, `SyntaxError`, and describes the problem: a string was started but never finished ("unterminated").
-- The lines above show where. It's in `hello.py`, on line 1, and the `^` points to where the problem string begins.
+A **syntax error** means the code breaks the language's grammar rules, so it can't even start running. Here, the error is on line 1 of `hello.py` or `hello.js`, and the `^` marks point at a string that starts but never ends.
 
-The fix is to add the missing closing quote: `print("Hello")`.
+The fix is to add the missing closing quote.
 
 ### Misspelling a name
 
+<CodeTabs>
 ```python
 Print("Hello")
 ```
-
-```text
+```text python
 Traceback (most recent call last):
-  File "hello.py", line 1, in <module>
+  File "/home/you/hello.py", line 1, in <module>
     Print("Hello")
     ^^^^^
 NameError: name 'Print' is not defined. Did you mean: 'print'?
 ```
+```js
+Console.log("Hello");
+```
+```text js
+/home/you/hello.js:1
+Console.log("Hello");
+^
 
-Python is **case-sensitive**: `print` and `Print` are different names. Python knows `print`, but it has never heard of `Print`, so it reports a `NameError`. It even suggests what you probably meant.
+ReferenceError: Console is not defined
+```
+</CodeTabs>
 
-The "Traceback" heading means the error happened while the program was running. The lines underneath trace the path to the problem, and the last line, as always, says what went wrong.
+Both languages are **case-sensitive**: capital and small letters count as different, so `print` and `Print` are different names, and so are `console` and `Console`. The language knows the lowercase name, but it has never heard of the capitalized one, so it reports an error saying the name isn't defined. Python even suggests what you probably meant.
+
+Unlike the syntax error, this one happened while the program was running. Python's message starts with `Traceback`: in bigger programs, errors like this list the steps the program took to reach the problem. For now, the line number is all you need.
 
 ### Forgetting quotes around text
 
+<CodeTabs>
 ```python
 print(Hello)
 ```
-
-```text
+```text python
 Traceback (most recent call last):
-  File "hello.py", line 1, in <module>
+  File "/home/you/hello.py", line 1, in <module>
     print(Hello)
           ^^^^^
 NameError: name 'Hello' is not defined
 ```
+```js
+console.log(Hello);
+```
+```text js
+/home/you/hello.js:1
+console.log(Hello);
+            ^
 
-Without quotes, Python doesn't treat `Hello` as text. It treats it as a **name** that should refer to something, and nothing called `Hello` exists. You'll learn how to create names of your own later in this track. For now, the fix is to add the quotes: `print("Hello")`.
+ReferenceError: Hello is not defined
+```
+</CodeTabs>
 
-The exact layout of error messages varies a little between Python versions and editors, so yours may not match these character for character.
+Without quotes, `Hello` isn't text. It's treated as a **name** that should refer to something, and nothing called `Hello` exists. You'll learn how to create names of your own later in this track. For now, the fix is to add the quotes: `"Hello"`.
 
 ## Try it yourself
 
 Write a program that prints a short introduction, like this:
 
 ```text
-Hi! I'm learning Python.
+Hi! I'm learning to code.
 I started today.
 
 Fun fact: there are 8760 hours in a year.
@@ -240,29 +356,38 @@ Fun fact: there are 8760 hours in a year.
 
 Some hints:
 
-- Use one `print` for each line, and an empty `print()` for the blank line.
-- Let Python work out the number of hours: `365 * 24`.
+- Show each line of output with its own call, and use a call with empty parentheses for the blank line.
+- Let the computer work out the number of hours: `365 * 24`.
 - Add a comment at the top saying what the program does.
 
 One possible solution:
 
+<CodeTabs>
 ```python
-# Introduce myself, with a fun fact calculated by Python.
-print("Hi! I'm learning Python.")
+# Introduce myself, with a fun fact worked out by the computer.
+print("Hi! I'm learning to code.")
 print("I started today.")
 print()
 print("Fun fact: there are", 365 * 24, "hours in a year.")
 ```
+```js
+// Introduce myself, with a fun fact worked out by the computer.
+console.log("Hi! I'm learning to code.");
+console.log("I started today.");
+console.log();
+console.log("Fun fact: there are", 365 * 24, "hours in a year.");
+```
+</CodeTabs>
 
-Notice the string `"Hi! I'm learning Python."` uses double quotes because it contains an apostrophe. With single quotes, `'Hi! I'm learning Python.'`, Python would think the string ended at the apostrophe. Try it and see what error you get.
+Notice the string `"Hi! I'm learning to code."` uses double quotes because it contains an apostrophe. With single quotes, `'Hi! I'm learning to code.'`, the string would end at the apostrophe. Try it and see what error you get.
 
 ## Recap
 
-- `print(...)` shows values on the screen. Each call prints on a new line.
+- `print(...)` in Python and `console.log(...)` in JavaScript show values on the screen. Each call shows its output on a new line.
 - A **string** is text inside quotes. Numbers don't need quotes.
-- Python can do arithmetic with `+`, `-`, `*`, and `/`.
+- You can do arithmetic with `+`, `-`, `*`, and `/`.
 - `"2" + "3"` joins two strings to make `"23"`, while `2 + 3` adds two numbers to make `5`.
-- Separate several values with commas to print them on one line.
-- `#` starts a **comment**, which Python ignores.
-- Python is **case-sensitive**.
-- Read error messages from the bottom up: the last line says what went wrong, and the lines above say where.
+- Separate several values with commas to show them on one line.
+- A **comment** starts with `#` in Python or `//` in JavaScript, and is ignored by the computer.
+- Both languages are **case-sensitive**.
+- An error message tells you what went wrong (the line naming the kind of error) and where (the file, the line number, and the `^` marks).

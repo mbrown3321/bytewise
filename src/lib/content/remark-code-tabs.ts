@@ -72,12 +72,9 @@ const PROGRAM_LANGUAGES: Record<string, CodeLanguage> = {
 /**
  * Lessons written before code tabs, allowed to have single-language code
  * until they're converted.
- * TODO(MAT-159): convert these lessons and delete this list.
+ * TODO: every lesson is converted; delete this list and the option.
  */
-export const SINGLE_LANGUAGE_LESSONS: ReadonlySet<string> = new Set([
-  "content/foundations/programs/what-is-a-program.mdx",
-  "content/foundations/programs/your-first-program.mdx",
-]);
+export const SINGLE_LANGUAGE_LESSONS: ReadonlySet<string> = new Set<string>([]);
 
 const isNeutral = (lang: string | null | undefined) =>
   !lang || NEUTRAL_LANGUAGES.has(lang);
