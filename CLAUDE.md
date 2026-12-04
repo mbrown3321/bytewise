@@ -4,6 +4,10 @@
 
 An educational site that teaches CS and software development fundamentals. The full design (stack, data model, trade-offs) is in the Linear project description for **Bytewise** (team `MAT`).
 
+## Why
+
+With everyone using AI for their development workflows, it's easy to let fundamentals slide. The goal of this project is to provide a simple and efficient way to either learn or brush up on the fundamental concepts that all software development is built on.
+
 ## Workflow
 
 - Linear is the task tracker and scratchpad. Pick up the next issue in the active milestone. Record notes and decisions as issue comments.
