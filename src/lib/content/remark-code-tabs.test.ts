@@ -136,7 +136,7 @@ describe("remarkCodeTabs", () => {
     ).rejects.toThrow(/needs a JavaScript code block/);
   });
 
-  // When a lesson is converted (MAT-159, MAT-160), this fails until it's
+  // When a lesson is converted (MAT-159), this fails until it's
   // removed from the list, so the list can't outlive its purpose.
   it("exempts only real lessons that still need it", async () => {
     const lessons = getTracks().flatMap((track) =>

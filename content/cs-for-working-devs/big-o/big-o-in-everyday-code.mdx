@@ -4,6 +4,14 @@ In *What Big-O measures*, you learned what Big-O describes. This lesson is about
 
 The work doesn't depend on the size of the input.
 
+<CodeTabs>
+```python
+def first(items):
+    return items[0]
+
+config = {"theme": "dark"}
+config["theme"]  # O(1) on average
+```
 ```js
 function first(items) {
   return items[0];
@@ -12,13 +20,30 @@ function first(items) {
 const config = new Map([["theme", "dark"]]);
 config.get("theme"); // O(1) on average
 ```
+</CodeTabs>
 
-Reading an array element by index is constant time, and so, on average, is looking up a key in a `Map`, `Set`, or plain object. Pushing onto the end of an array is constant time in the amortized sense, covered at the end of this lesson.
+Reading a list element by index is constant time, and so, on average, is looking up a key in a hash map or set. Adding to the end of a list is constant time in the amortized sense, covered at the end of this lesson.
 
 ## O(log n): halve the problem each step
 
-Logarithmic code throws away a fixed fraction of the remaining input on every step. The classic example is binary search over a **sorted** array:
+Logarithmic code throws away a fixed fraction of the remaining input on every step. The classic example is binary search over a **sorted** list:
 
+<CodeTabs>
+```python
+# The standard library's bisect module does the halving for you.
+def binary_search(sorted_items, target):
+    low = 0
+    high = len(sorted_items) - 1
+    while low <= high:
+        mid = (low + high) // 2
+        if sorted_items[mid] == target:
+            return mid
+        if sorted_items[mid] < target:
+            low = mid + 1
+        else:
+            high = mid - 1
+    return -1
+```
 ```js
 function binarySearch(sorted, target) {
   let low = 0;
@@ -32,6 +57,7 @@ function binarySearch(sorted, target) {
   return -1;
 }
 ```
+</CodeTabs>
 
 Each comparison rules out half of what's left. Starting from a million elements, you're down to one after about 20 halvings, because 2²⁰ is just over a million. Doubling the input adds only one more step.
 
@@ -39,22 +65,38 @@ You use O(log n) structures all the time without writing them: database indexes 
 
 ## O(n): touch everything once
 
-Linear code does a constant amount of work per element. One loop over the input, or a chain of `map`, `filter`, and `reduce` calls, is O(n).
+Linear code does a constant amount of work per element. One loop over the input, or a chain of steps like filtering and then summing, is O(n).
 
+<CodeTabs>
+```python
+paid = [order for order in orders if order["status"] == "paid"]
+total = sum(order["amount"] for order in paid)
+```
 ```js
 const total = orders
   .filter((order) => order.status === "paid")
   .reduce((sum, order) => sum + order.amount, 0);
 ```
+</CodeTabs>
 
 That's two passes over the data, so about `2n` steps. Constants drop, so it's still O(n). Sequential steps **add**: O(n) followed by O(n) is O(n), not O(n²).
 
 ## O(n log n): efficient sorting
 
-Good general-purpose sorting algorithms, like merge sort and Timsort, run in O(n log n). JavaScript's `Array.prototype.sort` and Python's `sorted` are O(n log n) in practice.
+Good general-purpose sorting algorithms, like merge sort and Timsort, run in O(n log n). Python's `sorted` and `list.sort` guarantee it. JavaScript's `Array.prototype.sort` is O(n log n) in every major engine (V8 uses Timsort), although the language spec doesn't require a particular algorithm.
 
 That makes sorting a useful building block. Many problems that look like they need comparing every pair can be solved by sorting first and then making a single pass:
 
+<CodeTabs>
+```python
+# Find the smallest gap between any two timestamps (needs at least two).
+def smallest_gap(timestamps):
+    ordered = sorted(timestamps)  # O(n log n)
+    best = float("inf")
+    for i in range(1, len(ordered)):  # O(n)
+        best = min(best, ordered[i] - ordered[i - 1])
+    return best
+```
 ```js
 // Find the smallest gap between any two timestamps (needs at least two).
 function smallestGap(timestamps) {
@@ -66,32 +108,55 @@ function smallestGap(timestamps) {
   return best;
 }
 ```
+</CodeTabs>
 
 O(n log n) + O(n) is O(n log n), because the larger term wins. The pairwise version would be O(n²).
 
 ## O(n²): loops inside loops
 
-Quadratic code usually means that for each element, you do something with every other element. Explicit nested loops are easy to spot. The dangerous ones are hidden, because a built-in method call inside a loop can be a loop itself.
+Quadratic code usually means that for each element, you do something with every other element. Explicit nested loops are easy to spot. The dangerous ones are hidden, because a built-in operation inside a loop can be a loop itself.
 
+<CodeTabs>
+```python
+# Which of today's signups are already customers?
+def returning_signups(signups, customers):
+    return [
+        signup
+        for signup in signups
+        # any() scans every customer: O(c) per signup.
+        if any(customer["email"] == signup["email"] for customer in customers)
+    ]
+```
 ```js
 // Which of today's signups are already customers?
 function returningSignups(signups, customers) {
   return signups.filter((signup) =>
+    // some() scans every customer: O(c) per signup.
     customers.some((customer) => customer.email === signup.email),
   );
 }
 ```
+</CodeTabs>
 
-`filter` walks `signups`, and for each one, `some` walks `customers`. That's a nested loop even though no `for` appears. The same goes for `includes`, `indexOf`, `find`, and `findIndex` on arrays: each is O(n), so calling one inside a loop over another large array is O(n²) or close to it.
+The outer step walks `signups`, and for each signup, the inner check walks `customers`. That's a nested loop, even though it reads like a single filter. The same goes for any search of a list by value, such as `in` on a Python list or `includes` and `find` on a JavaScript array. Each is O(n), so calling one inside a loop over another large list is O(n²) or close to it.
 
-The fix is the same as for the duplicate check in *What Big-O measures*: build a `Set` once, then do constant-time lookups.
+The fix is the same as for the duplicate check in *What Big-O measures*: build a set once, then do constant-time lookups.
 
+<CodeTabs>
+```python
+def returning_signups(signups, customers):
+    customer_emails = {customer["email"] for customer in customers}
+    # `in` on a set is a hash lookup, not a scan.
+    return [signup for signup in signups if signup["email"] in customer_emails]
+```
 ```js
 function returningSignups(signups, customers) {
   const customerEmails = new Set(customers.map((customer) => customer.email));
+  // Set.has is a hash lookup, not a scan.
   return signups.filter((signup) => customerEmails.has(signup.email));
 }
 ```
+</CodeTabs>
 
 ### Two inputs, two variables
 
@@ -99,33 +164,66 @@ The first version isn't quite O(n²), because there are two different inputs. If
 
 Keeping the variables separate tells you more. If `customers` is always tiny, O(s × c) is fine. If both lists can be large, it isn't.
 
-### The spread-in-reduce trap
+### The copy-every-step trap
 
-This pattern looks tidy and shows up in a lot of codebases:
+This pattern looks harmless and shows up in a lot of codebases:
 
+<CodeTabs>
+```python
+by_id = {}
+for user in users:
+    by_id = {**by_id, user["id"]: user}
+```
 ```js
 const byId = users.reduce(
   (acc, user) => ({ ...acc, [user.id]: user }),
   {},
 );
 ```
+</CodeTabs>
 
-Each step copies every key built so far into a new object. The copies get longer as you go (1, then 2, then 3, ..., up to `n`), which adds up to about `n² / 2` key copies. It's O(n²), and with 50,000 users that's over a billion copies. Mutating the accumulator, or using `Object.fromEntries`, is O(n):
+Each step copies every key built so far into a new dictionary or object. The copies get longer as you go (1, then 2, then 3, ..., up to `n`), which adds up to about `n² / 2` key copies. It's O(n²), and with 50,000 users that's over a billion copies. Adding each key to the same dictionary or object, or building it in one go, is O(n):
 
+<CodeTabs>
+```python
+by_id = {user["id"]: user for user in users}
+```
 ```js
 const byId = Object.fromEntries(users.map((user) => [user.id, user]));
 ```
+</CodeTabs>
+
+Lists have the same trap. Building a new list on every step copies everything so far, while adding to the end of the existing one doesn't:
+
+<CodeTabs>
+```python
+items = items + [x]  # copies the whole list: O(n)
+items.append(x)      # amortized O(1)
+```
+```js
+items = [...items, x]; // copies the whole array: O(n)
+items.push(x);         // amortized O(1)
+```
+</CodeTabs>
 
 ## O(2ⁿ): doubling with every element
 
 Exponential code usually comes from trying every combination, or from recursion that recomputes the same thing over and over. The textbook example is a naive Fibonacci:
 
+<CodeTabs>
+```python
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+```
 ```js
 function fib(n) {
   if (n < 2) return n;
   return fib(n - 1) + fib(n - 2);
 }
 ```
+</CodeTabs>
 
 Each call makes two more calls, so the call tree roughly doubles with each increase in `n`. (The precise rate is about 1.6ⁿ, so O(2ⁿ) is a slightly loose upper bound.) `fib(30)` makes over a million calls and `fib(50)` makes tens of billions. Exponential algorithms only work on very small inputs. Caching each result the first time it's computed, called memoization, brings this down to O(n). You'll see how later in this track.
 
@@ -134,33 +232,34 @@ Each call makes two more calls, so the call tree roughly doubles with each incre
 Big-O also describes memory. **Space complexity** counts the extra memory an algorithm needs as the input grows, not counting the input itself.
 
 - `stats` from *What Big-O measures* keeps three numbers no matter how long the input is: O(1) space.
-- The `Set`-based duplicate check can store every element: O(n) space.
-- `[...timestamps].sort(...)` copies the array before sorting it: O(n) space. Sorting in place with `timestamps.sort(...)` avoids the copy but changes the caller's array, which may be a worse trade. (The sort itself can still use O(n) temporary memory; Timsort usually does.)
+- The set-based duplicate check can store every element: O(n) space.
+- The smallest-gap function sorts a copy of its input: O(n) space. Sorting the caller's list in place avoids the copy but changes their data, which may be a worse trade. (The sort itself can still use O(n) temporary memory; Timsort and merge sort both can.)
 
 Trading memory for speed is usually right on a server with gigabytes of RAM, and sometimes wrong when processing a huge file in a constrained environment.
 
-## Amortized O(1): `push` and growing arrays
+## Amortized O(1): adding to the end of a list
 
-JavaScript arrays and Python lists don't have a fixed size. Behind the scenes, they reserve some extra capacity. When `push` fills it up, the runtime allocates a bigger block, typically a constant factor larger, and copies every element over. That one `push` is O(n).
+Python lists and JavaScript arrays don't have a fixed size. Behind the scenes, they reserve some extra capacity. When an append finds that capacity full, the runtime grows the storage by a constant factor (about 1.125× in CPython and 1.5× in V8), which can mean copying every element to a new block. That one append is O(n).
 
-But the copies get rarer as the array grows. Averaged over many pushes, each one costs a constant amount of work. This is called **amortized O(1)**: any single operation might be slow, but a sequence of `n` of them takes O(n) total. Building an array with `n` pushes is O(n), not O(n²).
+But the copies get rarer as the list grows. Averaged over many appends, each one costs a constant amount of work. This is called **amortized O(1)**: any single operation might be slow, but a sequence of `n` of them takes O(n) total. Building a list with `n` appends is O(n), not O(n²).
 
 ## A cheat sheet
 
 | Pattern | Typical Big-O |
 | --- | --- |
-| Index into an array, `Map`/`Set` lookup | O(1) (lookups on average) |
-| `push` / `pop` at the end of an array | O(1) amortized |
+| Index into a list, hash map or set lookup | O(1) (lookups on average) |
+| Add or remove at the end of a list | O(1) amortized |
 | Binary search, B-tree index lookup | O(log n) |
-| One loop, `map`, `filter`, `reduce`, `includes`, `indexOf` | O(n) |
+| One loop, a chain of filter/map/sum steps, searching a list by value | O(n) |
 | Sorting | O(n log n) |
-| Array search (`includes`, `find`, `some`) inside a loop | O(n × m), or O(n²) when both are about the same size |
+| Searching a list by value inside a loop | O(n × m), or O(n²) when both are about the same size |
+| Copying the accumulator on every step | O(n²) |
 | Trying every subset of the input | O(2ⁿ) or worse |
 
 ## Key takeaways
 
 - Sequential steps add and the biggest term wins. Nested steps multiply.
-- Array methods like `includes`, `find`, and `some` are hidden loops.
+- Searching a list by value is a hidden loop.
 - Use separate variables for separate inputs, like O(s + c).
 - Space complexity matters too, and faster code often uses more memory.
 - Amortized O(1) means individual operations can be slow, but they're cheap on average over a sequence.
