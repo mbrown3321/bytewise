@@ -7,7 +7,7 @@ import { z } from "zod";
 
 const text = z.string().trim().min(1);
 
-const slug = z
+export const slugSchema = z
   .string()
   .regex(
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
@@ -32,7 +32,7 @@ const lessonFile = z
   );
 
 export const lessonSchema = z.strictObject({
-  slug,
+  slug: slugSchema,
   title: text,
   summary: text,
   /** Estimated time to finish the lesson. */
@@ -42,14 +42,14 @@ export const lessonSchema = z.strictObject({
 });
 
 export const moduleSchema = z.strictObject({
-  slug,
+  slug: slugSchema,
   title: text,
   description: text,
   lessons: z.array(lessonSchema),
 });
 
 export const trackSchema = z.strictObject({
-  slug,
+  slug: slugSchema,
   title: text,
   description: text,
   audience: text,

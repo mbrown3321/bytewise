@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,60 +8,13 @@ import {
   getTrack,
   getTracks,
 } from "./loader";
-
-const roots: string[] = [];
-
-/** Writes a content folder to a temp dir. Objects are serialized as JSON. */
-function contentTree(files: Record<string, string | object>) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bytewise-content-"));
-  roots.push(root);
-  for (const [file, body] of Object.entries(files)) {
-    const full = path.join(root, file);
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(
-      full,
-      typeof body === "string" ? body : JSON.stringify(body),
-    );
-  }
-  return root;
-}
+import { contentTree, curriculum, lesson, mod, track } from "./test-fixtures";
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const root of roots.splice(0)) {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
 });
 
 type Overrides = Record<string, unknown>;
-
-const lesson = (slug: string, file: string, overrides: Overrides = {}) => ({
-  slug,
-  title: `Lesson ${slug}`,
-  summary: "A lesson.",
-  minutes: 5,
-  file,
-  ...overrides,
-});
-
-const mod = (slug: string, lessons: object[] = [], overrides: Overrides = {}) => ({
-  slug,
-  title: `Module ${slug}`,
-  description: "A module.",
-  lessons,
-  ...overrides,
-});
-
-const track = (slug: string, modules: object[] = [], overrides: Overrides = {}) => ({
-  slug,
-  title: `Track ${slug}`,
-  description: "A track.",
-  audience: "Everyone",
-  modules,
-  ...overrides,
-});
-
-const curriculum = (...tracks: object[]) => ({ "curriculum.json": { tracks } });
 
 /** A curriculum with one lesson, t/m/l, whose body is at `file`. */
 const oneLesson = (file: string, overrides: Overrides = {}) =>
