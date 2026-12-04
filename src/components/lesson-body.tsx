@@ -1,5 +1,9 @@
+import { codeTabsComponents } from "@/components/code-tabs";
 import { quizComponents } from "@/components/quiz";
 import { compileLesson } from "@/lib/content/mdx";
+
+// Components every lesson can use without an import.
+const components = { ...quizComponents, ...codeTabsComponents };
 
 /**
  * A lesson's rendered MDX body. Cached so prerendering can include it in
@@ -16,6 +20,5 @@ export async function LessonBody({
 }) {
   "use cache";
   const Content = await compileLesson(source, `content/${file}`);
-  // Components every lesson can use without an import.
-  return <Content components={quizComponents} />;
+  return <Content components={components} />;
 }

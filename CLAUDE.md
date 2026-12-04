@@ -31,6 +31,26 @@ An educational site that teaches CS and software development fundamentals. The f
   - Track: `slug`, `title`, `description`, `audience`, `modules`. Module: `slug`, `title`, `description`, `lessons`. Lesson: `slug`, `title`, `summary`, `minutes` (estimated time), `file`.
   - `file` is the lesson's `.mdx` body, relative to `content/`. File and folder names are free-form and never appear in URLs. MDX files have no frontmatter.
   - Slugs are lowercase with hyphens and unique among siblings. Every `.mdx` under `content/` must be used by exactly one lesson, except in hidden files and folders (names starting with `.`), which are ignored and can't hold lessons. Unknown keys are errors; invalid content fails tests and the build.
+- Every code example comes in Python and JavaScript, shown as tabs; prose stays language-neutral. Put both fences in a `<CodeTabs>`, with the tags on their own lines. Output that differs by language goes in the same `<CodeTabs>` as a neutral fence after that language's code, naming its tab (```` ```text python ````); shared output goes after it as a plain fence. The reader's choice switches every block on the page and is remembered in localStorage.
+
+  ````mdx
+  <CodeTabs>
+  ```python
+  print(1 < 2)
+  ```
+  ```text python
+  True
+  ```
+  ```js
+  console.log(1 < 2);
+  ```
+  ```text js
+  true
+  ```
+  </CodeTabs>
+  ````
+
+  - `src/lib/content/remark-code-tabs.ts` enforces this, so violations fail tests and the build. A `<CodeTabs>` holds only fences: exactly one `python`/`py` and one `javascript`/`js`, plus neutral fences naming their tab. Fences outside it must be language-neutral (`NEUTRAL_LANGUAGES`: no language, text, shell/bash/console, json, yaml, toml, csv, diff, markdown, html, css, sql). Lessons in `SINGLE_LANGUAGE_LESSONS` are exempt until MAT-159/MAT-160 convert them.
 - The database stores user data only (profiles, progress, attempts, XP, achievements). Every table has RLS.
 - Schema changes go through Supabase migrations in `supabase/migrations/`. Never edit the remote schema by hand.
 - Badge rules are defined in code under `src/achievements/`.
