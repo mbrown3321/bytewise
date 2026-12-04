@@ -1,0 +1,166 @@
+In *What Big-O measures*, you learned what Big-O describes. This lesson is about reading it off real code. A handful of growth rates cover nearly everything you'll meet day to day, and each one has a shape you can learn to recognize.
+
+## O(1): constant time
+
+The work doesn't depend on the size of the input.
+
+```js
+function first(items) {
+  return items[0];
+}
+
+const config = new Map([["theme", "dark"]]);
+config.get("theme"); // O(1) on average
+```
+
+Reading an array element by index is constant time, and so, on average, is looking up a key in a `Map`, `Set`, or plain object. Pushing onto the end of an array is constant time in the amortized sense, covered at the end of this lesson.
+
+## O(log n): halve the problem each step
+
+Logarithmic code throws away a fixed fraction of the remaining input on every step. The classic example is binary search over a **sorted** array:
+
+```js
+function binarySearch(sorted, target) {
+  let low = 0;
+  let high = sorted.length - 1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (sorted[mid] === target) return mid;
+    if (sorted[mid] < target) low = mid + 1;
+    else high = mid - 1;
+  }
+  return -1;
+}
+```
+
+Each comparison rules out half of what's left. Starting from a million elements, you're down to one after about 20 halvings, because 2²⁰ is just over a million. Doubling the input adds only one more step.
+
+You use O(log n) structures all the time without writing them: database indexes are usually B-trees, which find a row in a few steps instead of scanning the table. That's the whole reason adding an index can turn a 10-second query into a 10-millisecond one.
+
+## O(n): touch everything once
+
+Linear code does a constant amount of work per element. One loop over the input, or a chain of `map`, `filter`, and `reduce` calls, is O(n).
+
+```js
+const total = orders
+  .filter((order) => order.status === "paid")
+  .reduce((sum, order) => sum + order.amount, 0);
+```
+
+That's two passes over the data, so about `2n` steps. Constants drop, so it's still O(n). Sequential steps **add**: O(n) followed by O(n) is O(n), not O(n²).
+
+## O(n log n): efficient sorting
+
+Good general-purpose sorting algorithms, like merge sort and Timsort, run in O(n log n). JavaScript's `Array.prototype.sort` and Python's `sorted` are O(n log n) in practice.
+
+That makes sorting a useful building block. Many problems that look like they need comparing every pair can be solved by sorting first and then making a single pass:
+
+```js
+// Find the smallest gap between any two timestamps (needs at least two).
+function smallestGap(timestamps) {
+  const sorted = [...timestamps].sort((a, b) => a - b); // O(n log n)
+  let best = Infinity;
+  for (let i = 1; i < sorted.length; i++) {            // O(n)
+    best = Math.min(best, sorted[i] - sorted[i - 1]);
+  }
+  return best;
+}
+```
+
+O(n log n) + O(n) is O(n log n), because the larger term wins. The pairwise version would be O(n²).
+
+## O(n²): loops inside loops
+
+Quadratic code usually means that for each element, you do something with every other element. Explicit nested loops are easy to spot. The dangerous ones are hidden, because a built-in method call inside a loop can be a loop itself.
+
+```js
+// Which of today's signups are already customers?
+function returningSignups(signups, customers) {
+  return signups.filter((signup) =>
+    customers.some((customer) => customer.email === signup.email),
+  );
+}
+```
+
+`filter` walks `signups`, and for each one, `some` walks `customers`. That's a nested loop even though no `for` appears. The same goes for `includes`, `indexOf`, `find`, and `findIndex` on arrays: each is O(n), so calling one inside a loop over another large array is O(n²) or close to it.
+
+The fix is the same as for the duplicate check in *What Big-O measures*: build a `Set` once, then do constant-time lookups.
+
+```js
+function returningSignups(signups, customers) {
+  const customerEmails = new Set(customers.map((customer) => customer.email));
+  return signups.filter((signup) => customerEmails.has(signup.email));
+}
+```
+
+### Two inputs, two variables
+
+The first version isn't quite O(n²), because there are two different inputs. If there are `s` signups and `c` customers, it's **O(s × c)**. The fixed version is **O(s + c)**: one pass to build the set and one to filter.
+
+Keeping the variables separate tells you more. If `customers` is always tiny, O(s × c) is fine. If both lists can be large, it isn't.
+
+### The spread-in-reduce trap
+
+This pattern looks tidy and shows up in a lot of codebases:
+
+```js
+const byId = users.reduce(
+  (acc, user) => ({ ...acc, [user.id]: user }),
+  {},
+);
+```
+
+Each step copies every key built so far into a new object. The copies get longer as you go (1, then 2, then 3, ..., up to `n`), which adds up to about `n² / 2` key copies. It's O(n²), and with 50,000 users that's over a billion copies. Mutating the accumulator, or using `Object.fromEntries`, is O(n):
+
+```js
+const byId = Object.fromEntries(users.map((user) => [user.id, user]));
+```
+
+## O(2ⁿ): doubling with every element
+
+Exponential code usually comes from trying every combination, or from recursion that recomputes the same thing over and over. The textbook example is a naive Fibonacci:
+
+```js
+function fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+```
+
+Each call makes two more calls, so the call tree roughly doubles with each increase in `n`. (The precise rate is about 1.6ⁿ, so O(2ⁿ) is a slightly loose upper bound.) `fib(30)` makes over a million calls and `fib(50)` makes tens of billions. Exponential algorithms only work on very small inputs. Caching each result the first time it's computed, called memoization, brings this down to O(n). You'll see how later in this track.
+
+## Space complexity
+
+Big-O also describes memory. **Space complexity** counts the extra memory an algorithm needs as the input grows, not counting the input itself.
+
+- `stats` from *What Big-O measures* keeps three numbers no matter how long the input is: O(1) space.
+- The `Set`-based duplicate check can store every element: O(n) space.
+- `[...timestamps].sort(...)` copies the array before sorting it: O(n) space. Sorting in place with `timestamps.sort(...)` avoids the copy but changes the caller's array, which may be a worse trade. (The sort itself can still use O(n) temporary memory; Timsort usually does.)
+
+Trading memory for speed is usually right on a server with gigabytes of RAM, and sometimes wrong when processing a huge file in a constrained environment.
+
+## Amortized O(1): `push` and growing arrays
+
+JavaScript arrays and Python lists don't have a fixed size. Behind the scenes, they reserve some extra capacity. When `push` fills it up, the runtime allocates a bigger block, typically a constant factor larger, and copies every element over. That one `push` is O(n).
+
+But the copies get rarer as the array grows. Averaged over many pushes, each one costs a constant amount of work. This is called **amortized O(1)**: any single operation might be slow, but a sequence of `n` of them takes O(n) total. Building an array with `n` pushes is O(n), not O(n²).
+
+## A cheat sheet
+
+| Pattern | Typical Big-O |
+| --- | --- |
+| Index into an array, `Map`/`Set` lookup | O(1) (lookups on average) |
+| `push` / `pop` at the end of an array | O(1) amortized |
+| Binary search, B-tree index lookup | O(log n) |
+| One loop, `map`, `filter`, `reduce`, `includes`, `indexOf` | O(n) |
+| Sorting | O(n log n) |
+| Array search (`includes`, `find`, `some`) inside a loop | O(n × m), or O(n²) when both are about the same size |
+| Trying every subset of the input | O(2ⁿ) or worse |
+
+## Key takeaways
+
+- Sequential steps add and the biggest term wins. Nested steps multiply.
+- Array methods like `includes`, `find`, and `some` are hidden loops.
+- Use separate variables for separate inputs, like O(s + c).
+- Space complexity matters too, and faster code often uses more memory.
+- Amortized O(1) means individual operations can be slow, but they're cheap on average over a sequence.

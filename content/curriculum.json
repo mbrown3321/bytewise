@@ -28,6 +28,35 @@
           ]
         }
       ]
+    },
+    {
+      "slug": "cs-for-working-devs",
+      "title": "CS for Working Devs",
+      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory and git work under the hood, and how to test it.",
+      "audience": "Self-taught and bootcamp developers who ship code and want to fill the gaps a CS degree would have covered.",
+      "modules": [
+        {
+          "slug": "big-o",
+          "title": "Big-O notation",
+          "description": "Predict how code behaves as data grows, and spot the patterns that won't scale.",
+          "lessons": [
+            {
+              "slug": "what-big-o-measures",
+              "title": "What Big-O measures",
+              "summary": "Describe how work grows with input size, drop constants and smaller terms, and see why growth rate beats raw speed.",
+              "minutes": 12,
+              "file": "cs-for-working-devs/big-o/what-big-o-measures.mdx"
+            },
+            {
+              "slug": "big-o-in-everyday-code",
+              "title": "Big-O in everyday code",
+              "summary": "Recognize O(1), O(log n), O(n), O(n log n), O(n²), and O(2ⁿ) in real code, including hidden loops, space complexity, and amortized cost.",
+              "minutes": 18,
+              "file": "cs-for-working-devs/big-o/big-o-in-everyday-code.mdx"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

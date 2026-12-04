@@ -1,0 +1,138 @@
+You've probably shipped code that worked fine in development and then crawled in production. The test database had 50 rows; the real one has 5 million. Nothing about the code changed, only the size of the input.
+
+Big-O notation is the tool for predicting that before it happens. It describes how the work a piece of code does **grows** as its input grows. It doesn't tell you how many milliseconds something takes. It tells you what happens to the running time when the data gets 10 times or 1,000 times bigger.
+
+## Counting steps, not seconds
+
+Timing code is useful, but the numbers depend on your laptop, the runtime, what else is running, and the data you happened to test with. Big-O ignores all of that and asks a simpler question: **roughly how many basic steps does this code take for an input of size `n`?**
+
+A "basic step" is anything that takes about the same time no matter how big the input is: comparing two numbers, reading an array element by index, adding to a variable, returning a value.
+
+Here's a function that finds a user by email in an array:
+
+```js
+function findUser(users, email) {
+  for (const user of users) {
+    if (user.email === email) {
+      return user;
+    }
+  }
+  return null;
+}
+```
+
+If `users` has `n` elements, the worst case is that the email isn't there, or it's the last one. Then the loop runs `n` times, doing one comparison each time. Double the users, double the work. We say this function is **O(n)**, read "order n" or "linear time".
+
+Now compare a version that looks users up in a `Map` keyed by email:
+
+```js
+const usersByEmail = new Map(users.map((user) => [user.email, user]));
+
+function findUser(email) {
+  return usersByEmail.get(email) ?? null;
+}
+```
+
+Building the map is O(n), but you only do it once. After that, each lookup takes about the same time whether the map holds 10 users or 10 million. That's **O(1)**, or "constant time". (Strictly, it's O(1) *on average*, which this lesson comes back to below.)
+
+## Only the growth rate matters
+
+Big-O keeps the part of the step count that dominates as `n` gets large and throws away the rest. Two rules do most of the work.
+
+**Drop constant factors.** A loop that does 3 comparisons per element takes `3n` steps. That's still O(n). Doubling the input still doubles the work, and that's the behavior Big-O is describing.
+
+```js
+// Assumes a non-empty array.
+function stats(numbers) {
+  let min = Infinity;
+  let max = -Infinity;
+  let sum = 0;
+  for (const x of numbers) {
+    if (x < min) min = x;
+    if (x > max) max = x;
+    sum += x;
+  }
+  return { min, max, mean: sum / numbers.length };
+}
+```
+
+Three operations per element, plus a few fixed steps before and after the loop: about `3n + 4` steps. That's O(n).
+
+**Drop the smaller terms.** If code takes `n² + 100n + 7` steps, the `n²` term swamps everything else once `n` is large. At `n = 10,000`, `n²` is 100 million and `100n` is only 1 million. So the code is O(n²).
+
+These rules aren't laziness. They let you compare approaches without measuring them. Once the input is big enough, code whose work grows linearly beats code whose work grows quadratically, no matter how the constants compare.
+
+## Why the growth rate is what hurts
+
+Here's roughly how many steps each common growth rate takes at different input sizes. The logarithms are base 2 and the numbers are rounded.
+
+| n | O(1) | O(log n) | O(n) | O(n log n) | O(n²) |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 1 | 3 | 10 | 33 | 100 |
+| 1,000 | 1 | 10 | 1,000 | 10,000 | 1,000,000 |
+| 1,000,000 | 1 | 20 | 1,000,000 | 20,000,000 | 1,000,000,000,000 |
+
+At `n = 10`, everything is fast and the choice barely matters. At a million, the O(n²) column is a trillion steps. If each step takes a nanosecond, that's about 17 minutes, compared with 1 millisecond for O(n).
+
+This is why "it works on my machine" isn't evidence that code scales. Small inputs hide the difference.
+
+## A common O(n²) and its fix
+
+Suppose you need to check whether a list of order IDs has duplicates. A natural first attempt compares every pair:
+
+```js
+function hasDuplicates(ids) {
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      if (ids[i] === ids[j]) return true;
+    }
+  }
+  return false;
+}
+```
+
+The outer loop runs `n` times. For each pass, the inner loop runs over the rest of the list. That's `n(n − 1) / 2` comparisons in the worst case. Drop the constant and the smaller term and you get O(n²).
+
+A `Set` remembers what you've already seen, and checking membership is O(1) on average:
+
+```js
+function hasDuplicates(ids) {
+  const seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) return true;
+    seen.add(id);
+  }
+  return false;
+}
+```
+
+Now each element costs a constant amount of work, so the whole function is O(n). The trade-off is memory: the set can grow to hold all `n` IDs. You've traded space for time, which is one of the most common moves in practical performance work.
+
+## Worst case, best case, and average case
+
+The duplicate check might return on the second element, or it might scan the whole list. Which one does Big-O describe?
+
+- **Worst case**: the most work the code can do for an input of size `n`. This is what people usually mean when they state a Big-O without qualification, because it's a guarantee.
+- **Best case**: the least work. It's rarely useful on its own. Almost any search has a best case of O(1), because the item might be first.
+- **Average case**: the expected work over typical inputs. Hash map lookups are the classic example: O(1) on average, even though a pathological input can make them slow.
+
+If you mean something other than the worst case, say so: "O(1) on average".
+
+One more piece of fine print: formally, Big-O is an upper bound. It says the work grows *no faster than* some rate, so a linear function is technically also O(n²). In everyday use, people quote the tightest bound they can, and that's how this track uses it too.
+
+## What Big-O doesn't tell you
+
+Big-O is a model, and like any model it leaves things out.
+
+- **Constants matter for small inputs.** An O(n²) sort can beat an O(n log n) sort on 20 elements, which is why real sort implementations often switch to insertion sort for short runs.
+- **Not all steps cost the same.** A network call, a disk read, and a comparison all count as "one step" in a loop, but they differ by a factor of a million or more. An O(n) loop that makes a database query per item is usually far slower than an O(n²) loop over a small in-memory array.
+
+So use Big-O to choose an approach and to spot code that won't scale. Then measure when the details matter.
+
+## Key takeaways
+
+- Big-O describes how the work grows as the input grows, not how long code takes.
+- Count basic steps in terms of `n`, then keep only the fastest-growing term and drop constant factors.
+- Unqualified Big-O usually means the worst case.
+- The difference between growth rates is invisible on small inputs and decisive on large ones.
+- Swapping a nested search for a `Set` or `Map` lookup is one of the most common ways to turn O(n²) into O(n).
