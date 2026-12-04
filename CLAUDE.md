@@ -56,6 +56,9 @@ With everyone using AI for their development workflows, it's easy to let fundame
 
   - `src/lib/content/remark-code-tabs.ts` enforces this, so violations fail tests and the build. A `<CodeTabs>` holds only fences: exactly one `python`/`py` and one `javascript`/`js`, plus neutral fences naming their tab. Fences outside it must be language-neutral (`NEUTRAL_LANGUAGES`: no language, text, shell/bash/console, json, yaml, toml, csv, diff, markdown, html, css, sql). Lessons in `SINGLE_LANGUAGE_LESSONS` are exempt until MAT-159/MAT-160 convert them.
 - The database stores user data only (profiles, progress, attempts, XP, achievements). Every table has RLS.
-- Schema changes go through Supabase migrations in `supabase/migrations/`. Never edit the remote schema by hand.
+- Schema changes go through Supabase migrations in `supabase/migrations/`. Never edit the remote schema by hand. Apply them locally with `supabase start` (or `supabase db reset`), then run `npm run db:types` to regenerate `src/lib/supabase/database.types.ts`. Agents never run `supabase db push` or `supabase link`; the user pushes to the remote project.
+- Database tests are pgTAP files in `supabase/tests/`. Run them with `npm run test:db` against a running local Supabase. They are separate from `npm test` and not run in CI.
+- Usernames are 3-30 characters: lowercase letters and digits in groups joined by single hyphens (`^[a-z0-9]+(-[a-z0-9]+)*$`), enforced by the `public.slug` domain and `profiles_username_length`. The sign-up trigger generates one from the email, e.g. `matthew-4821`.
+- `lesson_progress` keys a lesson by `track_slug`, `module_slug`, and `lesson_slug` from the curriculum. Renaming a slug orphans its progress rows unless a migration renames them too.
 - Badge rules are defined in code under `src/achievements/`.
 - User code runs only in Web Workers (JavaScript) or Pyodide (Python), never on the server.

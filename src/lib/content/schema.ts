@@ -7,6 +7,7 @@ import { z } from "zod";
 
 const text = z.string().trim().min(1);
 
+// Also enforced in the database by the public.slug domain (supabase/migrations/).
 export const slugSchema = z
   .string()
   .regex(
