@@ -14,7 +14,10 @@ An educational site that teaches CS and software development fundamentals. The f
 
 ## Conventions
 
-- Lessons are MDX in `content/<track>/<module>/<lesson>.mdx`; ordering comes from frontmatter and `_meta.json`, not the database.
+- The curriculum is defined in `content/curriculum.json`: tracks → modules → lessons, each with its URL `slug` and metadata. Array order is display order. It's loaded by `src/lib/content/loader.ts` and validated against `src/lib/content/schema.ts`.
+  - Track: `slug`, `title`, `description`, `audience`, `modules`. Module: `slug`, `title`, `description`, `lessons`. Lesson: `slug`, `title`, `summary`, `minutes` (estimated time), `file`.
+  - `file` is the lesson's `.mdx` body, relative to `content/`. File and folder names are free-form and never appear in URLs. MDX files have no frontmatter.
+  - Slugs are lowercase with hyphens and unique among siblings. Every `.mdx` under `content/` must be used by exactly one lesson. Unknown keys are errors; invalid content fails tests and the build.
 - The database stores user data only (profiles, progress, attempts, XP, achievements). Every table has RLS.
 - Schema changes go through Supabase migrations in `supabase/migrations/`. Never edit the remote schema by hand.
 - Badge rules are defined in code under `src/achievements/`.

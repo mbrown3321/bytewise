@@ -1,5 +1,5 @@
-// Track summaries are hard-coded until the content pipeline (MAT-96) reads
-// them from content/<track>/_meta.json.
+// Track summaries are hard-coded until the track outlines (MAT-100, MAT-101)
+// fill in content/curriculum.json; then read them with getTracks().
 const tracks = [
   {
     slug: "foundations",
