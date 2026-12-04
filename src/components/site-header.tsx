@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/components/auth/user-menu";
 import { navLinkClass, REPO_URL } from "@/lib/site";
 
 export function SiteHeader() {
@@ -24,6 +26,18 @@ export function SiteHeader() {
           <a href={REPO_URL} className={navLinkClass}>
             GitHub
           </a>
+          {/* Auth state is request-time data, so the menu streams in. The
+              fallback is a plain link: it can't read the URL because it sits
+              outside any Suspense boundary in the root layout. */}
+          <Suspense
+            fallback={
+              <Link href="/login" className={navLinkClass}>
+                Sign in
+              </Link>
+            }
+          >
+            <UserMenu />
+          </Suspense>
         </nav>
       </div>
     </header>
