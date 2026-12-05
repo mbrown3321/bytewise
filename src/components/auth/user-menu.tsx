@@ -29,6 +29,9 @@ export async function UserMenu() {
           {profile.username}
         </Link>
       )}
+      <Link href="/dashboard" className={navLinkClass}>
+        Dashboard
+      </Link>
       <Link href="/settings" className={navLinkClass}>
         Settings
       </Link>
