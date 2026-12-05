@@ -1,0 +1,8 @@
+<div style="font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #1f2937; line-height: 1.5">
+  <h1 style="font-size: 20px; margin: 0 0 16px">Confirm your new email</h1>
+  <p style="margin: 0 0 24px">Follow this link to change your Bytewise email from {{ .Email }} to {{ .NewEmail }}.</p>
+  <p style="margin: 0 0 24px">
+    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change&next={{ .RedirectTo }}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600">Confirm new email</a>
+  </p>
+  <p style="margin: 0; font-size: 14px; color: #6b7280">The link works once and expires in an hour. If you didn't ask for this change, you can ignore this email.</p>
+</div>

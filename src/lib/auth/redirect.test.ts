@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authHref, safeRedirectPath } from "./redirect";
+import { authHref, confirmRedirectPath, safeRedirectPath } from "./redirect";
 
 describe("safeRedirectPath", () => {
   it.each([
@@ -41,6 +41,33 @@ describe("authHref", () => {
     expect(authHref("/login", "/")).toBe("/login");
     expect(authHref("/login", "/dashboard")).toBe("/login");
     expect(authHref("/signup", "/login")).toBe("/signup");
+    expect(authHref("/login", "/forgot-password?x=1")).toBe("/login");
     expect(authHref("/login", "//evil.com")).toBe("/login");
+  });
+});
+
+describe("confirmRedirectPath", () => {
+  const host = "bytewise.dev";
+  const origin = `https://${host}`;
+
+  it("turns a URL on this site into a path", () => {
+    expect(confirmRedirectPath(`${origin}/learn/x?tab=py`, host)).toBe(
+      "/learn/x?tab=py",
+    );
+    expect(confirmRedirectPath(origin, host)).toBe("/");
+  });
+
+  it("keeps a safe path", () => {
+    expect(confirmRedirectPath("/learn", host)).toBe("/learn");
+  });
+
+  it.each([
+    null,
+    "https://evil.com/learn",
+    "javascript://bytewise.dev/%0aalert(1)",
+    `${origin}//evil.com`,
+    "//evil.com",
+  ])("falls back to / for %j", (input) => {
+    expect(confirmRedirectPath(input, host)).toBe("/dashboard");
   });
 });

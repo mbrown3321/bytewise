@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { logInSchema, parseCredentials, signUpSchema } from "./validation";
+import {
+  emailSchema,
+  logInSchema,
+  newPasswordSchema,
+  parseForm,
+  signUpSchema,
+} from "./validation";
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -7,10 +13,10 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-describe("parseCredentials", () => {
+describe("parseForm", () => {
   it("trims the email", () => {
     expect(
-      parseCredentials(
+      parseForm(
         logInSchema,
         form({ email: "  ada@example.com ", password: "x" }),
       ),
@@ -21,7 +27,7 @@ describe("parseCredentials", () => {
   });
 
   it("reports missing fields", () => {
-    expect(parseCredentials(logInSchema, form({}))).toEqual({
+    expect(parseForm(logInSchema, form({}))).toEqual({
       success: false,
       fieldErrors: {
         email: "Enter your email.",
@@ -31,7 +37,7 @@ describe("parseCredentials", () => {
   });
 
   it("rejects an invalid email", () => {
-    const result = parseCredentials(
+    const result = parseForm(
       logInSchema,
       form({ email: "ada", password: "x" }),
     );
@@ -43,15 +49,15 @@ describe("parseCredentials", () => {
 
   it("requires a long enough password to sign up", () => {
     const fields = { email: "ada@example.com", password: "short" };
-    expect(parseCredentials(logInSchema, form(fields)).success).toBe(true);
-    expect(parseCredentials(signUpSchema, form(fields))).toEqual({
+    expect(parseForm(logInSchema, form(fields)).success).toBe(true);
+    expect(parseForm(signUpSchema, form(fields))).toEqual({
       success: false,
       fieldErrors: { password: "Use at least 8 characters." },
     });
   });
 
   it("caps the password length to sign up", () => {
-    const result = parseCredentials(
+    const result = parseForm(
       signUpSchema,
       // 25 characters, but 75 bytes in UTF-8.
       form({ email: "ada@example.com", password: "€".repeat(25) }),
@@ -59,6 +65,19 @@ describe("parseCredentials", () => {
     expect(result).toEqual({
       success: false,
       fieldErrors: { password: "That password is too long." },
+    });
+  });
+
+  it("reads only the schema's fields", () => {
+    expect(
+      parseForm(
+        emailSchema,
+        form({ email: " ada@example.com", password: "x" }),
+      ),
+    ).toEqual({ success: true, data: { email: "ada@example.com" } });
+    expect(parseForm(newPasswordSchema, form({ password: "short" }))).toEqual({
+      success: false,
+      fieldErrors: { password: "Use at least 8 characters." },
     });
   });
 });

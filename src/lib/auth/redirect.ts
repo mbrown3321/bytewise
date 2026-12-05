@@ -17,10 +17,37 @@ export function safeRedirectPath(next: unknown): string {
   return url.pathname + url.search + url.hash;
 }
 
+// Pages not worth coming back to after signing in. From the home page,
+// landing on the dashboard beats going back.
+const SKIP_NEXT = new Set([
+  "/",
+  FALLBACK,
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/auth/link-expired",
+]);
+
 // A link to an auth page that brings the user back to `from` afterwards.
 export function authHref(page: "/login" | "/signup", from: string): string {
   const next = safeRedirectPath(from);
-  // From the home page, landing on the dashboard beats going back.
-  if (["/", FALLBACK, "/login", "/signup"].includes(next)) return page;
+  if (SKIP_NEXT.has(new URL(next, DUMMY_ORIGIN).pathname)) return page;
   return `${page}?${new URLSearchParams({ next })}`;
+}
+
+// Where to send the user after they follow a link in an auth email. Supabase
+// puts the sign-up's redirect URL (an absolute URL on this site) in `next`,
+// so accept that as well as a bare path. `host` is the request's Host
+// header. Anything else falls back to the dashboard.
+export function confirmRedirectPath(
+  next: unknown,
+  host: string | null,
+): string {
+  if (typeof next === "string" && URL.canParse(next)) {
+    const url = new URL(next);
+    if (!/^https?:$/.test(url.protocol) || url.host !== host) return FALLBACK;
+    next = url.pathname + url.search + url.hash;
+  }
+  return safeRedirectPath(next);
 }

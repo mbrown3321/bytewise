@@ -3,67 +3,123 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
-import { logIn, signUp } from "@/lib/auth/actions";
+import {
+  logIn,
+  requestPasswordReset,
+  signUp,
+  updatePassword,
+} from "@/lib/auth/actions";
 import { authHref } from "@/lib/auth/redirect";
+import { linkClass } from "@/lib/site";
 import { type AuthFormState, MIN_PASSWORD_LENGTH } from "@/lib/auth/validation";
 
-type Mode = "login" | "signup";
+export type AuthMode = "login" | "signup" | "forgot" | "reset";
 
-const COPY = {
+type Copy = {
+  action: (prev: AuthFormState, formData: FormData) => Promise<AuthFormState>;
+  submit: string;
+  pending: string;
+  // Which fields the form shows. A new password gets a hint and a minimum.
+  email: boolean;
+  password?: "current-password" | "new-password";
+  passwordLabel?: string;
+  // Shown beside the password label.
+  passwordAction?: React.ReactNode;
+  // A link to another auth page, keeping `next`.
+  switchTo?: { prompt: string; label: string; page: "/login" | "/signup" };
+  checkEmail?: (email?: string) => React.ReactNode;
+};
+
+const COPY: Record<AuthMode, Copy> = {
   login: {
     action: logIn,
     submit: "Log in",
     pending: "Logging in…",
-    autoComplete: "current-password",
-    hint: undefined,
-    minLength: undefined,
-    switchPrompt: "New to Bytewise?",
-    switchLabel: "Create an account",
-    switchPage: "/signup",
+    email: true,
+    password: "current-password",
+    passwordAction: (
+      <Link href="/forgot-password" className={linkClass}>
+        Forgot password?
+      </Link>
+    ),
+    switchTo: {
+      prompt: "New to Bytewise?",
+      label: "Create an account",
+      page: "/signup",
+    },
   },
   signup: {
     action: signUp,
     submit: "Create account",
     pending: "Creating account…",
-    autoComplete: "new-password",
-    hint: `At least ${MIN_PASSWORD_LENGTH} characters.`,
-    minLength: MIN_PASSWORD_LENGTH,
-    switchPrompt: "Already have an account?",
-    switchLabel: "Log in",
-    switchPage: "/login",
+    email: true,
+    password: "new-password",
+    switchTo: {
+      prompt: "Already have an account?",
+      label: "Log in",
+      page: "/login",
+    },
+    checkEmail: (email) => (
+      <>
+        If <strong>{email}</strong> doesn&apos;t have an account yet, we sent it
+        a confirmation link. Follow the link to finish signing up.
+      </>
+    ),
   },
-} as const;
+  forgot: {
+    action: requestPasswordReset,
+    submit: "Send reset link",
+    pending: "Sending…",
+    email: true,
+    switchTo: { prompt: "Remembered it?", label: "Log in", page: "/login" },
+    checkEmail: (email) => (
+      <>
+        If <strong>{email}</strong> has an account, we sent it a link to reset
+        your password. The link expires in an hour.
+      </>
+    ),
+  },
+  reset: {
+    action: updatePassword,
+    submit: "Set password",
+    pending: "Saving…",
+    email: false,
+    password: "new-password",
+    passwordLabel: "New password",
+  },
+};
 
 const inputClass =
   "w-full rounded-md border border-border bg-background px-3 py-2 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-[invalid=true]:border-danger";
 
 // Reads `?next=` so the user returns to where they started. Rendered inside
 // Suspense; the fallback is the same form without it.
-export function AuthFormWithNext({ mode }: { mode: Mode }) {
+export function AuthFormWithNext({ mode }: { mode: AuthMode }) {
   const next = useSearchParams().get("next") ?? undefined;
   return <AuthForm mode={mode} next={next} />;
 }
 
-export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
+export function AuthForm({ mode, next }: { mode: AuthMode; next?: string }) {
   const copy = COPY[mode];
   const [state, formAction, pending] = useActionState<AuthFormState, FormData>(
     copy.action,
     {},
   );
 
-  if (state.checkEmail) {
+  if (state.checkEmail && copy.checkEmail) {
     return (
       <div role="status" className="space-y-2">
         <h2 className="text-lg font-semibold">Check your email</h2>
-        <p className="text-muted">
-          If <strong>{state.email}</strong> doesn&apos;t have an account yet, we
-          sent it a confirmation link. Follow the link to finish signing up.
-        </p>
+        <p className="text-muted">{copy.checkEmail(state.email)}</p>
       </div>
     );
   }
 
   const errors = state.fieldErrors ?? {};
+  const isNewPassword = copy.password === "new-password";
+  const hint = isNewPassword
+    ? `At least ${MIN_PASSWORD_LENGTH} characters.`
+    : undefined;
 
   return (
     <form action={formAction} noValidate className="space-y-5">
@@ -76,39 +132,44 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
           {state.error}
         </p>
       )}
-      <Field label="Email" name="email" error={errors.email}>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          defaultValue={state.email}
-          // Remount so defaultValue applies after each submission.
-          key={state.email}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={describedBy("email", errors.email)}
-          className={inputClass}
-        />
-      </Field>
-      <Field
-        label="Password"
-        name="password"
-        error={errors.password}
-        hint={copy.hint}
-      >
-        <input
-          id="password"
+      {copy.email && (
+        <Field label="Email" name="email" error={errors.email}>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            defaultValue={state.email}
+            // Remount so defaultValue applies after each submission.
+            key={state.email}
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={describedBy("email", errors.email)}
+            className={inputClass}
+          />
+        </Field>
+      )}
+      {copy.password && (
+        <Field
+          label={copy.passwordLabel ?? "Password"}
           name="password"
-          type="password"
-          autoComplete={copy.autoComplete}
-          required
-          minLength={copy.minLength}
-          aria-invalid={errors.password ? true : undefined}
-          aria-describedby={describedBy("password", errors.password, copy.hint)}
-          className={inputClass}
-        />
-      </Field>
+          error={errors.password}
+          hint={hint}
+          action={copy.passwordAction}
+        >
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete={copy.password}
+            required
+            minLength={isNewPassword ? MIN_PASSWORD_LENGTH : undefined}
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={describedBy("password", errors.password, hint)}
+            className={inputClass}
+          />
+        </Field>
+      )}
       <button
         type="submit"
         disabled={pending}
@@ -116,15 +177,17 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
       >
         {pending ? copy.pending : copy.submit}
       </button>
-      <p className="text-center text-sm text-muted">
-        {copy.switchPrompt}{" "}
-        <Link
-          href={authHref(copy.switchPage, next ?? "/")}
-          className="text-accent hover:underline"
-        >
-          {copy.switchLabel}
-        </Link>
-      </p>
+      {copy.switchTo && (
+        <p className="text-center text-sm text-muted">
+          {copy.switchTo.prompt}{" "}
+          <Link
+            href={authHref(copy.switchTo.page, next ?? "/")}
+            className={linkClass}
+          >
+            {copy.switchTo.label}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }
@@ -141,19 +204,25 @@ function Field({
   name,
   error,
   hint,
+  action,
   children,
 }: {
   label: string;
   name: string;
   error?: string;
   hint?: string;
+  // Shown at the end of the label row, like a "Forgot password?" link.
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={name} className="block text-sm font-medium">
-        {label}
-      </label>
+      <div className="flex items-baseline justify-between text-sm">
+        <label htmlFor={name} className="block font-medium">
+          {label}
+        </label>
+        {action}
+      </div>
       {children}
       {error && (
         <p id={`${name}-error`} className="text-sm text-danger">
