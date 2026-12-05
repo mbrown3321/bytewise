@@ -25,8 +25,8 @@ describe("safeRedirectPath", () => {
     "/\n/evil.com",
     "javascript:alert(1)",
     "/%5Cevil.com\\",
-  ])("falls back to / for %j", (input) => {
-    expect(safeRedirectPath(input)).toBe("/");
+  ])("falls back to the dashboard for %j", (input) => {
+    expect(safeRedirectPath(input)).toBe("/dashboard");
   });
 });
 
@@ -37,8 +37,9 @@ describe("authHref", () => {
     );
   });
 
-  it("omits next for the home page and auth pages", () => {
+  it("omits next for the home page, the dashboard, and auth pages", () => {
     expect(authHref("/login", "/")).toBe("/login");
+    expect(authHref("/login", "/dashboard")).toBe("/login");
     expect(authHref("/signup", "/login")).toBe("/signup");
     expect(authHref("/login", "//evil.com")).toBe("/login");
   });
