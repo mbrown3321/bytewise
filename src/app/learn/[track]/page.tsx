@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TrackIndex } from "@/components/curriculum-index";
+import { LessonsProgress } from "@/components/progress/progress-slots";
 import { getTrack } from "@/lib/content/loader";
 import { trackParams } from "@/lib/content/params";
 
@@ -20,5 +21,12 @@ export default async function TrackPage({
 }: PageProps<"/learn/[track]">) {
   const track = getTrack((await params).track);
   if (!track) notFound();
-  return <TrackIndex track={track} />;
+  return (
+    <TrackIndex
+      track={track}
+      progress={(mod) => (
+        <LessonsProgress lessons={mod.lessons} title={mod.title} />
+      )}
+    />
+  );
 }

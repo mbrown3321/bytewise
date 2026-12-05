@@ -117,6 +117,21 @@ describe("ModuleIndex", () => {
     ).toEqual(["/learn", "/learn/foundations"]);
   });
 
+  it("renders a progress slot on each item", () => {
+    render(
+      <ModuleIndex
+        track={foundations}
+        mod={basics}
+        progress={(lesson) => <span>slot:{lesson.slug}</span>}
+      />,
+    );
+    const lessons = within(
+      screen.getByRole("list", { name: "Lessons" }),
+    ).getAllByRole("link");
+    expect(lessons[0]).toHaveTextContent("slot:what-is-a-program");
+    expect(lessons[1]).toHaveTextContent("slot:variables");
+  });
+
   it("says when the module has no lessons yet", () => {
     render(<ModuleIndex track={foundations} mod={{ ...basics, lessons: [] }} />);
     expect(screen.getByText(/Lessons .* are on the way/)).toBeInTheDocument();

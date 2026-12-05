@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LessonBody } from "@/components/lesson-body";
 import { LessonPage } from "@/components/lesson-page";
+import { LessonCompletion } from "@/components/progress/progress-slots";
 import { getLesson, getTrack, readLessonSource } from "@/lib/content/loader";
 import { adjacentLessons } from "@/lib/content/navigation";
 import { lessonParams } from "@/lib/content/params";
@@ -33,6 +34,7 @@ export default async function Page({
       mod={mod}
       lesson={lesson}
       {...adjacentLessons(track, lesson)}
+      progress={<LessonCompletion lesson={lesson} />}
     >
       <LessonBody source={readLessonSource(lesson)} file={lesson.file} />
     </LessonPage>

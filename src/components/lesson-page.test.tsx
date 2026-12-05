@@ -86,6 +86,22 @@ describe("LessonPage", () => {
     expect(pager.queryByText("Previous")).not.toBeInTheDocument();
   });
 
+  it("shows the progress slot after the body", () => {
+    render(
+      <LessonPage
+        track={foundations}
+        mod={basics}
+        lesson={second}
+        progress={<button type="button">Mark complete</button>}
+      >
+        <p>Lesson body</p>
+      </LessonPage>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Mark complete" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves out the lesson navigation for a lesson on its own", () => {
     renderLesson({});
     expect(

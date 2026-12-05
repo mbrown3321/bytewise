@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { TracksIndex } from "@/components/curriculum-index";
+import { LessonsProgress } from "@/components/progress/progress-slots";
 import { getTracks } from "@/lib/content/loader";
 
 export const metadata: Metadata = {
@@ -9,5 +10,15 @@ export const metadata: Metadata = {
 };
 
 export default function LearnPage() {
-  return <TracksIndex tracks={getTracks()} />;
+  return (
+    <TracksIndex
+      tracks={getTracks()}
+      progress={(track) => (
+        <LessonsProgress
+          lessons={track.modules.flatMap((m) => m.lessons)}
+          title={track.title}
+        />
+      )}
+    />
+  );
 }

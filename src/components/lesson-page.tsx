@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import type { LessonSummary, Module, Track } from "@/lib/content/loader";
 import type { AdjacentLessons } from "@/lib/content/navigation";
@@ -20,11 +20,14 @@ export function LessonPage({
   lesson,
   previous,
   next,
+  progress,
   children,
 }: {
   track: Track;
   mod: Module;
   lesson: LessonSummary;
+  /** The completion control, shown after the lesson body. */
+  progress?: ReactNode;
   children: ReactNode;
 } & AdjacentLessons) {
   return (
@@ -47,6 +50,14 @@ export function LessonPage({
       </header>
 
       <div className="prose mt-10 max-w-3xl">{children}</div>
+
+      {/* Per-user data: streams in after the static shell. min-h reserves
+          the row so the pager doesn't shift when it arrives. */}
+      {progress && (
+        <div className="mt-12 min-h-10 max-w-3xl">
+          <Suspense fallback={null}>{progress}</Suspense>
+        </div>
+      )}
 
       {(previous || next) && (
         <nav

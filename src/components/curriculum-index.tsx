@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { type ReactNode, Suspense } from "react";
 import { Breadcrumbs, type Crumb } from "@/components/breadcrumbs";
-import type { Module, Track } from "@/lib/content/loader";
+import type { LessonSummary, Module, Track } from "@/lib/content/loader";
 import {
   LEARN_PATH,
   lessonHref,
@@ -9,9 +10,16 @@ import {
 } from "@/lib/content/urls";
 
 // The /learn index pages: all tracks, one track's modules, and one module's
-// lessons. They share a layout and differ only in what they list.
+// lessons. They share a layout and differ only in what they list. `progress`
+// renders an optional slot on each item for the signed-in user's progress.
 
-export function TracksIndex({ tracks }: { tracks: readonly Track[] }) {
+export function TracksIndex({
+  tracks,
+  progress,
+}: {
+  tracks: readonly Track[];
+  progress?: (track: Track) => ReactNode;
+}) {
   return (
     <IndexPage
       title="Tracks"
@@ -24,12 +32,19 @@ export function TracksIndex({ tracks }: { tracks: readonly Track[] }) {
         eyebrow: track.audience,
         description: track.description,
         meta: count(track.modules.length, "module"),
+        progress: progress?.(track),
       }))}
     />
   );
 }
 
-export function TrackIndex({ track }: { track: Track }) {
+export function TrackIndex({
+  track,
+  progress,
+}: {
+  track: Track;
+  progress?: (mod: Module) => ReactNode;
+}) {
   return (
     <IndexPage
       crumbs={[{ href: LEARN_PATH, label: "Tracks" }]}
@@ -43,12 +58,21 @@ export function TrackIndex({ track }: { track: Track }) {
         title: mod.title,
         description: mod.description,
         meta: count(mod.lessons.length, "lesson"),
+        progress: progress?.(mod),
       }))}
     />
   );
 }
 
-export function ModuleIndex({ track, mod }: { track: Track; mod: Module }) {
+export function ModuleIndex({
+  track,
+  mod,
+  progress,
+}: {
+  track: Track;
+  mod: Module;
+  progress?: (lesson: LessonSummary) => ReactNode;
+}) {
   return (
     <IndexPage
       crumbs={[
@@ -64,6 +88,7 @@ export function ModuleIndex({ track, mod }: { track: Track; mod: Module }) {
         title: lesson.title,
         description: lesson.summary,
         meta: `${lesson.minutes} min`,
+        progress: progress?.(lesson),
       }))}
     />
   );
@@ -81,6 +106,7 @@ type Item = {
   eyebrow?: string;
   description: string;
   meta: string;
+  progress?: ReactNode;
 };
 
 function IndexPage({
@@ -135,6 +161,8 @@ function IndexPage({
                 <p className="mt-3 font-mono text-xs text-muted">
                   {item.meta}
                 </p>
+                {/* Per-user data: streams in after the static shell. */}
+                <Suspense fallback={null}>{item.progress}</Suspense>
               </Link>
             </li>
           ))}
