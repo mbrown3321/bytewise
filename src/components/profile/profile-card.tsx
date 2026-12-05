@@ -1,0 +1,58 @@
+import type { PublicProfile } from "@/lib/profile/queries";
+
+const joinedFormat = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+// Filled in by the progress, XP, and streak work later in M3.
+const STATS = ["Lessons completed", "XP", "Streak"];
+
+export function ProfileCard({ profile }: { profile: PublicProfile }) {
+  const name = profile.display_name ?? profile.username;
+  return (
+    <article className="space-y-8">
+      <header className="flex items-center gap-4">
+        {profile.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- any https host
+          <img
+            src={profile.avatar_url}
+            alt=""
+            width={64}
+            height={64}
+            className="size-16 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-16 place-items-center rounded-full bg-accent-soft text-2xl font-semibold text-accent"
+          >
+            {name[0].toUpperCase()}
+          </span>
+        )}
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+          <p className="text-muted">
+            @{profile.username} · Joined{" "}
+            {joinedFormat.format(new Date(profile.created_at))}
+          </p>
+        </div>
+      </header>
+      <section aria-labelledby="stats-heading" className="space-y-3">
+        <h2 id="stats-heading" className="text-lg font-semibold">
+          Stats
+        </h2>
+        <dl className="grid grid-cols-3 gap-3">
+          {STATS.map((label) => (
+            <div key={label} className="rounded-md border border-border p-3">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-xl font-semibold">—</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-sm text-muted">Stats are coming soon.</p>
+      </section>
+    </article>
+  );
+}

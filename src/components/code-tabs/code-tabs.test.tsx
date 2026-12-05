@@ -1,8 +1,24 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { savePreferredLanguage } from "@/lib/profile/actions";
+import { fetchPreferredLanguage, hasSession } from "@/lib/profile/client";
 import { STORAGE_KEY } from "./code-language";
 import { CodePanel, CodeTabs } from "./code-tabs";
+
+// Signed out unless a test says otherwise.
+vi.mock("@/lib/profile/client", () => ({
+  fetchPreferredLanguage: vi.fn(),
+  hasSession: vi.fn(),
+}));
+vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
 
 function example(name: string) {
   return (
@@ -25,6 +41,9 @@ const visiblePanel = (container: HTMLElement = document.body) =>
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(fetchPreferredLanguage).mockResolvedValue(null);
+  vi.mocked(savePreferredLanguage).mockResolvedValue();
+  vi.mocked(hasSession).mockResolvedValue(true);
   // jsdom doesn't implement scrolling.
   vi.spyOn(window, "scrollBy").mockImplementation(() => {});
 });
@@ -169,5 +188,78 @@ describe("CodeTabs", () => {
         </CodeTabs>,
       ),
     ).toThrow(/remark-code-tabs/);
+  });
+});
+
+describe("CodeTabs for signed-in readers", () => {
+  it("uses the language saved in the profile", async () => {
+    vi.mocked(fetchPreferredLanguage).mockResolvedValue("javascript");
+    render(example("a"));
+    await waitFor(() =>
+      expect(visiblePanel()[0]).toHaveTextContent('console.log("a");'),
+    );
+    // Copied locally so the next page starts with it.
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("javascript");
+  });
+
+  it("keeps the local choice when the profile has none", async () => {
+    localStorage.setItem(STORAGE_KEY, "javascript");
+    render(example("a"));
+    await waitFor(() => expect(fetchPreferredLanguage).toHaveBeenCalled());
+    expect(visiblePanel()[0]).toHaveTextContent('console.log("a");');
+  });
+
+  it("saves a new choice to the profile", async () => {
+    render(example("a"));
+    fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
+    await waitFor(() =>
+      expect(savePreferredLanguage).toHaveBeenCalledWith("javascript"),
+    );
+  });
+
+  it("doesn't save for signed-out readers", async () => {
+    vi.mocked(hasSession).mockResolvedValue(false);
+    render(example("a"));
+    fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
+    await waitFor(() => expect(hasSession).toHaveBeenCalled());
+    expect(savePreferredLanguage).not.toHaveBeenCalled();
+  });
+
+  it("retries a failed save instead of loading the older profile value", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(savePreferredLanguage).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(fetchPreferredLanguage).mockResolvedValue("python");
+    const first = render(example("a"));
+    fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
+    await waitFor(() => expect(savePreferredLanguage).toHaveBeenCalledTimes(1));
+    first.unmount();
+    vi.mocked(fetchPreferredLanguage).mockClear();
+
+    // The next page with code tabs.
+    render(example("b"));
+    await waitFor(() => expect(savePreferredLanguage).toHaveBeenCalledTimes(2));
+    expect(savePreferredLanguage).toHaveBeenLastCalledWith("javascript");
+    expect(fetchPreferredLanguage).not.toHaveBeenCalled();
+    expect(visiblePanel()[0]).toHaveTextContent('console.log("b");');
+  });
+
+  it("keeps a choice made while the profile loads", async () => {
+    let resolve!: (language: "python") => void;
+    vi.mocked(fetchPreferredLanguage).mockReturnValue(
+      new Promise((r) => (resolve = r)),
+    );
+    render(example("a"));
+    fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
+    await act(async () => resolve("python"));
+    expect(visiblePanel()[0]).toHaveTextContent('console.log("a");');
+  });
+
+  it("still switches when saving to the profile fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(savePreferredLanguage).mockRejectedValue(new Error("offline"));
+    render(example("a"));
+    fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
+    expect(visiblePanel()[0]).toHaveTextContent('console.log("a");');
+    await waitFor(() => expect(consoleError).toHaveBeenCalled());
   });
 });

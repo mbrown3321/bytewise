@@ -8,10 +8,12 @@ import { z } from "zod";
 const text = z.string().trim().min(1);
 
 // Also enforced in the database by the public.slug domain (supabase/migrations/).
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export const slugSchema = z
   .string()
   .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    SLUG_PATTERN,
     "use lowercase letters, numbers, and single hyphens",
   );
 

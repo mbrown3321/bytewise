@@ -1,0 +1,85 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import {
+  type CodeLanguage,
+  isCodeLanguage,
+} from "@/lib/content/code-languages";
+import { createClient } from "@/lib/supabase/server";
+import {
+  type ProfileFields,
+  type ProfileFormState,
+  profileSchema,
+  toFormValues,
+  type UsernameStatus,
+  usernameSchema,
+} from "./validation";
+
+// Postgres unique_violation.
+const UNIQUE_VIOLATION = "23505";
+
+export async function updateProfile(
+  _prev: ProfileFormState,
+  formData: FormData,
+): Promise<ProfileFormState> {
+  const values: Record<ProfileFields, string> = {
+    username: String(formData.get("username") ?? ""),
+    display_name: String(formData.get("display_name") ?? ""),
+    preferred_language: String(formData.get("preferred_language") ?? ""),
+  };
+  const parsed = profileSchema.safeParse(values);
+  if (!parsed.success) {
+    const fieldErrors: ProfileFormState["fieldErrors"] = {};
+    for (const issue of parsed.error.issues) {
+      fieldErrors[issue.path[0] as ProfileFields] ??= issue.message;
+    }
+    return { values, fieldErrors };
+  }
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims.sub;
+  if (!userId) return { values, error: "Your session expired. Log in again." };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update(parsed.data)
+    .eq("id", userId);
+  if (error) {
+    // Someone can take the name between the live check and saving.
+    if (error.code === UNIQUE_VIOLATION) {
+      return { values, fieldErrors: { username: "That username is taken." } };
+    }
+    return { values, error: "Couldn't save your settings. Try again." };
+  }
+
+  // The header shows the username on every page.
+  revalidatePath("/", "layout");
+  return { values: toFormValues(parsed.data), saved: true };
+}
+
+/** Saves a code-tab choice. Does nothing when signed out. */
+export async function savePreferredLanguage(language: CodeLanguage) {
+  if (!isCodeLanguage(language)) return;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims.sub;
+  if (!userId) return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ preferred_language: language })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
+/** The live check on /settings. The user's own username counts as available. */
+export async function checkUsername(username: string): Promise<UsernameStatus> {
+  const parsed = usernameSchema.safeParse(username);
+  if (!parsed.success) return "invalid";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("username_available", {
+    p_username: parsed.data,
+  });
+  if (error) return "error";
+  return data ? "available" : "taken";
+}

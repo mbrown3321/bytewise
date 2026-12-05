@@ -57,7 +57,15 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "username_base":
+            "get_public_profile":
+{ Args: { "p_username": string }; Returns: {
+              "avatar_url": string,"created_at": string,"display_name": string,"username": string
+            }[]
+                           },
+"username_available":
+{ Args: { "p_username": string }; Returns: boolean
+                           },
+"username_base":
 { Args: { "email": string }; Returns: string
                            }
           }
