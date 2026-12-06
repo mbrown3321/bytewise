@@ -88,6 +88,22 @@ describe("CodeEditorClient", () => {
     expect(editorView().state.doc.toString()).toMatch(/^\s+$/);
   });
 
+  it("reports every edit, including Reset, to onChange", () => {
+    const onChange = vi.fn();
+    render(
+      <CodeEditorClient
+        language="python"
+        initialCode="a"
+        onRun={() => {}}
+        onChange={onChange}
+      />,
+    );
+    type("b");
+    expect(onChange).toHaveBeenLastCalledWith("ab");
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(onChange).toHaveBeenLastCalledWith("a");
+  });
+
   it("resets to the initial code", () => {
     render(
       <CodeEditorClient language="python" initialCode="a" onRun={() => {}} />,

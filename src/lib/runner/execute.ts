@@ -21,6 +21,16 @@ function compile(code: string) {
   return new AsyncFunction(code + SOURCE_SUFFIX);
 }
 
+/** Whether `code` parses as a program the runner accepts, without running it. */
+export function compiles(code: string): boolean {
+  try {
+    compile(code);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Emit = (line: OutputLine) => void;
 
 /** Lines of output kept per run, so `while (true) console.log(i++)` can't flood the page. */

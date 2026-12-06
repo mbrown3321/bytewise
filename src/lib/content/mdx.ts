@@ -9,6 +9,7 @@ import {
   type Highlighter,
 } from "shiki";
 import { remarkCodeTabs } from "./remark-code-tabs";
+import { remarkExercise } from "./remark-exercise";
 
 // Lessons live in content/ and are found through curriculum.json, not the
 // bundler, so they're compiled on the server when a lesson page renders.
@@ -37,8 +38,9 @@ function getHighlighter() {
 /**
  * Compiles a lesson's MDX body into a component. `path` names the file in
  * error messages. Render the result with `components` holding the custom
- * components lessons may use, such as <Quiz> and <CodeTabs>. Throws if a
- * lesson has program code that isn't in both Python and JavaScript.
+ * components lessons may use, such as <Quiz>, <CodeTabs>, and <Exercise>.
+ * Throws if a lesson has program code or an exercise that isn't in both
+ * Python and JavaScript.
  */
 export async function compileLesson(
   source: string,
@@ -48,7 +50,8 @@ export async function compileLesson(
     { value: source, path },
     {
       ...runtime,
-      remarkPlugins: [remarkGfm, remarkCodeTabs],
+      // remarkExercise first: it takes the program fences out of exercises.
+      remarkPlugins: [remarkGfm, remarkExercise, remarkCodeTabs],
       rehypePlugins: [
         [
           rehypeShikiFromHighlighter,

@@ -98,6 +98,18 @@ export type RunStatus =
   /** The reader stopped the last run. */
   | "stopped";
 
+export type RunCallOptions = {
+  /** Overrides RUN_TIMEOUT_MS for this run. */
+  timeoutMs?: number;
+  /**
+   * Sees each output line first: return the line to show (possibly
+   * changed), or undefined to hide it, e.g. a test harness's result line.
+   */
+  onLine?: (line: OutputLine) => OutputLine | undefined;
+  /** Whether input() may prompt the reader. Defaults to true. */
+  input?: boolean;
+};
+
 export function useCodeRun(language: CodeLanguage) {
   const [lines, setLines] = useState<OutputLine[]>([]);
   const [status, setStatus] = useState<RunStatus>("idle");
@@ -116,9 +128,13 @@ export function useCodeRun(language: CodeLanguage) {
   const busy = status === "loading" || status === "running";
 
   const run = useCallback(
-    async (code: string) => {
+    /** Resolves with the run's result, or undefined if a run was already going. */
+    async (
+      code: string,
+      { timeoutMs = RUN_TIMEOUT_MS, onLine, input = true }: RunCallOptions = {},
+    ): Promise<RunResult | undefined> => {
       // One run at a time per block.
-      if (controller.current) return;
+      if (controller.current) return undefined;
       const abort = new AbortController();
       controller.current = abort;
       setLines([]);
@@ -128,10 +144,13 @@ export function useCodeRun(language: CodeLanguage) {
       try {
         const runner = await getRunner(language);
         outcome = await runner.run(code, {
-          timeoutMs: RUN_TIMEOUT_MS,
+          timeoutMs,
           signal: abort.signal,
-          onOutput: (line) => setLines((previous) => [...previous, line]),
-          onInput,
+          onOutput: (line) => {
+            const shown = onLine ? onLine(line) : line;
+            if (shown) setLines((previous) => [...previous, shown]);
+          },
+          onInput: input ? onInput : undefined,
           onStatus: setStatus,
         });
       } catch (error) {
@@ -148,10 +167,14 @@ export function useCodeRun(language: CodeLanguage) {
       const stopped = abort.signal.aborted || outcome.error === CANCELLED.error;
       if (outcome.error && !stopped) {
         const { error } = outcome;
-        setLines((previous) => [...previous, { stream: "stderr", text: error }]);
+        setLines((previous) => [
+          ...previous,
+          { stream: "stderr", text: error },
+        ]);
       }
       setResult(outcome);
       setStatus(stopped ? "stopped" : "done");
+      return outcome;
     },
     [language, onInput, clearInput],
   );

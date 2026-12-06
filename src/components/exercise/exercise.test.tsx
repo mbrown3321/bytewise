@@ -1,0 +1,263 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetSharedRunners } from "@/components/code-editor/use-code-run";
+import { RESULT_MARKER } from "@/lib/exercise/harness";
+import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
+import type { CodeLanguage } from "@/lib/content/code-languages";
+import { Exercise, ExerciseCode, Hint } from "./exercise";
+import {
+  EXERCISE_PASSED_EVENT,
+  ExerciseClient,
+  type ExerciseCode as Code,
+} from "./exercise-client";
+
+vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
+vi.mock("@/lib/profile/client", () => ({
+  fetchPreferredLanguage: vi.fn(async () => undefined),
+  hasSession: vi.fn(async () => false),
+}));
+
+beforeEach(() => {
+  localStorage.clear();
+  window.matchMedia = vi.fn(() => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+});
+
+const CODE: Record<CodeLanguage, Code> = {
+  python: {
+    starter: "def f(): pass",
+    tests: [{ name: "one", code: "assert f() == 1" }],
+  },
+  javascript: {
+    starter: "function f() {}",
+    tests: [{ name: "one", code: "assert(f() === 1);" }],
+  },
+};
+
+type Script = (
+  code: string,
+  options: RunOptions,
+) => RunResult | Promise<RunResult>;
+
+// The runners useCodeRun creates run whatever the current test scripts.
+let script: Script = () => ({ status: "ok" });
+const run = vi.fn(async (code: string, options: RunOptions) => {
+  options.onStatus?.("running");
+  return script(code, options);
+});
+const fakeRunner = (): Runner => ({ run, dispose: vi.fn() });
+const createJsRunner = vi.fn(fakeRunner);
+const createPyRunner = vi.fn(fakeRunner);
+vi.mock("@/lib/runner/js-runner", () => ({
+  createJsRunner: () => createJsRunner(),
+}));
+vi.mock("@/lib/runner/py-runner", () => ({
+  createPyRunner: () => createPyRunner(),
+}));
+
+afterEach(() => {
+  resetSharedRunners();
+  vi.clearAllMocks();
+});
+
+const results = (...list: unknown[]) => RESULT_MARKER + JSON.stringify(list);
+
+async function setup(
+  nextScript: Script,
+  props: Partial<Parameters<typeof ExerciseClient>[0]> = {},
+) {
+  script = nextScript;
+  render(
+    <ExerciseClient id="ex" code={CODE} hints={["First", "Second"]} {...props}>
+      <p>Write f.</p>
+    </ExerciseClient>,
+  );
+  await screen.findByRole("textbox", { name: "Python code" });
+  return { run };
+}
+
+const click = (name: string | RegExp) =>
+  act(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+describe("ExerciseClient", () => {
+  it("shows the prompt and the starter in the reader's language", async () => {
+    await setup(() => ({ status: "ok" }));
+    expect(screen.getByText("Write f.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Python code" }),
+    ).toHaveTextContent("def f(): pass");
+  });
+
+  it("runs the tests on Check and shows each result, keeping printed output", async () => {
+    const { run } = await setup((_, { onOutput }) => {
+      onOutput({ stream: "stdout", text: "debug" });
+      onOutput({
+        stream: "stdout",
+        text: results({
+          name: "one",
+          passed: false,
+          message: "Expected 1, got None",
+        }),
+      });
+      return { status: "ok" };
+    });
+    await click("Check");
+    expect(run.mock.calls[0][0]).toContain("_bytewise_run_tests");
+    expect(screen.getByRole("log")).toHaveTextContent("debug");
+    expect(screen.getByRole("log")).not.toHaveTextContent(RESULT_MARKER);
+    const list = screen.getByRole("list", { name: "Test results" });
+    expect(list).toHaveTextContent("✗ Failed: one");
+    expect(list).toHaveTextContent("Expected 1, got None");
+    expect(screen.getByText("0 of 1 tests passed.")).toBeInTheDocument();
+  });
+
+  it("announces when every test passes", async () => {
+    const onAllPassed = vi.fn();
+    const listener = vi.fn();
+    window.addEventListener(EXERCISE_PASSED_EVENT, listener);
+    await setup(
+      (_, { onOutput }) => {
+        onOutput({
+          stream: "stdout",
+          text: results({ name: "one", passed: true }),
+        });
+        return { status: "ok" };
+      },
+      { onAllPassed },
+    );
+    await click("Check");
+    expect(screen.getByText("All tests passed!")).toBeInTheDocument();
+    expect(onAllPassed).toHaveBeenCalledWith({ id: "ex", language: "python" });
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      id: "ex",
+      language: "python",
+    });
+    window.removeEventListener(EXERCISE_PASSED_EVENT, listener);
+  });
+
+  it("ignores results that don't match the tests", async () => {
+    const onAllPassed = vi.fn();
+    await setup(
+      (_, { onOutput }) => {
+        onOutput({ stream: "stdout", text: results() });
+        return { status: "ok" };
+      },
+      { onAllPassed },
+    );
+    await click("Check");
+    expect(onAllPassed).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The tests didn't run",
+    );
+  });
+
+  it("explains a timeout or an error that stops the tests", async () => {
+    let result: RunResult = { status: "timeout", error: "Stopped after 5s" };
+    await setup(() => result);
+    await click("Check");
+    expect(screen.getByRole("status")).toHaveTextContent("Stopped after 5s");
+    result = { status: "error", error: "NameError: x (line 2)" };
+    await click("Check");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your code stopped with an error, so the tests couldn't run: NameError: x (line 2)",
+    );
+  });
+
+  it("runs only the reader's code on Run", async () => {
+    const { run } = await setup((_, { onOutput }) => {
+      onOutput({ stream: "stdout", text: "ran" });
+      return { status: "error", error: "Oops" };
+    });
+    await click("Run");
+    expect(run.mock.calls[0][0]).toBe("def f(): pass");
+    expect(screen.getByRole("log")).toHaveTextContent("ran");
+    expect(screen.getByRole("log")).toHaveTextContent("Oops");
+  });
+
+  it("checks the edited code in the chosen language, without tests for a syntax error", async () => {
+    const { run } = await setup(() => ({ status: "ok" }));
+    await click("JavaScript");
+    const content = await screen.findByRole("textbox", {
+      name: "JavaScript code",
+    });
+    const view = EditorView.findFromDOM(content as HTMLElement)!;
+    act(() =>
+      view.dispatch({
+        changes: {
+          from: 0,
+          to: view.state.doc.length,
+          insert: "function f( {",
+        },
+      }),
+    );
+    await click("Check");
+    expect(createJsRunner).toHaveBeenCalled();
+    expect(run.mock.calls[0][0]).toBe("function f( {");
+    act(() =>
+      view.dispatch({
+        changes: {
+          from: 0,
+          to: view.state.doc.length,
+          insert: "function f() { return 1; }",
+        },
+      }),
+    );
+    await click("Check");
+    expect(run.mock.calls[1][0]).toContain("function f() { return 1; }\n;{");
+  });
+
+  it("reveals hints one at a time", async () => {
+    await setup(() => ({ status: "ok" }));
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    await click("Show a hint (1 of 2)");
+    expect(screen.getByText("First")).toBeInTheDocument();
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    await click("Show another hint (2 of 2)");
+    expect(screen.getByText("Second")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /hint/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Exercise", () => {
+  it("reads markers and hints from its children", async () => {
+    render(
+      <Exercise id="ex">
+        <p>Prompt</p>
+        <ExerciseCode language="python" kind="starter" code="py start" />
+        <ExerciseCode
+          language="python"
+          kind="test"
+          name="t"
+          code="assert True"
+        />
+        <ExerciseCode language="javascript" kind="starter" code="js start" />
+        <ExerciseCode
+          language="javascript"
+          kind="test"
+          name="t"
+          code="assert(true);"
+        />
+        <Hint>Only hint</Hint>
+      </Exercise>,
+    );
+    expect(screen.getByText("Prompt")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Python code" }),
+    ).toHaveTextContent("py start");
+    expect(
+      screen.getByRole("button", { name: "Show a hint (1 of 1)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("requires the remark plugin", () => {
+    expect(() => render(<Exercise id="ex">text</Exercise>)).toThrow(
+      "remark-exercise",
+    );
+  });
+});

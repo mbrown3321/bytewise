@@ -83,7 +83,8 @@ export const SINGLE_LANGUAGE_LESSONS: ReadonlySet<string> = new Set<string>([]);
 const isNeutral = (lang: string | null | undefined) =>
   !lang || NEUTRAL_LANGUAGES.has(lang);
 
-const programLanguage = (word: string | null | undefined) =>
+/** The program language a fence language names (python/py, javascript/js), if any. */
+export const programLanguage = (word: string | null | undefined) =>
   word ? PROGRAM_LANGUAGES[word] : undefined;
 
 export function remarkCodeTabs({

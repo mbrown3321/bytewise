@@ -158,6 +158,58 @@ function returningSignups(signups, customers) {
 ```
 </CodeTabs>
 
+<Exercise id="first-duplicate">
+
+Try the set trick yourself. Write `first_duplicate(items)` in Python or `firstDuplicate(items)` in JavaScript. It returns the first value that shows up a second time, reading left to right, or `None` / `null` if every value is unique. For `[2, 5, 5, 2]` that's `5`, because the second `5` comes before the second `2`. Aim for O(n).
+
+```python starter
+def first_duplicate(items):
+    # Return the first value that appears a second time, or None.
+    return None
+```
+```python test no duplicates
+assert_equal(first_duplicate([1, 2, 3]), None)
+```
+```python test empty list
+assert_equal(first_duplicate([]), None)
+```
+```python test one repeat
+assert_equal(first_duplicate([3, 1, 4, 1, 5]), 1)
+```
+```python test earliest second appearance wins
+assert_equal(first_duplicate([2, 5, 5, 2]), 5)
+```
+```python test works on strings
+assert_equal(first_duplicate(["a", "b", "a"]), "a")
+```
+```js starter
+function firstDuplicate(items) {
+  // Return the first value that appears a second time, or null.
+  return null;
+}
+```
+```js test no duplicates
+assertEqual(firstDuplicate([1, 2, 3]), null);
+```
+```js test empty list
+assertEqual(firstDuplicate([]), null);
+```
+```js test one repeat
+assertEqual(firstDuplicate([3, 1, 4, 1, 5]), 1);
+```
+```js test earliest second appearance wins
+assertEqual(firstDuplicate([2, 5, 5, 2]), 5);
+```
+```js test works on strings
+assertEqual(firstDuplicate(["a", "b", "a"]), "a");
+```
+
+<Hint>Walk the list once, remembering every value you've seen so far.</Hint>
+
+<Hint>Keep the seen values in a set. Before adding a value, check whether it's already there: if it is, that's your answer.</Hint>
+
+</Exercise>
+
 ### Two inputs, two variables
 
 The first version isn't quite O(n²), because there are two different inputs. If there are `s` signups and `c` customers, it's **O(s × c)**. The fixed version is **O(s + c)**: one pass to build the set and one to filter.
