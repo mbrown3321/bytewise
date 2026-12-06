@@ -12,7 +12,9 @@ import { resetSharedRunners } from "@/components/code-editor/use-code-run";
 import { RESULT_MARKER } from "@/lib/exercise/harness";
 import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
 import type { CodeLanguage } from "@/lib/content/code-languages";
+import type { AttemptResult } from "@/lib/exercise/actions";
 import { Exercise, ExerciseCode, Hint } from "./exercise";
+import { ExerciseLessonProvider } from "./exercise-lesson";
 import {
   EXERCISE_PASSED_EVENT,
   ExerciseClient,
@@ -20,12 +22,26 @@ import {
 } from "./exercise-client";
 
 vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
+const session = { signedIn: false };
 vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(async () => undefined),
-  hasSession: vi.fn(async () => false),
+  hasSession: vi.fn(async () => session.signedIn),
+}));
+const recordExerciseAttempt = vi.fn<(input: unknown) => Promise<AttemptResult>>(
+  async () => ({ saved: true, lessonCompleted: false }),
+);
+vi.mock("@/lib/exercise/actions", () => ({
+  recordExerciseAttempt: (input: unknown) => recordExerciseAttempt(input),
+}));
+const fetchLatestCode = vi.fn(
+  async (): Promise<Partial<Record<CodeLanguage, string>>> => ({}),
+);
+vi.mock("@/lib/exercise/client", () => ({
+  fetchLatestCode: () => fetchLatestCode(),
 }));
 
 beforeEach(() => {
+  session.signedIn = false;
   localStorage.clear();
   window.matchMedia = vi.fn(() => ({
     matches: false,
@@ -300,6 +316,97 @@ describe("ExerciseClient", () => {
     expect(
       screen.queryByRole("button", { name: /hint/ }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("ExerciseClient attempts", () => {
+  const LESSON = { track: "t", module: "m", lesson: "l" };
+  const passing: Script = (_, { onOutput }) => {
+    onOutput({
+      stream: "stdout",
+      text: results({ name: "one", passed: true }),
+    });
+    return { status: "ok" };
+  };
+
+  async function setupInLesson(nextScript: Script) {
+    script = nextScript;
+    render(
+      <ExerciseLessonProvider lesson={LESSON}>
+        <ExerciseClient id="ex" code={CODE} hints={[]} />
+      </ExerciseLessonProvider>,
+    );
+    return screen.findByRole("textbox", { name: "Python code" });
+  }
+
+  it("records each Check for a signed-in reader", async () => {
+    session.signedIn = true;
+    await setupInLesson(passing);
+    await click("Check");
+    await waitFor(() =>
+      expect(recordExerciseAttempt).toHaveBeenCalledWith({
+        ...LESSON,
+        exerciseId: "ex",
+        language: "python",
+        code: "def f(): pass",
+        passed: 1,
+      }),
+    );
+    script = () => ({ status: "error", error: "Boom" });
+    await click("Check");
+    await waitFor(() =>
+      expect(recordExerciseAttempt).toHaveBeenLastCalledWith(
+        expect.objectContaining({ passed: 0 }),
+      ),
+    );
+  });
+
+  it("saves nothing for a signed-out reader", async () => {
+    await setupInLesson(passing);
+    await click("Check");
+    expect(screen.getByText("All tests passed!")).toBeInTheDocument();
+    expect(recordExerciseAttempt).not.toHaveBeenCalled();
+  });
+
+  it("shows why an attempt wasn't saved", async () => {
+    session.signedIn = true;
+    recordExerciseAttempt.mockResolvedValueOnce({
+      saved: false,
+      error: "Too many attempts. Wait a minute and try again.",
+    });
+    await setupInLesson(passing);
+    await click("Check");
+    expect(
+      await screen.findByText(
+        "Too many attempts. Wait a minute and try again.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("restores the reader's latest code per language", async () => {
+    fetchLatestCode.mockResolvedValueOnce({
+      python: "saved py",
+      javascript: "saved js",
+    });
+    const python = await setupInLesson(passing);
+    await waitFor(() => expect(python).toHaveTextContent("saved py"));
+    await click("JavaScript");
+    expect(
+      await screen.findByRole("textbox", { name: "JavaScript code" }),
+    ).toHaveTextContent("saved js");
+    // Reset still goes back to the starter.
+    await click("Reset");
+    expect(
+      screen.getByRole("textbox", { name: "JavaScript code" }),
+    ).toHaveTextContent("function f() {}");
+  });
+
+  it("doesn't load or save outside a lesson", async () => {
+    session.signedIn = true;
+    await setup(passing);
+    await click("Check");
+    expect(fetchLatestCode).not.toHaveBeenCalled();
+    expect(recordExerciseAttempt).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CodeEditor,
   ConsolePanel,
@@ -22,9 +22,13 @@ import {
   type TestCase,
   type TestResult,
 } from "@/lib/exercise/harness";
+import { recordExerciseAttempt } from "@/lib/exercise/actions";
+import { fetchLatestCode } from "@/lib/exercise/client";
+import { hasSession } from "@/lib/profile/client";
 import { compiles } from "@/lib/runner/execute";
 import { CANCELLED } from "@/lib/runner/protocol";
 import type { RunResult } from "@/lib/runner/types";
+import { useExerciseLesson } from "./exercise-lesson";
 
 export type ExerciseCode = { starter: string; tests: TestCase[] };
 
@@ -32,7 +36,7 @@ export type ExercisePassedDetail = { id: string; language: CodeLanguage };
 
 /**
  * Dispatched on `window` when every test of an exercise passes, with an
- * ExercisePassedDetail. Attempt tracking (MAT-112) listens for it.
+ * ExercisePassedDetail.
  */
 export const EXERCISE_PASSED_EVENT = "bytewise:exercise-passed";
 
@@ -73,9 +77,20 @@ export function ExerciseClient({
   onAllPassed,
 }: ExerciseClientProps) {
   const language = useCodeLanguage();
-  const drafts = useRef<Record<CodeLanguage, string>>({
+  const lesson = useExerciseLesson();
+  // What each editor starts from: the starter, or the reader's saved code.
+  const [initial, setInitial] = useState<Record<CodeLanguage, string>>({
     python: code.python.starter,
     javascript: code.javascript.starter,
+  });
+  const drafts = useRef<Record<CodeLanguage, string>>({ ...initial });
+  // Per language, like the outcome, and only from each language's latest save.
+  const [saveErrors, setSaveErrors] = useState<
+    Partial<Record<CodeLanguage, string>>
+  >({});
+  const saves = useRef<Record<CodeLanguage, number>>({
+    python: 0,
+    javascript: 0,
   });
   // Shared with every runnable block on the page, so Python loads once.
   const runs = {
@@ -103,6 +118,61 @@ export function ExerciseClient({
     () => new Set([language]),
   );
   if (!shown.has(language)) setShown(new Set([...shown, language]));
+
+  // Restore a signed-in reader's latest code, unless they've started editing.
+  const trackSlug = lesson?.track;
+  const moduleSlug = lesson?.module;
+  const lessonSlug = lesson?.lesson;
+  useEffect(() => {
+    if (!trackSlug || !moduleSlug || !lessonSlug) return;
+    let current = true;
+    const where = { track: trackSlug, module: moduleSlug, lesson: lessonSlug };
+    fetchLatestCode(where, id).then(
+      (saved) => {
+        if (!current) return;
+        const restored: Partial<Record<CodeLanguage, string>> = {};
+        for (const lang of CODE_LANGUAGES) {
+          const savedCode = saved[lang];
+          if (
+            savedCode !== undefined &&
+            drafts.current[lang] === code[lang].starter
+          ) {
+            restored[lang] = savedCode;
+            drafts.current[lang] = savedCode;
+          }
+        }
+        setInitial((previous) => ({ ...previous, ...restored }));
+      },
+      (error: unknown) => console.error("Couldn't load saved code:", error),
+    );
+    return () => {
+      current = false;
+    };
+    // The starters are fixed for a given exercise id.
+  }, [trackSlug, moduleSlug, lessonSlug, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Saves a Check for a signed-in reader; signed out, does nothing. */
+  async function save(lang: CodeLanguage, source: string, passed: number) {
+    const save = ++saves.current[lang];
+    const setError = (error?: string) => {
+      if (save === saves.current[lang])
+        setSaveErrors((previous) => ({ ...previous, [lang]: error }));
+    };
+    setError();
+    if (!lesson || !(await hasSession())) return;
+    try {
+      const result = await recordExerciseAttempt({
+        ...lesson,
+        exerciseId: id,
+        language: lang,
+        code: source,
+        passed,
+      });
+      setError(result.saved ? undefined : result.error);
+    } catch {
+      setError("Couldn't save this attempt.");
+    }
+  }
 
   async function execute(mode: "run" | "check") {
     const lang = language;
@@ -168,9 +238,11 @@ export function ExerciseClient({
       results.every((r, i) => r.name === tests[i].name);
     if (!complete) {
       setOutcome(lang, { kind: "error", message: noResults(result) });
+      void save(lang, source, 0);
       return;
     }
     setOutcome(lang, { kind: "results", results });
+    void save(lang, source, results.filter((r) => r.passed).length);
     if (results.every((r) => r.passed)) {
       const detail = { id, language: lang };
       onAllPassed?.(detail);
@@ -217,7 +289,8 @@ export function ExerciseClient({
         <div key={lang} hidden={lang !== language}>
           <CodeEditor
             language={lang}
-            initialCode={code[lang].starter}
+            initialCode={initial[lang]}
+            resetCode={code[lang].starter}
             running={runs[lang].busy}
             onRun={() => void execute("run")}
             onChange={(text) => (drafts.current[lang] = text)}
@@ -270,6 +343,9 @@ export function ExerciseClient({
       <div role="status" className="not-prose mt-2 text-sm">
         {current.status === "stopped" && <p className="text-muted">Stopped.</p>}
         {outcome && <OutcomeView outcome={outcome} />}
+        {saveErrors[language] && (
+          <p className="text-muted">{saveErrors[language]}</p>
+        )}
       </div>
     </section>
   );

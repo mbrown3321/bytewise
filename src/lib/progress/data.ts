@@ -1,7 +1,11 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ActivityRow } from "./dashboard";
-import { type CompletedLessons, completedLessons } from "./progress";
+import {
+  type CompletedLessons,
+  completedLessons,
+  type LessonRef,
+} from "./progress";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -11,6 +15,43 @@ export async function getUserId(
 ): Promise<string | undefined> {
   const { data } = await supabase.auth.getClaims();
   return data?.claims.sub;
+}
+
+/**
+ * Marks a lesson completed for a user, or back to in_progress. Undoing keeps
+ * the row rather than deleting it, so the lesson still counts as started.
+ * Completing an already-completed lesson (say, from a stale tab, or passing
+ * its exercises again) keeps its original completed_at.
+ */
+export async function saveLessonStatus(
+  supabase: SupabaseClient,
+  userId: string,
+  lesson: LessonRef,
+  completed: boolean,
+): Promise<{ error?: { message: string } }> {
+  const key = {
+    user_id: userId,
+    track_slug: lesson.trackSlug,
+    module_slug: lesson.moduleSlug,
+    lesson_slug: lesson.slug,
+  };
+
+  if (completed) {
+    const { data: existing, error } = await supabase
+      .from("lesson_progress")
+      .select("status")
+      .match(key)
+      .maybeSingle();
+    if (error) return { error };
+    if (existing?.status === "completed") return {};
+  }
+
+  const { error } = await supabase.from("lesson_progress").upsert({
+    ...key,
+    status: completed ? "completed" : "in_progress",
+    completed_at: completed ? new Date().toISOString() : null,
+  });
+  return error ? { error } : {};
 }
 
 /**

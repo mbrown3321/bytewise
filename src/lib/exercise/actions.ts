@@ -1,0 +1,111 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { isCodeLanguage } from "@/lib/content/code-languages";
+import { getLessonExercises, testsHash } from "@/lib/content/exercises";
+import { getLesson } from "@/lib/content/loader";
+import { getUserId, saveLessonStatus } from "@/lib/progress/data";
+import { createClient } from "@/lib/supabase/server";
+import { MAX_CODE_BYTES, type AttemptInput } from "./attempts";
+
+export type AttemptResult =
+  { saved: false; error?: string } | { saved: true; lessonCompleted: boolean };
+
+const SAVE_ERROR = "Couldn't save this attempt.";
+
+/**
+ * Records one Check of an exercise for the signed-in reader. Signed out,
+ * nothing is saved. The tests run in the browser, so the counts are the
+ * client's word: this checks the exercise exists and the counts fit its
+ * tests, stores the code and a hash of the tests for auditing, and lets
+ * record_exercise_attempt rate-limit. When this pass completes every
+ * exercise in the lesson, the lesson is marked completed.
+ */
+export async function recordExerciseAttempt(
+  input: AttemptInput,
+): Promise<AttemptResult> {
+  const lesson = getLesson(input.track, input.module, input.lesson);
+  const exercises = lesson ? getLessonExercises(lesson) : undefined;
+  const tests = isCodeLanguage(input.language)
+    ? exercises?.get(input.exerciseId)?.[input.language]
+    : undefined;
+  if (
+    !lesson ||
+    !exercises ||
+    !tests ||
+    typeof input.code !== "string" ||
+    !Number.isInteger(input.passed) ||
+    input.passed < 0 ||
+    input.passed > tests.length
+  ) {
+    return { saved: false, error: "This exercise no longer exists." };
+  }
+  if (Buffer.byteLength(input.code) > MAX_CODE_BYTES) {
+    return { saved: false, error: "Your code is too long to save (20 KB)." };
+  }
+
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { saved: false };
+
+  const { data: passed, error } = await supabase.rpc(
+    "record_exercise_attempt",
+    {
+      p_track_slug: lesson.trackSlug,
+      p_module_slug: lesson.moduleSlug,
+      p_lesson_slug: lesson.slug,
+      p_exercise_id: input.exerciseId,
+      p_language: input.language,
+      p_code: input.code,
+      p_tests_hash: testsHash(tests),
+      p_passed_count: input.passed,
+      p_total_count: tests.length,
+    },
+  );
+  if (error) {
+    if (error.code === "PT429") return { saved: false, error: error.message };
+    console.error("Couldn't save an exercise attempt:", error.message);
+    return { saved: false, error: SAVE_ERROR };
+  }
+  if (!passed) return { saved: true, lessonCompleted: false };
+
+  // One pass of each exercise, in either language, completes the lesson.
+  // One row per exercise, so repeat passes can't crowd any out.
+  const checks = await Promise.all(
+    [...exercises.keys()].map((exerciseId) =>
+      supabase
+        .from("exercise_attempts")
+        .select("id")
+        .match({
+          user_id: userId,
+          track_slug: lesson.trackSlug,
+          module_slug: lesson.moduleSlug,
+          lesson_slug: lesson.slug,
+          exercise_id: exerciseId,
+          passed: true,
+        })
+        .limit(1),
+    ),
+  );
+  const passesError = checks.find((check) => check.error)?.error;
+  if (passesError) {
+    console.error("Couldn't load exercise passes:", passesError.message);
+    return { saved: true, lessonCompleted: false };
+  }
+  if (!checks.every((check) => check.data?.length)) {
+    return { saved: true, lessonCompleted: false };
+  }
+  const { error: progressError } = await saveLessonStatus(
+    supabase,
+    userId,
+    lesson,
+    true,
+  );
+  if (progressError) {
+    console.error("Couldn't save lesson progress:", progressError.message);
+    return { saved: true, lessonCompleted: false };
+  }
+  // Show the completed lesson in the page's dynamic parts.
+  refresh();
+  return { saved: true, lessonCompleted: true };
+}

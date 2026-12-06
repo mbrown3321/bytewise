@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "lesson_progress": {
+            "exercise_attempts": {
+                  Row: {
+                    "code": string,"created_at": string,"exercise_id": string,"id": number,"language": string,"lesson_slug": string,"module_slug": string,"passed": boolean | null,"passed_count": number,"tests_hash": string,"total_count": number,"track_slug": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"exercise_id": string,"id"?: never,"language": string,"lesson_slug": string,"module_slug": string,"passed"?: never,"passed_count": number,"tests_hash": string,"total_count": number,"track_slug": string,"user_id": string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"exercise_id"?: string,"id"?: never,"language"?: string,"lesson_slug"?: string,"module_slug"?: string,"passed"?: never,"passed_count"?: number,"tests_hash"?: string,"total_count"?: number,"track_slug"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"lesson_progress": {
                   Row: {
                     "completed_at": string | null,"created_at": string,"lesson_slug": string,"module_slug": string,"status": string,"track_slug": string,"updated_at": string,"user_id": string
                   }
@@ -61,6 +75,9 @@ export type Database = {
 { Args: { "p_username": string }; Returns: {
               "avatar_url": string,"created_at": string,"display_name": string,"username": string
             }[]
+                           },
+"record_exercise_attempt":
+{ Args: { "p_code": string,"p_exercise_id": string,"p_language": string,"p_lesson_slug": string,"p_module_slug": string,"p_passed_count": number,"p_tests_hash": string,"p_total_count": number,"p_track_slug": string }; Returns: boolean
                            },
 "username_available":
 { Args: { "p_username": string }; Returns: boolean

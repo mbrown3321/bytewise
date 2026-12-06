@@ -6,18 +6,13 @@ import { authHref } from "@/lib/auth/redirect";
 import { getLesson } from "@/lib/content/loader";
 import { lessonHref } from "@/lib/content/urls";
 import { createClient } from "@/lib/supabase/server";
-import { getUserId } from "./data";
+import { getUserId, saveLessonStatus } from "./data";
 
 export type CompletionState = { error?: string };
 
 const SAVE_ERROR = "Couldn't save your progress. Try again in a moment.";
 
-/**
- * Marks a lesson complete, or undoes that (`completed` is "false"). Undoing
- * keeps the row as `in_progress` rather than deleting it, so the lesson still
- * counts as started. Completing an already-completed lesson (say, from a stale
- * tab) keeps its original completed_at.
- */
+/** Marks a lesson complete, or undoes that (`completed` is "false"). */
 export async function setLessonCompleted(
   _prev: CompletionState,
   formData: FormData,
@@ -34,31 +29,7 @@ export async function setLessonCompleted(
   const userId = await getUserId(supabase);
   if (!userId) redirect(authHref("/login", lessonHref(lesson)));
 
-  const key = {
-    user_id: userId,
-    track_slug: lesson.trackSlug,
-    module_slug: lesson.moduleSlug,
-    lesson_slug: lesson.slug,
-  };
-
-  if (completed) {
-    const { data: existing, error } = await supabase
-      .from("lesson_progress")
-      .select("status")
-      .match(key)
-      .maybeSingle();
-    if (error) return logged(error);
-    if (existing?.status === "completed") {
-      refresh();
-      return {};
-    }
-  }
-
-  const { error } = await supabase.from("lesson_progress").upsert({
-    ...key,
-    status: completed ? "completed" : "in_progress",
-    completed_at: completed ? new Date().toISOString() : null,
-  });
+  const { error } = await saveLessonStatus(supabase, userId, lesson, completed);
   if (error) return logged(error);
 
   // Progress isn't cached on the server, so rerendering the page's dynamic

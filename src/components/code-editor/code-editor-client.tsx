@@ -16,8 +16,10 @@ import {
 
 export type CodeEditorProps = {
   language: CodeLanguage;
-  /** The starting code, restored by Reset. */
+  /** The starting code, restored by Reset unless `resetCode` is given. */
   initialCode: string;
+  /** What Reset restores, when it differs from `initialCode`. */
+  resetCode?: string;
   /** Called with the editor's code on Run or Mod-Enter. */
   onRun: (code: string) => void;
   /** Disables Run while a program is running. */
@@ -91,6 +93,7 @@ const languageSupport = { javascript, python };
 export function CodeEditorClient({
   language,
   initialCode,
+  resetCode,
   onRun,
   running = false,
   canRun = true,
@@ -174,14 +177,15 @@ export function CodeEditorClient({
   // A new starting program replaces the text but keeps the editor.
   useEffect(() => {
     const view = viewRef.current;
-    if (view && view.state.doc.toString() !== initialCode) reset(false);
-  }, [initialCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (view && view.state.doc.toString() !== initialCode)
+      replace(initialCode, false);
+  }, [initialCode]);
 
-  function reset(focus = true) {
+  function replace(code: string, focus: boolean) {
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: initialCode },
+      changes: { from: 0, to: view.state.doc.length, insert: code },
     });
     if (focus) view.focus();
   }
@@ -200,7 +204,7 @@ export function CodeEditorClient({
         </button>
         <button
           type="button"
-          onClick={() => reset()}
+          onClick={() => replace(resetCode ?? initialCode, true)}
           className="rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground"
         >
           Reset
