@@ -103,6 +103,11 @@ export function CodeEditorClient({
 }: CodeEditorProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  // The text when the editor was last torn down. Next keeps a page's state
+  // when the reader navigates away but re-runs its effects when they come
+  // back, so the rebuilt editor picks up where it left off.
+  const keptRef = useRef<{ language: string; text: string } | null>(null);
+  const appliedInitialRef = useRef(initialCode);
   // The keymap is created once, so it reads the latest props through refs.
   const onRunRef = useRef(onRun);
   const runDisabled = running || !canRun;
@@ -129,7 +134,10 @@ export function CodeEditorClient({
     const view = new EditorView({
       parent: parentRef.current!,
       state: EditorState.create({
-        doc: initialCode,
+        doc:
+          keptRef.current?.language === language
+            ? keptRef.current.text
+            : initialCode,
         extensions: [
           keymap.of([
             {
@@ -166,6 +174,7 @@ export function CodeEditorClient({
     media.addEventListener("change", followSite);
     return () => {
       media.removeEventListener("change", followSite);
+      keptRef.current = { language, text: view.state.doc.toString() };
       view.destroy();
       viewRef.current = null;
     };
@@ -177,6 +186,8 @@ export function CodeEditorClient({
   // A new starting program replaces the text but keeps the editor.
   useEffect(() => {
     const view = viewRef.current;
+    if (appliedInitialRef.current === initialCode) return;
+    appliedInitialRef.current = initialCode;
     if (view && view.state.doc.toString() !== initialCode)
       replace(initialCode, false);
   }, [initialCode]);

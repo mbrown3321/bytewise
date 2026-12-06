@@ -120,6 +120,9 @@ export function ExerciseClient({
   if (!shown.has(language)) setShown(new Set([...shown, language]));
 
   // Restore a signed-in reader's latest code, unless they've started editing.
+  // Once per language: this re-runs when they navigate back to the page, and
+  // by then they may have chosen Reset.
+  const restoredLanguages = useRef(new Set<CodeLanguage>());
   const trackSlug = lesson?.track;
   const moduleSlug = lesson?.module;
   const lessonSlug = lesson?.lesson;
@@ -135,8 +138,10 @@ export function ExerciseClient({
           const savedCode = saved[lang];
           if (
             savedCode !== undefined &&
+            !restoredLanguages.current.has(lang) &&
             drafts.current[lang] === code[lang].starter
           ) {
+            restoredLanguages.current.add(lang);
             restored[lang] = savedCode;
             drafts.current[lang] = savedCode;
           }
@@ -159,8 +164,9 @@ export function ExerciseClient({
         setSaveErrors((previous) => ({ ...previous, [lang]: error }));
     };
     setError();
-    if (!lesson || !(await hasSession())) return;
+    if (!lesson) return;
     try {
+      if (!(await hasSession())) return;
       const result = await recordExerciseAttempt({
         ...lesson,
         exerciseId: id,
