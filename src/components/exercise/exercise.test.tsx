@@ -56,10 +56,12 @@ const CODE: Record<CodeLanguage, Code> = {
   python: {
     starter: "def f(): pass",
     tests: [{ name: "one", code: "assert f() == 1" }],
+    testsHash: "py-hash",
   },
   javascript: {
     starter: "function f() {}",
     tests: [{ name: "one", code: "assert(f() === 1);" }],
+    testsHash: "js-hash",
   },
 };
 
@@ -154,6 +156,7 @@ describe("ExerciseClient", () => {
   it.each([
     ["edits", false, "x = 1"],
     ["a Reset of restored code", true, CODE.python.starter],
+    ["a Reset of new code", false, CODE.python.starter],
   ])("keeps %s when the reader navigates away and back", async (_, reset, text) => {
     if (reset) fetchLatestCode.mockResolvedValue({ python: "saved = 1" });
     script = () => ({ status: "ok" });
@@ -173,11 +176,14 @@ describe("ExerciseClient", () => {
       const view = EditorView.findFromDOM(await box())!;
       act(() =>
         view.dispatch({
-          changes: { from: 0, to: view.state.doc.length, insert: text },
+          changes: { from: 0, to: view.state.doc.length, insert: "x = 1" },
         }),
       );
+      if (text !== "x = 1") await click("Reset");
     }
     await act(async () => rerender(page("hidden")));
+    // Saved since the page first loaded, e.g. by a Check before the Reset.
+    fetchLatestCode.mockResolvedValue({ python: "newer = 1" });
     await act(async () => rerender(page("visible")));
     fetchLatestCode.mockResolvedValue({});
     expect(await box()).toHaveTextContent(text);
@@ -395,6 +401,7 @@ describe("ExerciseClient attempts", () => {
         exerciseId: "ex",
         language: "python",
         code: "def f(): pass",
+        testsHash: "py-hash",
         passed: 1,
       }),
     );

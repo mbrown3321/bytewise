@@ -6,7 +6,11 @@
  * the interactive ExerciseClient; everything else is the prompt.
  */
 import { Children, isValidElement, type ReactNode } from "react";
-import type { CodeLanguage } from "@/lib/content/code-languages";
+import {
+  CODE_LANGUAGES,
+  type CodeLanguage,
+} from "@/lib/content/code-languages";
+import { testsHash } from "@/lib/exercise/tests-hash";
 import { ExerciseClient, type ExerciseCode as Code } from "./exercise-client";
 
 type ExerciseCodeProps = {
@@ -33,8 +37,8 @@ export function Exercise({
   children: ReactNode;
 }) {
   const code: Record<CodeLanguage, Code> = {
-    python: { starter: "", tests: [] },
-    javascript: { starter: "", tests: [] },
+    python: { starter: "", tests: [], testsHash: "" },
+    javascript: { starter: "", tests: [], testsHash: "" },
   };
   const hints: ReactNode[] = [];
   const prompt: ReactNode[] = [];
@@ -62,6 +66,9 @@ export function Exercise({
     throw new Error(
       "<Exercise> must be compiled with the remark-exercise plugin.",
     );
+  }
+  for (const language of CODE_LANGUAGES) {
+    code[language].testsHash = testsHash(code[language].tests);
   }
 
   return (

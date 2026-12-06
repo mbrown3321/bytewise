@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import { testsHash } from "@/lib/content/exercises";
 import type { AttemptInput } from "./attempts";
+import { testsHash } from "./tests-hash";
 
 const TESTS = {
   python: [
@@ -68,6 +68,7 @@ const input = (overrides: Partial<AttemptInput> = {}): AttemptInput => ({
   exerciseId: "one",
   language: "python",
   code: "x = 1",
+  testsHash: testsHash(TESTS[overrides.language ?? "python"] ?? []),
   passed: 2,
   ...overrides,
 });
@@ -115,14 +116,36 @@ describe("recordExerciseAttempt", () => {
     ["an unknown lesson", { lesson: "nope" }],
     ["an unknown exercise", { exerciseId: "nope" }],
     ["an unknown language", { language: "ruby" as never }],
-    ["more passes than tests", { language: "javascript" as const, passed: 2 }],
-    ["a negative count", { passed: -1 }],
-    ["a fractional count", { passed: 0.5 }],
   ])("rejects %s without saving", async (_, overrides) => {
     const result = await recordExerciseAttempt(input(overrides));
     expect(result).toEqual({
       saved: false,
       error: "This exercise no longer exists.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["changed tests", testsHash(TESTS.python.slice(1))],
+    ["no hash, from a tab older than this check", undefined as never],
+  ])("asks for a refresh on %s", async (_, hash) => {
+    const result = await recordExerciseAttempt(input({ testsHash: hash }));
+    expect(result).toEqual({
+      saved: false,
+      error: expect.stringContaining("refresh the page"),
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["more passes than tests", { language: "javascript" as const, passed: 2 }],
+    ["a negative count", { passed: -1 }],
+    ["a fractional count", { passed: 0.5 }],
+  ])("rejects %s", async (_, overrides) => {
+    const result = await recordExerciseAttempt(input(overrides));
+    expect(result).toEqual({
+      saved: false,
+      error: "Couldn't save this attempt.",
     });
     expect(rpc).not.toHaveBeenCalled();
   });

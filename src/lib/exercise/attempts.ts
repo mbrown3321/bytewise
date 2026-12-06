@@ -11,6 +11,8 @@ export type AttemptInput = ExerciseLesson & {
   exerciseId: string;
   language: CodeLanguage;
   code: string;
+  /** testsHash of the tests that ran, from the page. */
+  testsHash: string;
   /** Tests passed; the server knows the total. */
   passed: number;
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLessonExercises, parseExercises, testsHash } from "./exercises";
+import { getLessonExercises, parseExercises } from "./exercises";
 import { getLesson } from "./loader";
 
 const fence = (info: string, body: string) =>
@@ -52,18 +52,5 @@ describe("parseExercises", () => {
     const tests = getLessonExercises(lesson).get("first-duplicate");
     expect(tests?.python.map((t) => t.name)).toContain("no duplicates");
     expect(tests?.javascript.length).toBe(tests?.python.length);
-  });
-});
-
-describe("testsHash", () => {
-  it("is a SHA-256 hex digest that changes with the tests", () => {
-    const tests = parseExercises(exercise("ex")).get("ex")!;
-    const changed = parseExercises(exercise("ex", "assert f() == 1")).get(
-      "ex",
-    )!;
-    expect(testsHash(tests.python)).toMatch(/^[0-9a-f]{64}$/);
-    expect(testsHash(tests.python)).toBe(testsHash([...tests.python]));
-    expect(testsHash(tests.python)).not.toBe(testsHash(changed.python));
-    expect(testsHash(tests.python)).not.toBe(testsHash(tests.javascript));
   });
 });

@@ -178,9 +178,9 @@ export function CodeEditorClient({
       view.destroy();
       viewRef.current = null;
     };
-    // initialCode is read once here; the effect below swaps in a new one
-    // without rebuilding the editor. Both discard the reader's edits, so
-    // render one editor per language rather than switching `language`.
+    // initialCode is only the first text here; the effect below swaps in a
+    // new one without rebuilding the editor. That and switching `language`
+    // discard the reader's edits, so render one editor per language.
   }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new starting program replaces the text but keeps the editor.

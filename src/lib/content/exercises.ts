@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { createProcessor } from "@mdx-js/mdx";
 import remarkGfm from "remark-gfm";
@@ -71,11 +70,4 @@ export function getLessonExercises(
   );
   if (process.env.NODE_ENV !== "development") cache.set(lesson.file, exercises);
   return exercises;
-}
-
-/** SHA-256 (hex) of one language's hidden tests, stored with each attempt. */
-export function testsHash(tests: readonly TestCase[]): string {
-  return createHash("sha256")
-    .update(JSON.stringify(tests.map(({ name, code }) => [name, code])))
-    .digest("hex");
 }

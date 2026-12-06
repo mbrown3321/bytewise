@@ -31,7 +31,12 @@ import type { RunResult } from "@/lib/runner/types";
 import { CHECK_VERSION_EVENT } from "@/lib/version";
 import { useExerciseLesson } from "./exercise-lesson";
 
-export type ExerciseCode = { starter: string; tests: TestCase[] };
+export type ExerciseCode = {
+  starter: string;
+  tests: TestCase[];
+  /** testsHash(tests), computed on the server. */
+  testsHash: string;
+};
 
 export type ExercisePassedDetail = { id: string; language: CodeLanguage };
 
@@ -121,9 +126,9 @@ export function ExerciseClient({
   if (!shown.has(language)) setShown(new Set([...shown, language]));
 
   // Restore a signed-in reader's latest code, unless they've started editing.
-  // Once per language: this re-runs when they navigate back to the page, and
-  // by then they may have chosen Reset.
-  const restoredLanguages = useRef(new Set<CodeLanguage>());
+  // This re-runs when they navigate back to the page, so it tracks edits
+  // rather than comparing with the starter, which they may have Reset to.
+  const touched = useRef(new Set<CodeLanguage>());
   const trackSlug = lesson?.track;
   const moduleSlug = lesson?.module;
   const lessonSlug = lesson?.lesson;
@@ -139,10 +144,8 @@ export function ExerciseClient({
           const savedCode = saved[lang];
           if (
             savedCode !== undefined &&
-            !restoredLanguages.current.has(lang) &&
-            drafts.current[lang] === code[lang].starter
+            !touched.current.has(lang)
           ) {
-            restoredLanguages.current.add(lang);
             restored[lang] = savedCode;
             drafts.current[lang] = savedCode;
           }
@@ -154,8 +157,7 @@ export function ExerciseClient({
     return () => {
       current = false;
     };
-    // The starters are fixed for a given exercise id.
-  }, [trackSlug, moduleSlug, lessonSlug, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [trackSlug, moduleSlug, lessonSlug, id]);
 
   /** Saves a Check for a signed-in reader; signed out, does nothing. */
   async function save(lang: CodeLanguage, source: string, passed: number) {
@@ -173,11 +175,15 @@ export function ExerciseClient({
         exerciseId: id,
         language: lang,
         code: source,
+        testsHash: code[lang].testsHash,
         passed,
       });
       setError(result.saved ? undefined : result.error);
     } catch {
-      setError("Couldn't save this attempt.");
+      // Offline, or a deploy retired the server action this tab calls.
+      setError(
+        "Couldn't save this attempt. If it keeps happening, copy your code and refresh the page.",
+      );
     }
   }
 
@@ -302,7 +308,10 @@ export function ExerciseClient({
             resetCode={code[lang].starter}
             running={runs[lang].busy}
             onRun={() => void execute("run")}
-            onChange={(text) => (drafts.current[lang] = text)}
+            onChange={(text) => {
+              drafts.current[lang] = text;
+              touched.current.add(lang);
+            }}
             actions={
               <>
                 <button
