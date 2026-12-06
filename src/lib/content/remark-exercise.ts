@@ -5,6 +5,8 @@ import {
   CODE_LANGUAGES,
   type CodeLanguage,
 } from "./code-languages";
+import { MAX_TEST_NAME_CHARS } from "@/lib/exercise/harness";
+import { compiles } from "@/lib/runner/execute";
 import { programLanguage } from "./remark-code-tabs";
 
 /*
@@ -144,6 +146,17 @@ export function remarkExercise() {
               child,
               `Name the test: \`\`\`${child.lang} test <what it checks>.`,
             );
+          if (name.length > MAX_TEST_NAME_CHARS) {
+            fail(
+              child,
+              `Test names can be at most ${MAX_TEST_NAME_CHARS} characters.`,
+            );
+          }
+          // JavaScript tests are checked here so a broken test can't blame
+          // the reader. Python can't be parsed at build time.
+          if (language === "javascript" && !compiles(child.value)) {
+            fail(child, `The JavaScript test "${name}" has a syntax error.`);
+          }
           if (tests[language].has(name)) {
             fail(child, `<Exercise> has two ${label} tests named "${name}".`);
           }

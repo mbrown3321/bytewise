@@ -91,6 +91,16 @@ describe("remarkExercise", () => {
       "Name the test",
     ],
     [
+      "a long test name",
+      exercise([...BOTH, fence("js test " + "x".repeat(101))]),
+      "at most 100 characters",
+    ],
+    [
+      "a JavaScript test with a syntax error",
+      exercise([...BOTH, fence("js test broken", "assertEqual(f(), ")]),
+      'The JavaScript test "broken" has a syntax error',
+    ],
+    [
       "a plain program fence",
       exercise([...BOTH, fence("python")]),
       "must be ```python starter or ```python test <name>",

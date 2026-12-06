@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { setCodeLanguage } from "@/components/code-tabs/code-language";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSharedRunners } from "@/components/code-editor/use-code-run";
@@ -64,7 +71,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const results = (...list: unknown[]) => RESULT_MARKER + JSON.stringify(list);
+const results = (result?: unknown) =>
+  result === undefined ? "" : RESULT_MARKER + JSON.stringify(result);
 
 async function setup(
   nextScript: Script,
@@ -143,7 +151,11 @@ describe("ExerciseClient", () => {
     const onAllPassed = vi.fn();
     await setup(
       (_, { onOutput }) => {
-        onOutput({ stream: "stdout", text: results() });
+        // A result line for a test that doesn't exist.
+        onOutput({
+          stream: "stdout",
+          text: results({ name: "fake", passed: true }),
+        });
         return { status: "ok" };
       },
       { onAllPassed },
@@ -155,16 +167,83 @@ describe("ExerciseClient", () => {
     );
   });
 
-  it("explains a timeout or an error that stops the tests", async () => {
+  it("explains a timeout or an error once, with the details in the console", async () => {
     let result: RunResult = { status: "timeout", error: "Stopped after 5s" };
     await setup(() => result);
     await click("Check");
-    expect(screen.getByRole("status")).toHaveTextContent("Stopped after 5s");
+    expect(screen.getByRole("log")).toHaveTextContent("Stopped after 5s");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The tests didn't finish in time.",
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent("Stopped after");
     result = { status: "error", error: "NameError: x (line 2)" };
     await click("Check");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Your code stopped with an error, so the tests couldn't run: NameError: x (line 2)",
+      "Your code stopped with an error, so the tests couldn't run.",
     );
+    expect(screen.getByRole("status")).not.toHaveTextContent("NameError");
+  });
+
+  it("ignores a second Check while one is running, keeping its result", async () => {
+    let finish: (() => void) | undefined;
+    const { run } = await setup(
+      (_, { onOutput }) =>
+        new Promise<RunResult>((resolve) => {
+          finish = () => {
+            onOutput({
+              stream: "stdout",
+              text: results({ name: "one", passed: true }),
+            });
+            resolve({ status: "ok" });
+          };
+        }),
+    );
+    const button = screen.getByRole("button", { name: "Check" });
+    // Two clicks before React re-renders.
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    await waitFor(() => expect(finish).toBeDefined());
+    await act(async () => finish!());
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("All tests passed!")).toBeInTheDocument();
+  });
+
+  it("keeps each language's Check separate", async () => {
+    const finishes: Record<string, () => void> = {};
+    await setup(
+      (code, { onOutput }) =>
+        new Promise<RunResult>((resolve) => {
+          const lang = code.includes("_bytewise_run_tests") ? "py" : "js";
+          finishes[lang] = () => {
+            onOutput({
+              stream: "stdout",
+              text: results({ name: "one", passed: lang === "py" }),
+            });
+            resolve({ status: "ok" });
+          };
+        }),
+    );
+    await click("Check");
+    expect(
+      screen.getByRole("button", { name: "Checking…" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(finishes.py).toBeDefined());
+    // Another code block on the page switches the language mid-Check.
+    act(() => setCodeLanguage("javascript"));
+    await screen.findByRole("textbox", { name: "JavaScript code" });
+    await click("Check");
+    await waitFor(() => expect(finishes.js).toBeDefined());
+    // Python's Check finishing doesn't end JavaScript's.
+    await act(async () => finishes.py());
+    expect(
+      screen.getByRole("button", { name: "Checking…" }),
+    ).toBeInTheDocument();
+    await act(async () => finishes.js());
+    expect(screen.getByText("0 of 1 tests passed.")).toBeInTheDocument();
+    act(() => setCodeLanguage("python"));
+    expect(screen.getByText("All tests passed!")).toBeInTheDocument();
   });
 
   it("runs only the reader's code on Run", async () => {

@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { executeUserCode } from "@/lib/runner/execute";
+import { createOutput, MAX_PARTIAL_CHARS } from "@/lib/runner/py-output";
+import type { OutputLine } from "@/lib/runner/types";
 import {
   buildTestProgram,
+  MAX_MESSAGE_CHARS,
+  MAX_TEST_NAME_CHARS,
   parseResultLine,
   RESULT_MARKER,
   type TestCase,
@@ -23,11 +27,13 @@ async function runJs(code: string, tests = TESTS) {
     buildTestProgram("javascript", code, tests),
   );
   const lines = log.mock.calls.map((args) => args.join(" "));
-  const resultLine = lines.find((line) => line.includes(RESULT_MARKER));
+  const resultLines = lines.filter((line) => line.includes(RESULT_MARKER));
   return {
     error,
     printed: lines.filter((line) => !line.includes(RESULT_MARKER)),
-    results: resultLine ? parseResultLine(resultLine).results : undefined,
+    results: resultLines.length
+      ? resultLines.map((line) => parseResultLine(line).result!)
+      : undefined,
   };
 }
 
@@ -53,7 +59,7 @@ describe("JavaScript test program", () => {
       {
         name: "deep equal",
         passed: false,
-        message: 'Expected [2,{"a":1}], got [0,{"a":1}]',
+        message: "Expected [2, {a: 1}], got [0, {a: 1}]",
       },
       { name: "plain assert", passed: true },
     ]);
@@ -94,7 +100,32 @@ describe("JavaScript test program", () => {
       { name: "date", code: "assertEqual(new Date(1), new Date(2));" },
     ]);
     expect(results?.map((r) => r.passed)).toEqual([false, true, false]);
-    expect(results?.[0].message).toBe("Expected Set([2]), got Set([1])");
+    expect(results?.[0].message).toBe("Expected Set(1) {2}, got Set(1) {1}");
+  });
+
+  it("compares Sets and Maps regardless of order, Map values deeply", async () => {
+    const { results } = await runJs("const add = () => 0;", [
+      { name: "set", code: "assertEqual(new Set([1, 2]), new Set([2, 1]));" },
+      {
+        name: "map",
+        code: "assertEqual(new Map([[1, [1]], [2, [2]]]), new Map([[2, [2]], [1, [1]]]));",
+      },
+      {
+        name: "map values",
+        code: "assertEqual(new Map([[1, [1]]]), new Map([[1, [2]]]));",
+      },
+      { name: "sizes", code: "assertEqual(new Set([1]), new Set([1, 2]));" },
+    ]);
+    expect(results?.map((r) => r.passed)).toEqual([true, true, false, false]);
+  });
+
+  it("shows values the way the console does", async () => {
+    const { results } = await runJs("const add = () => 0;", [
+      { name: "nan", code: "assertEqual(NaN, Infinity);" },
+      { name: "undefined", code: "assertEqual({ a: undefined }, { a: 1 });" },
+    ]);
+    expect(results?.[0].message).toBe("Expected Infinity, got NaN");
+    expect(results?.[1].message).toBe("Expected {a: 1}, got {a: undefined}");
   });
 
   it("awaits async tests and doesn't clash with the reader's names", async () => {
@@ -130,53 +161,88 @@ describe("Python test program", () => {
     expect(program).toContain(
       '("multi\\"line", "x = add(1, 1)\\nassert x == 2")',
     );
-    expect(program).toContain("except BaseException");
+    expect(program).toContain("except b.BaseException");
   });
 
-  it("prints the marker with the results", () => {
+  it("reaches built-ins through the builtins module", () => {
+    expect(program).toContain("b.exec(b.compile(");
+    expect(program).toContain("b.str(error)");
+    expect(program).toContain("_bytewise_builtins.globals()");
+    expect(program).not.toMatch(/[^.\w]exec\(/);
+  });
+
+  it("prints one marker line per test", () => {
     expect(program).toContain(
-      `print(${JSON.stringify(RESULT_MARKER)} + json.dumps(results)`,
+      `b.print(${JSON.stringify(RESULT_MARKER)} + json.dumps(result, ensure_ascii=False), flush=True)`,
     );
+    expect(program).toContain(`[:${MAX_MESSAGE_CHARS}]`);
+  });
+
+  it("keeps the longest result line whole through the Python output splitter", () => {
+    // What the harness prints for a failing test with the longest name and
+    // a message of only characters JSON escapes, as Python's json.dumps would.
+    const result = {
+      name: "n".repeat(MAX_TEST_NAME_CHARS),
+      passed: false,
+      message: '"'.repeat(MAX_MESSAGE_CHARS),
+    };
+    const printed = (RESULT_MARKER + JSON.stringify(result) + "\n").repeat(3);
+    const lines: OutputLine[] = [];
+    const output = createOutput((line) => lines.push(line));
+    // Python writes in chunks; feed it a few characters at a time.
+    for (let i = 0; i < printed.length; i += 7) {
+      output.write("stdout", printed.slice(i, i + 7));
+    }
+    output.flush();
+    expect(RESULT_MARKER.length + JSON.stringify(result).length).toBeLessThan(
+      MAX_PARTIAL_CHARS,
+    );
+    expect(lines).toHaveLength(3);
+    for (const line of lines) {
+      expect(parseResultLine(line.text).result).toEqual(result);
+    }
   });
 });
 
 describe("parseResultLine", () => {
-  const line = (results: unknown) => RESULT_MARKER + JSON.stringify(results);
+  const line = (result: unknown) => RESULT_MARKER + JSON.stringify(result);
 
   it("passes ordinary output through", () => {
     expect(parseResultLine("hello")).toEqual({ output: "hello" });
   });
 
-  it("reads results", () => {
+  it("reads a result", () => {
     expect(
-      parseResultLine(line([{ name: "a", passed: false, message: "no" }])),
+      parseResultLine(line({ name: "a", passed: false, message: "no" })),
     ).toEqual({
       output: undefined,
-      results: [{ name: "a", passed: false, message: "no" }],
+      result: { name: "a", passed: false, message: "no" },
     });
   });
 
-  it("keeps unfinished output printed before the results", () => {
-    expect(parseResultLine("partial" + line([]))).toEqual({
+  it("keeps unfinished output printed before the result", () => {
+    expect(
+      parseResultLine("partial" + line({ name: "a", passed: true })),
+    ).toEqual({
       output: "partial",
-      results: [],
+      result: { name: "a", passed: true },
     });
   });
 
   it("treats malformed results as output", () => {
     for (const text of [
       RESULT_MARKER + "{",
-      line({}),
-      line([{ name: 1, passed: true }]),
+      line([]),
+      line({ name: 1, passed: true }),
     ]) {
       expect(parseResultLine(text)).toEqual({ output: text });
     }
   });
 
   it("truncates long messages", () => {
-    const { results } = parseResultLine(
-      line([{ name: "a", passed: false, message: "x".repeat(1000) }]),
+    const { result } = parseResultLine(
+      line({ name: "a", passed: false, message: "x".repeat(1000) }),
     );
-    expect(results?.[0].message).toHaveLength(500);
+    expect(result?.message).toHaveLength(MAX_MESSAGE_CHARS);
   });
 });

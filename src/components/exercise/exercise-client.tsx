@@ -49,19 +49,19 @@ type ExerciseClientProps = {
   onAllPassed?: (detail: ExercisePassedDetail) => void;
 };
 
-type Outcome = { language: CodeLanguage } & (
+type Outcome =
   | { kind: "results"; results: TestResult[] }
-  | { kind: "error"; message: string }
-);
+  | { kind: "error"; message: string };
 
 /** Why a Check produced no results. */
 function noResults(result: RunResult): string {
   if (result.status === "ok") {
     return "The tests didn't run. Does your code return or exit early, or print a lot of output?";
   }
-  if (result.status === "timeout")
-    return result.error ?? "The code took too long.";
-  return `Your code stopped with an error, so the tests couldn't run: ${result.error}`;
+  // The console already shows the timeout or error.
+  return result.status === "timeout"
+    ? "The tests didn't finish in time."
+    : "Your code stopped with an error, so the tests couldn't run.";
 }
 
 /** An editor for the reader's language, with Run, Check, Reset, and hints. */
@@ -83,8 +83,19 @@ export function ExerciseClient({
     javascript: useCodeRun("javascript"),
   };
   const current = runs[language];
-  const [checking, setChecking] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome>();
+  // Per language: the global language can change while a Check runs.
+  const [checking, setChecking] = useState<ReadonlySet<CodeLanguage>>(
+    new Set(),
+  );
+  /** Languages with a Run or Check under way, updated before any re-render. */
+  const inFlight = useRef(new Set<CodeLanguage>());
+  // Per language, like the console: each language's editor has its own.
+  const [outcomes, setOutcomes] = useState<
+    Partial<Record<CodeLanguage, Outcome>>
+  >({});
+  const setOutcome = (lang: CodeLanguage, outcome?: Outcome) =>
+    setOutcomes((previous) => ({ ...previous, [lang]: outcome }));
+  const outcome = outcomes[language];
   const [hintsShown, setHintsShown] = useState(0);
   // Editors mount the first time their language is shown, then stay mounted
   // (hidden) so switching back keeps the draft.
@@ -96,14 +107,26 @@ export function ExerciseClient({
   async function execute(mode: "run" | "check") {
     const lang = language;
     const runner = runs[lang];
-    if (runner.busy) return;
-    const source = drafts.current[lang];
-    setOutcome(undefined);
-    if (mode === "run") {
-      // Errors show in the console.
-      await runner.run(source, { timeoutMs: EXERCISE_TIMEOUT_MS });
-      return;
+    if (runner.busy || inFlight.current.has(lang)) return;
+    inFlight.current.add(lang);
+    try {
+      await (mode === "run" ? runOnly(lang) : check(lang));
+    } finally {
+      inFlight.current.delete(lang);
     }
+  }
+
+  async function runOnly(lang: CodeLanguage) {
+    setOutcome(lang);
+    // Errors show in the console.
+    await runs[lang].run(drafts.current[lang], {
+      timeoutMs: EXERCISE_TIMEOUT_MS,
+    });
+  }
+
+  async function check(lang: CodeLanguage) {
+    const source = drafts.current[lang];
+    setOutcome(lang);
 
     // A JavaScript syntax error would be reported inside the harness, so
     // run the reader's code alone to show where it is.
@@ -111,43 +134,43 @@ export function ExerciseClient({
     const program = withTests
       ? buildTestProgram(lang, source, code[lang].tests)
       : source;
-    let results: TestResult[] | undefined;
-    setChecking(true);
+    const results: TestResult[] = [];
+    setChecking((previous) => new Set([...previous, lang]));
     let result: RunResult | undefined;
     try {
-      result = await runner.run(program, {
+      result = await runs[lang].run(program, {
         timeoutMs: EXERCISE_TIMEOUT_MS,
         input: false,
         onLine(line) {
           if (!withTests) return line;
           const parsed = parseResultLine(line.text);
-          if (parsed.results) results = parsed.results;
+          if (parsed.result) results.push(parsed.result);
           return parsed.output === undefined
             ? undefined
             : { ...line, text: parsed.output };
         },
       });
     } finally {
-      setChecking(false);
+      setChecking((previous) => {
+        const next = new Set(previous);
+        next.delete(lang);
+        return next;
+      });
     }
     // Already running, or stopped by the reader or another block.
     if (!result || result.error === CANCELLED.error) return;
 
-    // The harness reports every test, by name; anything else is a reader's
-    // print that only looks like results.
+    // The harness reports every test, in order; anything else is a reader's
+    // print that only looks like results, or a run that ended early.
     const tests = code[lang].tests;
-    if (
-      results &&
-      (results.length !== tests.length ||
-        results.some((r, i) => r.name !== tests[i].name))
-    ) {
-      results = undefined;
-    }
-    if (!results) {
-      setOutcome({ language: lang, kind: "error", message: noResults(result) });
+    const complete =
+      results.length === tests.length &&
+      results.every((r, i) => r.name === tests[i].name);
+    if (!complete) {
+      setOutcome(lang, { kind: "error", message: noResults(result) });
       return;
     }
-    setOutcome({ language: lang, kind: "results", results });
+    setOutcome(lang, { kind: "results", results });
     if (results.every((r) => r.passed)) {
       const detail = { id, language: lang };
       onAllPassed?.(detail);
@@ -159,7 +182,7 @@ export function ExerciseClient({
   const label =
     current.status === "loading"
       ? "Loading…"
-      : checking
+      : checking.has(language)
         ? "Checking…"
         : "Check";
 
@@ -246,7 +269,7 @@ export function ExerciseClient({
       )}
       <div role="status" className="not-prose mt-2 text-sm">
         {current.status === "stopped" && <p className="text-muted">Stopped.</p>}
-        {outcome?.language === language && <OutcomeView outcome={outcome} />}
+        {outcome && <OutcomeView outcome={outcome} />}
       </div>
     </section>
   );
