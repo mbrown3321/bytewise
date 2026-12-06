@@ -83,6 +83,7 @@ describe("RunnablePanel", () => {
     expect(screen.getByText("Expected output")).toBeInTheDocument();
 
     // Edits run too.
+    await waitFor(() => expect(runButton()).toBeEnabled());
     act(() => view.dispatch({ changes: { from: 0, insert: "// x\n" } }));
     fireEvent.click(runButton());
     await waitFor(() => expect(runs.at(-1)?.code).toBe('// x\nconsole.log("hi");'));
