@@ -66,23 +66,21 @@ async function editor() {
 const runButton = () => screen.getByRole("button", { name: "Run" });
 
 describe("RunnablePanel", () => {
-  it("shows the highlighted code and output until the reader runs it", () => {
+  it("shows the editor straight away without loading a runner", async () => {
     render(panel());
-    expect(screen.getByText('console.log("hi");').tagName).toBe("PRE");
+    const view = await editor();
+    expect(view.state.doc.toString()).toBe('console.log("hi");');
     expect(screen.getByText("hi")).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).toBeNull();
     expect(createJsRunner).not.toHaveBeenCalled();
   });
 
   it("runs the code in an editor, with the output in a console", async () => {
     render(panel());
-    fireEvent.click(runButton());
     const view = await editor();
-    expect(view.state.doc.toString()).toBe('console.log("hi");');
+    fireEvent.click(runButton());
     expect(await screen.findByText('ran console.log("hi");')).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Finished.");
     expect(screen.getByText("Expected output")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "JavaScript editor" })).toHaveFocus();
 
     // Edits run too.
     act(() => view.dispatch({ changes: { from: 0, insert: "// x\n" } }));
@@ -93,6 +91,7 @@ describe("RunnablePanel", () => {
   it("stops a run with Stop and allows one run at a time", async () => {
     hold = true;
     render(panel());
+    await editor();
     fireEvent.click(runButton());
     await screen.findByRole("button", { name: "Stop" });
     expect(screen.getByRole("button", { name: "Running…" })).toBeDisabled();
@@ -111,6 +110,9 @@ describe("RunnablePanel", () => {
         {panel()}
         {panel({ code: "2" })}
       </>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Run" })).toHaveLength(2),
     );
     for (const button of screen.getAllByRole("button", { name: "Run" })) {
       fireEvent.click(button);
@@ -136,7 +138,6 @@ describe("RunnablePanel", () => {
   describe("type-along", () => {
     it("starts empty with Run off until the typed code matches", async () => {
       render(panel({ typeAlong: true, code: "a\nb" }));
-      fireEvent.click(screen.getByRole("button", { name: "Type it yourself" }));
       const view = await editor();
       expect(view.state.doc.toString()).toBe("");
       // The target shows faintly.
@@ -156,7 +157,6 @@ describe("RunnablePanel", () => {
 
     it("types literally: no auto-closed brackets", async () => {
       render(panel({ typeAlong: true, code: "f(1)" }));
-      fireEvent.click(screen.getByRole("button", { name: "Type it yourself" }));
       const view = await editor();
       const handled = view.state
         .languageDataAt<{ brackets: string[] }>("closeBrackets", 0)[0];
@@ -165,7 +165,6 @@ describe("RunnablePanel", () => {
 
     it("blocks pasting", async () => {
       render(panel({ typeAlong: true }));
-      fireEvent.click(screen.getByRole("button", { name: "Type it yourself" }));
       const view = await editor();
       act(() =>
         view.dispatch({
@@ -182,7 +181,6 @@ describe("RunnablePanel", () => {
 
     it("reveals the code with Skip", async () => {
       render(panel({ typeAlong: true }));
-      fireEvent.click(screen.getByRole("button", { name: "Type it yourself" }));
       const view = await editor();
       fireEvent.click(screen.getByRole("button", { name: "Skip" }));
       await waitFor(() =>

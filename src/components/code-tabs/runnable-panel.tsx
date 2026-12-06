@@ -1,14 +1,14 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  CodeEditor,
-  ConsolePanel,
-  EditorPlaceholder,
-  InputPrompt,
-  type RunResult,
-} from "@/components/code-editor";
+  lazy,
+  Suspense,
+  useCallback,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { ConsolePanel, InputPrompt, type RunResult } from "@/components/code-editor";
 import {
   useCodeRun,
   type RunStatus,
@@ -19,12 +19,21 @@ import {
 } from "@/lib/content/code-languages";
 import { matchesTarget } from "./type-along";
 
-// Loaded on demand, like <CodeEditor>, so CodeMirror stays out of the page
-// until the reader opens a type-along block.
-const TypeAlongEditor = dynamic(
-  () => import("./type-along-editor").then((mod) => mod.TypeAlongEditor),
-  { ssr: false, loading: EditorPlaceholder },
+// CodeMirror needs the DOM, so the editors load in the browser only, after
+// hydration. The highlighted code stands in until then, so nothing jumps.
+const CodeEditor = lazy(() =>
+  import("@/components/code-editor/code-editor-client").then((mod) => ({
+    default: mod.CodeEditorClient,
+  })),
 );
+const TypeAlongEditor = lazy(() =>
+  import("./type-along-editor").then((mod) => ({ default: mod.TypeAlongEditor })),
+);
+
+const noop = () => () => {};
+/** False during server rendering and hydration, true after. */
+const useHydrated = () =>
+  useSyncExternalStore(noop, () => true, () => false);
 
 type RunnablePanelProps = {
   language: CodeLanguage;
@@ -62,8 +71,9 @@ const buttonClass =
   "rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground";
 
 /**
- * One language's code in a <CodeTabs>. It shows the highlighted code until
- * the reader runs it, then swaps in the editor with a console below.
+ * One language's code in a <CodeTabs>: an editor with a Run button, and a
+ * console below once it runs. Before the editor loads (and without
+ * JavaScript) it shows the highlighted code.
  */
 export function RunnablePanel({
   language,
@@ -73,7 +83,7 @@ export function RunnablePanel({
   typeAlong,
 }: RunnablePanelProps) {
   const label = CODE_LANGUAGE_LABELS[language];
-  const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
   const [typed, setTyped] = useState("");
   const [skipped, setSkipped] = useState(false);
   // Once the typed code has matched, the reader may change it and run again.
@@ -81,17 +91,13 @@ export function RunnablePanel({
   const [notice, setNotice] = useState<string>();
   const { lines, status, busy, result, pending, run, preload, stop, clear } =
     useCodeRun(language);
-  const editorRef = useRef<HTMLDivElement>(null);
-
-  // The button that opened the editor is gone, so keep focus in the block.
-  useEffect(() => {
-    if (open) editorRef.current?.focus();
-  }, [open]);
 
   const onPasteBlocked = useCallback(() => setNotice(PASTE_BLOCKED), []);
   const onChange = (value: string) => {
     setTyped(value);
     setNotice(undefined);
+    // Load the runner while they type, so Run is quick once it matches.
+    if (value) preload();
     if (matchesTarget(value, code)) setUnlocked(true);
   };
 
@@ -134,34 +140,34 @@ export function RunnablePanel({
 
   return (
     <>
-      {open ? (
+      {hydrated ? (
         <div
-          ref={editorRef}
-          tabIndex={-1}
-          aria-label={`${label} editor`}
           role="group"
-          className="flex flex-col gap-3 outline-none"
+          aria-label={`${label} editor`}
+          className="flex flex-col gap-3"
         >
-          {typeAlong ? (
-            <>
-              {typing && (
-                <p className="text-sm text-muted">
-                  Type the code yourself. Run turns on when it matches.
-                </p>
-              )}
-              <TypeAlongEditor
-                {...editorProps}
-                initialCode={skipped ? code : ""}
-                target={code}
-                canRun={!typing}
-                onChange={onChange}
-                onPasteBlocked={onPasteBlocked}
-                guiding={typing}
-              />
-            </>
-          ) : (
-            <CodeEditor {...editorProps} initialCode={code} />
-          )}
+          <Suspense fallback={program}>
+            {typeAlong ? (
+              <>
+                {typing && (
+                  <p className="text-sm text-muted">
+                    Type the code yourself. Run turns on when it matches.
+                  </p>
+                )}
+                <TypeAlongEditor
+                  {...editorProps}
+                  initialCode={skipped ? code : ""}
+                  target={code}
+                  canRun={!typing}
+                  onChange={onChange}
+                  onPasteBlocked={onPasteBlocked}
+                  guiding={typing}
+                />
+              </>
+            ) : (
+              <CodeEditor {...editorProps} initialCode={code} />
+            )}
+          </Suspense>
           {status !== "idle" && (
             <ConsolePanel lines={lines} onClear={clear}>
               {pending && <InputPrompt {...pending} />}
@@ -169,33 +175,14 @@ export function RunnablePanel({
           )}
         </div>
       ) : (
-        <>
-          {program}
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(true);
-                // A type-along reader runs later: load the runner while they type.
-                if (typeAlong) preload();
-                else void run(code);
-              }}
-              className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-foreground"
-            >
-              {typeAlong ? "Type it yourself" : "Run"}
-            </button>
-          </div>
-        </>
+        program
       )}
-      {outputs.length > 0 &&
-        (open ? (
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted">Expected output</p>
-            {outputs}
-          </div>
-        ) : (
-          outputs
-        ))}
+      {outputs.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-xs font-medium text-muted">Expected output</p>
+          {outputs}
+        </div>
+      )}
       {/* Always rendered, so screen readers hear every change. */}
       <p role="status" className={message ? "text-sm text-muted" : "sr-only"}>
         {message}
