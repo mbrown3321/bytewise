@@ -7,11 +7,26 @@ import {
   type CodeLanguage,
 } from "@/lib/content/code-languages";
 import { setCodeLanguage, useCodeLanguage } from "./code-language";
+import { RunnablePanel } from "./runnable-panel";
 
-export type CodePanelData = { language: CodeLanguage; content: ReactNode };
+export type CodePanelData = {
+  language: CodeLanguage;
+  /** The program's source. */
+  code: string;
+  /** The highlighted program. */
+  program: ReactNode;
+  /** Highlighted expected output blocks. */
+  outputs: ReactNode[];
+};
 
 /** Tabs for one code example. Author them with <CodeTabs> in MDX instead. */
-export function CodeTabsClient({ panels }: { panels: CodePanelData[] }) {
+export function CodeTabsClient({
+  panels,
+  typeAlong = false,
+}: {
+  panels: CodePanelData[];
+  typeAlong?: boolean;
+}) {
   const id = useId();
   const selected = useCodeLanguage();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,16 +93,17 @@ export function CodeTabsClient({ panels }: { panels: CodePanelData[] }) {
           );
         })}
       </div>
-      {panels.map(({ language, content }) => (
+      {panels.map((panel) => (
         <div
-          key={language}
+          key={panel.language}
           role="tabpanel"
-          id={panelId(language)}
-          aria-labelledby={tabId(language)}
-          hidden={language !== selected}
+          id={panelId(panel.language)}
+          aria-labelledby={tabId(panel.language)}
+          // Hidden, not unmounted, so each language keeps its edits.
+          hidden={panel.language !== selected}
           className="flex flex-col gap-3"
         >
-          {content}
+          <RunnablePanel {...panel} typeAlong={typeAlong} />
         </div>
       ))}
     </div>

@@ -136,6 +136,32 @@ describe("remarkCodeTabs", () => {
     ).rejects.toThrow(/needs a JavaScript code block/);
   });
 
+  it("accepts a valueless `type` attribute for type-along blocks", async () => {
+    const source = tabs(PYTHON, JS).replace("<CodeTabs>", "<CodeTabs type>");
+    await expect(check(source)).resolves.toBeDefined();
+  });
+
+  it("rejects other attributes, and `type` with a value", async () => {
+    const withTag = (tag: string) => tabs(PYTHON, JS).replace("<CodeTabs>", tag);
+    await expect(check(withTag('<CodeTabs lang="py">'))).rejects.toThrow(
+      "content/test.mdx:1: <CodeTabs> takes only the `type` attribute, not `lang`.",
+    );
+    await expect(check(withTag("<CodeTabs {...props}>"))).rejects.toThrow(
+      /not spread/,
+    );
+    await expect(check(withTag('<CodeTabs type="yes">'))).rejects.toThrow(
+      "Write the type-along attribute without a value: <CodeTabs type>.",
+    );
+  });
+
+  it("passes each program's source to its panel", async () => {
+    const output = await check(
+      tabs(fence("python", 'print("a")\nprint("b")'), fence("text python"), JS),
+    );
+    expect(String(output)).toContain('code: "print(\\"a\\")\\nprint(\\"b\\")"');
+    expect(String(output)).toContain('code: "console.log(\\"hi\\");"');
+  });
+
   // When a lesson is converted (MAT-159), this fails until it's
   // removed from the list, so the list can't outlive its purpose.
   it("exempts only real lessons that still need it", async () => {

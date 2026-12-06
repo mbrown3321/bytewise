@@ -28,8 +28,12 @@ import {
  *   differs between the two. They follow that language's code and show in
  *   its tab, in order. Fence languages are case-sensitive, as in Shiki.
  *
- * It also regroups the fences into one <CodePanel language="…"> per language,
- * so <CodeTabs> receives already-highlighted panels.
+ * - <CodeTabs> takes one optional attribute, `type` with no value
+ *   (<CodeTabs type>), which makes the example a type-along exercise.
+ *
+ * It also regroups the fences into one <CodePanel language="…" code="…"> per
+ * language, so <CodeTabs> receives already-highlighted panels along with the
+ * program's source for the editor.
  */
 
 /** Fence languages that aren't program code. A fence with no language counts as text. */
@@ -97,7 +101,21 @@ export function remarkCodeTabs({
       throw new Error(`${path}${line ? `:${line}` : ""}: ${reason}`);
     }
 
+    function checkAttributes(tabs: MdxJsxFlowElement) {
+      for (const attribute of tabs.attributes) {
+        if (attribute.type !== "mdxJsxAttribute" || attribute.name !== "type") {
+          const name =
+            attribute.type === "mdxJsxAttribute" ? `\`${attribute.name}\`` : "spread";
+          fail(tabs, `<CodeTabs> takes only the \`type\` attribute, not ${name}.`);
+        }
+        if (attribute.value !== null && attribute.value !== undefined) {
+          fail(tabs, "Write the type-along attribute without a value: <CodeTabs type>.");
+        }
+      }
+    }
+
     function groupIntoPanels(tabs: MdxJsxFlowElement) {
+      checkAttributes(tabs);
       const panels: Record<CodeLanguage, Code[]> = { python: [], javascript: [] };
       const seen = new Set<CodeLanguage>();
 
@@ -149,7 +167,11 @@ export function remarkCodeTabs({
         (lang): MdxJsxFlowElement => ({
           type: "mdxJsxFlowElement",
           name: "CodePanel",
-          attributes: [{ type: "mdxJsxAttribute", name: "language", value: lang }],
+          attributes: [
+            { type: "mdxJsxAttribute", name: "language", value: lang },
+            // The program fence comes first in its panel.
+            { type: "mdxJsxAttribute", name: "code", value: panels[lang][0].value },
+          ],
           children: panels[lang],
         }),
       );

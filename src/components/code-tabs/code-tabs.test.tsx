@@ -23,11 +23,11 @@ vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
 function example(name: string) {
   return (
     <CodeTabs>
-      <CodePanel language="python">
+      <CodePanel language="python" code={`print("${name}")`}>
         <pre>{`print("${name}")`}</pre>
         <pre>{`${name} (Python output)`}</pre>
       </CodePanel>
-      <CodePanel language="javascript">
+      <CodePanel language="javascript" code={`console.log("${name}");`}>
         <pre>{`console.log("${name}");`}</pre>
       </CodePanel>
     </CodeTabs>

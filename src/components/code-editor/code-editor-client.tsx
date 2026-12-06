@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { basicSetup } from "codemirror";
 import { indentWithTab } from "@codemirror/commands";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
@@ -22,6 +22,14 @@ export type CodeEditorProps = {
   onRun: (code: string) => void;
   /** Disables Run while a program is running. */
   running?: boolean;
+  /** Turns Run off, e.g. until a type-along reader's code matches. Defaults to true. */
+  canRun?: boolean;
+  /** Called with the code after every edit. */
+  onChange?: (code: string) => void;
+  /** Extra CodeMirror extensions, read once when the editor is created. */
+  extensions?: Extension[];
+  /** Extra toolbar buttons after Run and Reset, such as Stop. */
+  actions?: ReactNode;
 };
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -85,20 +93,29 @@ export function CodeEditorClient({
   initialCode,
   onRun,
   running = false,
+  canRun = true,
+  onChange,
+  extensions = [],
+  actions,
 }: CodeEditorProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   // The keymap is created once, so it reads the latest props through refs.
   const onRunRef = useRef(onRun);
+  const runDisabled = running || !canRun;
+  const runDisabledRef = useRef(runDisabled);
   const runningRef = useRef(running);
+  const onChangeRef = useRef(onChange);
   useEffect(() => {
     onRunRef.current = onRun;
+    runDisabledRef.current = runDisabled;
     runningRef.current = running;
+    onChangeRef.current = onChange;
   });
 
   function run() {
     const view = viewRef.current;
-    if (view && !runningRef.current) {
+    if (view && !runDisabledRef.current) {
       onRunRef.current(view.state.doc.toString());
     }
   }
@@ -115,6 +132,7 @@ export function CodeEditorClient({
             {
               key: "Mod-Enter",
               // While running, fall through to the default (a new line).
+              // While Run is off for another reason, swallow the key.
               run: () => {
                 if (runningRef.current) return false;
                 run();
@@ -130,6 +148,12 @@ export function CodeEditorClient({
           EditorView.contentAttributes.of({
             "aria-label": `${CODE_LANGUAGE_LABELS[language]} code`,
           }),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              onChangeRef.current?.(update.state.doc.toString());
+            }
+          }),
+          extensions,
         ],
       }),
     });
@@ -169,7 +193,7 @@ export function CodeEditorClient({
         <button
           type="button"
           onClick={run}
-          disabled={running}
+          disabled={runDisabled}
           className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-foreground disabled:opacity-50"
         >
           {running ? "Running…" : "Run"}
@@ -181,6 +205,7 @@ export function CodeEditorClient({
         >
           Reset
         </button>
+        {actions}
       </div>
     </div>
   );
