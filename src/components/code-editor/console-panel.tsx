@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import type { OutputLine } from "./types";
+import type { OutputLine } from "@/lib/runner/types";
 
 type ConsolePanelProps = {
   lines: OutputLine[];
