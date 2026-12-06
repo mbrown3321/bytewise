@@ -68,3 +68,4 @@ With everyone using AI for their development workflows, it's easy to let fundame
 - User code runs only in Web Workers (JavaScript) or Pyodide (Python), never on the server.
 - Pyodide is self-hosted: `scripts/copy-pyodide.mjs` (run by `predev`/`prebuild`) copies it from the `pyodide` package to the gitignored `public/pyodide/<version>/`.
 - The whole site is cross-origin isolated (COOP `same-origin`, COEP `credentialless` in `next.config.ts`) so Python's `input()` can block on a SharedArrayBuffer. Cross-origin no-cors requests are sent without cookies; cross-origin iframes need to opt in. Browsers without `credentialless` (Safari) aren't isolated, and `input()` raises a friendly error there.
+- Each Vercel build inlines its commit SHA as `APP_VERSION` (`src/lib/version.ts`). Open tabs compare it with `/api/version` and show `NewVersionToast` when a different version is live; they never refresh on their own. The check is off in builds without `VERCEL_GIT_COMMIT_SHA`.

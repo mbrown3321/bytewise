@@ -14,6 +14,7 @@ import { RESULT_MARKER } from "@/lib/exercise/harness";
 import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
 import type { CodeLanguage } from "@/lib/content/code-languages";
 import type { AttemptResult } from "@/lib/exercise/actions";
+import { CHECK_VERSION_EVENT } from "@/lib/version";
 import { Exercise, ExerciseCode, Hint } from "./exercise";
 import { ExerciseLessonProvider } from "./exercise-lesson";
 import {
@@ -138,6 +139,15 @@ describe("ExerciseClient", () => {
     expect(list).toHaveTextContent("✗ Failed: one");
     expect(list).toHaveTextContent("Expected 1, got None");
     expect(screen.getByText("0 of 1 tests passed.")).toBeInTheDocument();
+  });
+
+  it("asks for a version check on Check", async () => {
+    const listener = vi.fn();
+    window.addEventListener(CHECK_VERSION_EVENT, listener);
+    await setup(() => ({ status: "ok" }));
+    await click("Check");
+    window.removeEventListener(CHECK_VERSION_EVENT, listener);
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   // Next hides the page in an <Activity> when the reader navigates away.

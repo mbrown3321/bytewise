@@ -28,6 +28,7 @@ import { hasSession } from "@/lib/profile/client";
 import { compiles } from "@/lib/runner/execute";
 import { CANCELLED } from "@/lib/runner/protocol";
 import type { RunResult } from "@/lib/runner/types";
+import { CHECK_VERSION_EVENT } from "@/lib/version";
 import { useExerciseLesson } from "./exercise-lesson";
 
 export type ExerciseCode = { starter: string; tests: TestCase[] };
@@ -203,6 +204,8 @@ export function ExerciseClient({
   async function check(lang: CodeLanguage) {
     const source = drafts.current[lang];
     setOutcome(lang);
+    // An old tab may have outdated tests, so tell the reader if it's stale.
+    window.dispatchEvent(new Event(CHECK_VERSION_EVENT));
 
     // A JavaScript syntax error would be reported inside the harness, so
     // run the reader's code alone to show where it is.
