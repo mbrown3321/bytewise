@@ -12,7 +12,9 @@
     "test:db": "scripts/supabase.sh test db",
     "db:types": "scripts/supabase.sh gen types typescript > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
     "typecheck": "next typegen && tsc --noEmit",
-    "supabase": "scripts/supabase.sh"
+    "supabase": "scripts/supabase.sh",
+    "predev": "node scripts/copy-pyodide.mjs",
+    "prebuild": "node scripts/copy-pyodide.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -28,6 +30,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "codemirror": "^6.0.2",
     "next": "16.5.0",
+    "pyodide": "314.0.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-gfm": "^4.0.1",

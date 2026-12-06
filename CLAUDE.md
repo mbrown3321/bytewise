@@ -63,3 +63,5 @@ With everyone using AI for their development workflows, it's easy to let fundame
 - `lesson_progress` keys a lesson by `track_slug`, `module_slug`, and `lesson_slug` from the curriculum. Renaming a slug orphans its progress rows unless a migration renames them too.
 - Badge rules are defined in code under `src/achievements/`.
 - User code runs only in Web Workers (JavaScript) or Pyodide (Python), never on the server.
+- Pyodide is self-hosted: `scripts/copy-pyodide.mjs` (run by `predev`/`prebuild`) copies it from the `pyodide` package to the gitignored `public/pyodide/<version>/`.
+- The whole site is cross-origin isolated (COOP `same-origin`, COEP `credentialless` in `next.config.ts`) so Python's `input()` can block on a SharedArrayBuffer. Cross-origin no-cors requests are sent without cookies; cross-origin iframes need to opt in. Browsers without `credentialless` (Safari) aren't isolated, and `input()` raises a friendly error there.

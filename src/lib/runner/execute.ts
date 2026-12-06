@@ -26,14 +26,28 @@ type Emit = (line: OutputLine) => void;
 /** Lines of output kept per run, so `while (true) console.log(i++)` can't flood the page. */
 export const MAX_OUTPUT_LINES = 1000;
 
-export function createConsole(emit: Emit) {
+/**
+ * Wraps `emit` to pass at most MAX_OUTPUT_LINES lines, then one notice.
+ * `full()` says whether further lines would be dropped.
+ */
+export function createLineCap(emit: Emit) {
   let lines = 0;
+  return {
+    push(line: OutputLine) {
+      lines++;
+      if (lines <= MAX_OUTPUT_LINES) emit(line);
+      else if (lines === MAX_OUTPUT_LINES + 1) {
+        emit({ stream: "stderr", text: `Output stopped after ${MAX_OUTPUT_LINES} lines.` });
+      }
+    },
+    full: () => lines > MAX_OUTPUT_LINES,
+  };
+}
+
+export function createConsole(emit: Emit) {
+  const cap = createLineCap(emit);
   const to = (stream: OutputLine["stream"]) => (...args: unknown[]) => {
-    lines++;
-    if (lines <= MAX_OUTPUT_LINES) emit({ stream, text: formatArgs(args) });
-    else if (lines === MAX_OUTPUT_LINES + 1) {
-      emit({ stream: "stderr", text: `Output stopped after ${MAX_OUTPUT_LINES} lines.` });
-    }
+    if (!cap.full()) cap.push({ stream, text: formatArgs(args) });
   };
   return {
     log: to("stdout"),

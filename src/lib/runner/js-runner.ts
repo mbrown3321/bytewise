@@ -1,13 +1,7 @@
-import type { RunRequest, WorkerMessage } from "./protocol";
+import { CANCELLED, failedToStart, timedOut, type RunRequest, type WorkerLike, type WorkerMessage } from "./protocol";
 import type { RunOptions, RunResult, Runner } from "./types";
 
-/** The slice of the Worker API the runner uses, so tests can pass a fake. */
-export interface WorkerLike {
-  postMessage(message: RunRequest): void;
-  terminate(): void;
-  addEventListener(type: "message", listener: (event: MessageEvent<WorkerMessage>) => void): void;
-  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-}
+export type { WorkerLike } from "./protocol";
 
 function createJsWorker(): WorkerLike {
   return new Worker(new URL("./js.worker.ts", import.meta.url), { type: "module", name: "js-runner" });
@@ -21,16 +15,15 @@ function createJsWorker(): WorkerLike {
 export function createJsRunner(createWorker: () => WorkerLike = createJsWorker): Runner {
   const active = new Set<() => void>();
 
-  function run(code: string, { onOutput, timeoutMs, signal }: RunOptions): Promise<RunResult> {
-    if (signal?.aborted) return Promise.resolve({ status: "error", error: "Run cancelled" });
+  function run(code: string, { onOutput, onStatus, timeoutMs, signal }: RunOptions): Promise<RunResult> {
+    if (signal?.aborted) return Promise.resolve(CANCELLED);
 
     return new Promise<RunResult>((resolve) => {
       let worker: WorkerLike;
       try {
         worker = createWorker();
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        resolve({ status: "error", error: `The code runner failed to start: ${reason}` });
+        resolve(failedToStart("code runner", err));
         return;
       }
 
@@ -41,11 +34,8 @@ export function createJsRunner(createWorker: () => WorkerLike = createJsWorker):
         worker.terminate();
         resolve(result);
       };
-      const cancel = () => settle({ status: "error", error: "Run cancelled" });
-      const timer = setTimeout(
-        () => settle({ status: "timeout", error: `Stopped after ${timeoutMs / 1000}s: the code took too long (is there an infinite loop?)` }),
-        timeoutMs,
-      );
+      const cancel = () => settle(CANCELLED);
+      const timer = setTimeout(() => settle(timedOut(timeoutMs)), timeoutMs);
       signal?.addEventListener("abort", cancel);
       active.add(cancel);
 
@@ -62,6 +52,7 @@ export function createJsRunner(createWorker: () => WorkerLike = createJsWorker):
         settle({ status: "error", error: event.message || "The code runner failed to start" });
       });
 
+      onStatus?.("running");
       worker.postMessage({ type: "run", code } satisfies RunRequest);
     });
   }

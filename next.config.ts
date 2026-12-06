@@ -10,6 +10,31 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/learn/**": ["./content/**/*"],
   },
+  // Cross-origin isolation, so the Python runner can use SharedArrayBuffer to
+  // pause on input() (MAT-110). It's site-wide because client-side navigation
+  // keeps the document it started in, so headers on lesson routes alone would
+  // only apply after a full reload. COEP `credentialless` (not `require-corp`)
+  // still loads cross-origin images such as profile avatars from any host,
+  // just without cookies. Browsers without credentialless support (Safari)
+  // ignore it and stay unisolated, so input() there raises a friendly error.
+  // COOP same-origin cuts the link to cross-origin popups; auth uses
+  // redirects, not popups.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+        ],
+      },
+      {
+        // Versioned by scripts/copy-pyodide.mjs, so a file never changes.
+        source: "/pyodide/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

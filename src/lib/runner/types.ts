@@ -15,7 +15,18 @@ export type RunOptions = {
   timeoutMs: number;
   /** Aborting stops the run; it resolves as `error` with "Run cancelled". */
   signal?: AbortSignal;
-  // Later hooks (e.g. `onInput` for Python's input()) are added here as optional fields.
+  /**
+   * Answers the program's request for a line of input (Python's `input()`).
+   * Time spent waiting for the answer doesn't count toward `timeoutMs`.
+   * Without it, `input()` raises an error explaining that input isn't available.
+   */
+  onInput?(prompt: string): Promise<string>;
+  /**
+   * Reports what the runner is doing: `loading` while it downloads its
+   * interpreter (Python's first run), then `running` once the code starts and
+   * the timeout begins.
+   */
+  onStatus?(status: "loading" | "running"): void;
 };
 
 export interface Runner {

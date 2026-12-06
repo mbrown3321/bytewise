@@ -1,31 +1,13 @@
 /// <reference lib="webworker" />
 import { createConsole, executeUserCode, formatError, trackTimers } from "./execute";
 import type { RunRequest, WorkerMessage } from "./protocol";
+import { lockDown } from "./sandbox";
 
 // Each worker runs exactly one program and is then terminated by the runner.
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = scope.postMessage.bind(scope) as (message: WorkerMessage) => void;
 
-// Defense in depth: lesson code has no reason to touch the network or storage,
-// and the worker shares the site's origin (and so its cookies).
-for (const name of [
-  "fetch",
-  "XMLHttpRequest",
-  "WebSocket",
-  "EventSource",
-  "importScripts",
-  "indexedDB",
-  "caches",
-  "Worker",
-  "BroadcastChannel",
-  "WebTransport",
-] as const) {
-  try {
-    Object.defineProperty(scope, name, { value: undefined, configurable: false, writable: false });
-  } catch {
-    // Non-configurable in this engine; leave it.
-  }
-}
+lockDown(scope);
 
 let finished = false;
 function finish(error?: string) {
