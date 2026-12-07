@@ -1,39 +1,6 @@
-// Track summaries are hard-coded until the track outlines (MAT-100, MAT-101)
-// fill in content/curriculum.json; then read them with getTracks().
-const tracks = [
-  {
-    slug: "foundations",
-    title: "Foundations",
-    audience: "For complete beginners",
-    description:
-      "Start from zero. Learn what a program is and how to write one, then build up one concept at a time.",
-    topics: [
-      "What a program is",
-      "Values and variables",
-      "Control flow",
-      "Functions",
-      "Collections",
-      "Debugging",
-    ],
-  },
-  {
-    slug: "cs-for-working-devs",
-    title: "CS for Working Devs",
-    audience: "For self-taught developers",
-    description:
-      "Already shipping code? Fill in the computer science that bootcamps and tutorials skip.",
-    topics: [
-      "Big-O",
-      "Arrays and linked lists",
-      "Hash maps",
-      "Trees and graphs",
-      "Recursion",
-      "Memory: stack vs. heap",
-      "Git internals",
-      "Testing",
-    ],
-  },
-];
+import Link from "next/link";
+import { getTracks } from "@/lib/content/loader";
+import { trackHref } from "@/lib/content/urls";
 
 const steps = [
   {
@@ -54,10 +21,6 @@ export default function Home() {
   return (
     <>
       <section className="container-page pt-16 pb-14 sm:pt-24">
-        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted">
-          <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-          Under construction: lessons are on the way
-        </p>
         <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
           Learn how software really works, one byte at a time.
         </h1>
@@ -84,32 +47,43 @@ export default function Home() {
             id="tracks-heading"
             className="text-2xl font-semibold tracking-tight"
           >
-            Two tracks, one goal
+            Choose your track
           </h2>
           <p className="mt-2 text-muted">
             Pick the starting point that fits where you are.
           </p>
           <div className="mt-8 grid gap-5 md:grid-cols-2">
-            {tracks.map((track) => (
+            {getTracks().map((track) => (
               <article
                 key={track.slug}
-                className="flex flex-col rounded-xl border border-border bg-background p-6"
+                className="relative flex flex-col rounded-xl border border-border bg-background p-6 transition-colors hover:border-accent"
               >
                 <p className="text-sm font-medium text-accent">
                   {track.audience}
                 </p>
-                <h3 className="mt-1 text-xl font-semibold">{track.title}</h3>
+                <h3 className="mt-1 text-xl font-semibold">
+                  {/* The ::after covers the card, so all of it is clickable
+                      while the link's name stays just the title. */}
+                  <Link
+                    href={trackHref(track)}
+                    className="after:absolute after:inset-0 hover:text-accent"
+                  >
+                    {track.title}
+                  </Link>
+                </h3>
                 <p className="mt-3 text-muted">{track.description}</p>
-                <ul className="mt-5 flex flex-wrap gap-2" aria-label="Topics">
-                  {track.topics.map((topic) => (
-                    <li
-                      key={topic}
-                      className="rounded-md bg-accent-soft px-2.5 py-1 text-sm"
-                    >
-                      {topic}
-                    </li>
-                  ))}
-                </ul>
+                {track.modules.length > 0 && (
+                  <ul className="mt-5 flex flex-wrap gap-2" aria-label="Modules">
+                    {track.modules.map((mod) => (
+                      <li
+                        key={mod.slug}
+                        className="rounded-md bg-accent-soft px-2.5 py-1 text-sm"
+                      >
+                        {mod.title}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </article>
             ))}
           </div>

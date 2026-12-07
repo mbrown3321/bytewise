@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/components/auth/user-menu";
+import { LEARN_PATH } from "@/lib/content/urls";
 import { navLinkClass, REPO_URL } from "@/lib/site";
 
 export function SiteHeader() {
@@ -20,7 +21,7 @@ export function SiteHeader() {
           bytewise
         </Link>
         <nav aria-label="Main" className="flex items-center gap-5 text-sm">
-          <Link href="/#tracks" className={navLinkClass}>
+          <Link href={LEARN_PATH} className={navLinkClass}>
             Tracks
           </Link>
           <a href={REPO_URL} className={navLinkClass}>

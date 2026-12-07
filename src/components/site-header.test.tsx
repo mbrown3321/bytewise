@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { SiteHeader } from "./site-header";
 
@@ -21,7 +21,8 @@ it("links the wordmark home", () => {
 it("has a main navigation with a link to the tracks", () => {
   render(<SiteHeader />);
   const nav = screen.getByRole("navigation", { name: "Main" });
-  expect(nav).toContainElement(screen.getByRole("link", { name: "Tracks" }));
+  const link = within(nav).getByRole("link", { name: "Tracks" });
+  expect(link).toHaveAttribute("href", "/learn");
 });
 
 it("links to sign in while the user menu loads", () => {
