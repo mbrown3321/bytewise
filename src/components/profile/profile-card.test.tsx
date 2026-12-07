@@ -7,6 +7,7 @@ const profile = {
   display_name: "Ada Lovelace",
   avatar_url: null,
   created_at: "2026-12-04T12:00:00Z",
+  xp: 1250,
 };
 
 it("shows the display name, username, and join date", () => {
@@ -36,8 +37,8 @@ it("shows the avatar when there is one", () => {
   );
 });
 
-it("has a stats placeholder", () => {
+it("shows total XP in the stats", () => {
   render(<ProfileCard profile={profile} />);
   expect(screen.getByRole("heading", { name: "Stats" })).toBeInTheDocument();
-  expect(screen.getByText("Lessons completed")).toBeInTheDocument();
+  expect(screen.getByText("XP").nextElementSibling).toHaveTextContent("1,250");
 });

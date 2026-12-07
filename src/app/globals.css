@@ -117,3 +117,32 @@ pre.shiki {
   font-size: 0.875em;
   line-height: 1.7;
 }
+
+/* The "+50 XP" bubble (components/xp-counter.tsx), which is removed when the
+   animation ends. Reduced motion keeps the fade and drops the movement. */
+.xp-gain {
+  --xp-gain-shift: 0.75rem;
+  animation: xp-gain 2.5s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-gain {
+    --xp-gain-shift: 0rem;
+  }
+}
+
+@keyframes xp-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--xp-gain-shift));
+  }
+  12%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--xp-gain-shift)));
+  }
+}

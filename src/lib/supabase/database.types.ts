@@ -99,12 +99,12 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "award_xp":
-{ Args: { "p_exercise_id"?: string,"p_lesson_slug": string,"p_module_slug": string,"p_track_slug": string }; Returns: number
+            "get_my_xp":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "get_public_profile":
 { Args: { "p_username": string }; Returns: {
-              "avatar_url": string,"created_at": string,"display_name": string,"username": string
+              "avatar_url": string,"created_at": string,"display_name": string,"username": string,"xp": number
             }[]
                            },
 "record_exercise_attempt":
@@ -115,6 +115,9 @@ export type Database = {
                            },
 "username_base":
 { Args: { "email": string }; Returns: string
+                           },
+"xp_amount":
+{ Args: { "p_reason": string }; Returns: number
                            }
           }
           Enums: {

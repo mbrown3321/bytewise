@@ -110,6 +110,7 @@ describe("recordExerciseAttempt", () => {
       p_total_count: 2,
     });
     expect(match).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -209,6 +210,8 @@ describe("recordExerciseAttempt", () => {
       passed: true,
     });
     expect(saveLessonStatus).not.toHaveBeenCalled();
+    // The pass may have earned XP.
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("completes the lesson once every exercise has a pass", async () => {

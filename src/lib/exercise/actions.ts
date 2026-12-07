@@ -77,6 +77,10 @@ export async function recordExerciseAttempt(
   }
   if (!passed) return { saved: true, lessonCompleted: false };
 
+  // Show the XP from a first pass, and the lesson if this completes it, in
+  // the page's dynamic parts. They rerender once this action finishes.
+  refresh();
+
   // One pass of each exercise, in either language, completes the lesson.
   // One row per exercise, so repeat passes can't crowd any out.
   const checks = await Promise.all(
@@ -113,7 +117,5 @@ export async function recordExerciseAttempt(
     console.error("Couldn't save lesson progress:", progressError.message);
     return { saved: true, lessonCompleted: false };
   }
-  // Show the completed lesson in the page's dynamic parts.
-  refresh();
   return { saved: true, lessonCompleted: true };
 }

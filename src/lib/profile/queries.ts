@@ -19,11 +19,20 @@ export const getCurrentProfile = cache(async () => {
   return data;
 });
 
+/** The signed-in user's total XP. Call it only when signed in. */
+export async function getMyXp(): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_my_xp");
+  if (error) throw error;
+  return data;
+}
+
 export type PublicProfile = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
   created_at: string;
+  xp: number;
 };
 
 /** Anyone's public profile fields, or null for an unknown username. */

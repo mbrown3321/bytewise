@@ -6,11 +6,16 @@ const joinedFormat = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-// Filled in by the progress, XP, and streak work later in M3.
-const STATS = ["Lessons completed", "XP", "Streak"];
+const numberFormat = new Intl.NumberFormat("en");
 
 export function ProfileCard({ profile }: { profile: PublicProfile }) {
   const name = profile.display_name ?? profile.username;
+  // The dashes are filled in by later work (streaks: MAT-115).
+  const stats = [
+    ["Lessons completed", "—"],
+    ["XP", numberFormat.format(profile.xp)],
+    ["Streak", "—"],
+  ];
   return (
     <article className="space-y-8">
       <header className="flex items-center gap-4">
@@ -44,14 +49,14 @@ export function ProfileCard({ profile }: { profile: PublicProfile }) {
           Stats
         </h2>
         <dl className="grid grid-cols-3 gap-3">
-          {STATS.map((label) => (
+          {stats.map(([label, value]) => (
             <div key={label} className="rounded-md border border-border p-3">
               <dt className="text-sm text-muted">{label}</dt>
-              <dd className="text-xl font-semibold">—</dd>
+              <dd className="text-xl font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
-        <p className="text-sm text-muted">Stats are coming soon.</p>
+        <p className="text-sm text-muted">More stats are coming soon.</p>
       </section>
     </article>
   );

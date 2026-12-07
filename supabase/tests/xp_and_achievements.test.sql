@@ -1,63 +1,49 @@
 -- Run with: npm run test:db (needs `supabase start`).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@example.com'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'b@example.com');
+update public.profiles set username = 'xp-user-a' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 -- Grants ------------------------------------------------------------------------
 
 select ok(not has_table_privilege('anon', 'public.xp_events', 'select'), 'anon cannot read XP events');
 select ok(not has_table_privilege('anon', 'public.user_achievements', 'select'), 'anon cannot read achievements');
 select ok(
-  not has_function_privilege('anon', 'public.award_xp(text, text, text, text)', 'execute'),
-  'anon cannot call award_xp'
+  not has_function_privilege('anon', 'public.get_my_xp()', 'execute'),
+  'anon cannot call get_my_xp'
 );
 
--- award_xp as user A ---------------------------------------------------------------
+-- Earning XP as user A --------------------------------------------------------------
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "role": "authenticated"}';
 
-select throws_ok(
-  $$select public.award_xp('t', 'm', 'l')$$,
-  '22023', 'Lesson not completed.', 'no XP for a lesson never started'
-);
+select is(public.get_my_xp(), 0, 'XP starts at 0');
 insert into public.lesson_progress (track_slug, module_slug, lesson_slug) values ('t', 'm', 'l');
-select throws_ok(
-  $$select public.award_xp('t', 'm', 'l')$$,
-  '22023', 'Lesson not completed.', 'no XP for a lesson in progress'
-);
+select is(public.get_my_xp(), 0, 'starting a lesson earns nothing');
+update public.lesson_progress set status = 'completed', completed_at = '2020-01-01';
+select is(public.get_my_xp(), 50, 'completing a lesson earns 50 XP');
+select is((select created_at from public.xp_events), now(), 'XP is dated now, not by completed_at');
+update public.lesson_progress set status = 'in_progress', completed_at = null;
+select is(public.get_my_xp(), 50, 'undoing a lesson keeps its XP');
 update public.lesson_progress set status = 'completed', completed_at = now();
-select is(public.award_xp('t', 'm', 'l'), 50, 'a completed lesson earns 50 XP');
-select is(public.award_xp('t', 'm', 'l'), 0, 'a lesson earns XP only once');
+select is(public.get_my_xp(), 50, 'completing it again earns nothing more');
+insert into public.lesson_progress (track_slug, module_slug, lesson_slug, status, completed_at)
+  values ('t', 'm', 'l2', 'completed', now());
+select is(public.get_my_xp(), 100, 'a lesson inserted as completed earns XP');
 
-select throws_ok(
-  $$select public.award_xp('t', 'm', 'l', 'ex')$$,
-  '22023', 'Exercise not passed.', 'no XP for an exercise never tried'
-);
 select public.record_exercise_attempt('t', 'm', 'l', 'ex', 'python', '', repeat('ab', 32), 1, 2);
-select throws_ok(
-  $$select public.award_xp('t', 'm', 'l', 'ex')$$,
-  '22023', 'Exercise not passed.', 'no XP for a failed exercise'
-);
+select is(public.get_my_xp(), 100, 'failing an exercise earns nothing');
 select public.record_exercise_attempt('t', 'm', 'l', 'ex', 'python', '', repeat('ab', 32), 2, 2);
-select is(public.award_xp('t', 'm', 'l', 'ex'), 20, 'a passed exercise earns 20 XP');
+select is(public.get_my_xp(), 120, 'passing an exercise earns 20 XP');
 select public.record_exercise_attempt('t', 'm', 'l', 'ex', 'javascript', '', repeat('ab', 32), 2, 2);
-select is(public.award_xp('t', 'm', 'l', 'ex'), 0, 'passing in the other language earns nothing more');
+select is(public.get_my_xp(), 120, 'passing in the other language earns nothing more');
 select public.record_exercise_attempt('t', 'm', 'l', 'ex-2', 'python', '', repeat('ab', 32), 1, 1);
-select is(public.award_xp('t', 'm', 'l', 'ex-2'), 20, 'each exercise in a lesson earns its own XP');
-
-select results_eq(
-  $$select user_id, amount, reason, exercise_id::text from public.xp_events order by id$$,
-  $$values
-    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 50, 'lesson_completed', null),
-    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 20, 'exercise_passed', 'ex'),
-    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 20, 'exercise_passed', 'ex-2')$$,
-  'stores one event per award for the caller'
-);
+select is(public.get_my_xp(), 140, 'each exercise in a lesson earns its own XP');
 
 select throws_ok(
   $$insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug)
@@ -102,14 +88,11 @@ select throws_ok($$delete from public.user_achievements$$, '42501', null, 'achie
 set local request.jwt.claims = '{"sub": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "role": "authenticated"}';
 select is((select count(*)::int from public.xp_events), 0, 'users cannot read others'' XP events');
 select is((select count(*)::int from public.user_achievements), 0, 'users cannot read others'' achievements');
-select throws_ok(
-  $$select public.award_xp('t', 'm', 'l')$$,
-  '22023', 'Lesson not completed.', 'another user''s completion earns nothing'
+select is(public.get_my_xp(), 0, 'get_my_xp counts only the caller''s XP');
+select is(
+  (select xp from public.get_public_profile('xp-user-a')), 140,
+  'public profiles show total XP'
 );
-
--- Signed out
-set local request.jwt.claims = '{"role": "authenticated"}';
-select throws_ok($$select public.award_xp('t', 'm', 'l')$$, '28000', null, 'needs a signed-in user');
 
 reset role;
 select * from finish();

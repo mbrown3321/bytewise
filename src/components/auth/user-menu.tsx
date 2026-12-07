@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getCurrentProfile } from "@/lib/profile/queries";
+import { XpCounter } from "@/components/xp-counter";
+import { getCurrentProfile, getMyXp } from "@/lib/profile/queries";
 import { navLinkClass } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { LogOutButton } from "./log-out-button";
@@ -12,14 +13,14 @@ export async function UserMenu() {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return <SignInLink />;
 
-  // A failed profile read shouldn't take the header down with it.
-  const profile = await getCurrentProfile().catch((error: unknown) => {
-    console.error("Couldn't load the profile for the header", error);
-    return null;
-  });
+  const [profile, xp] = await Promise.all([
+    orNull(getCurrentProfile(), "the profile"),
+    orNull(getMyXp(), "XP"),
+  ]);
 
   return (
     <div className="flex items-center gap-3">
+      {xp !== null && <XpCounter key={data.claims.sub} total={xp} />}
       {profile && (
         <Link
           href={`/u/${profile.username}`}
@@ -38,4 +39,12 @@ export async function UserMenu() {
       <LogOutButton userId={data.claims.sub} />
     </div>
   );
+}
+
+// A failed read shouldn't take the header down with it.
+function orNull<T>(read: Promise<T>, what: string): Promise<T | null> {
+  return read.catch((error: unknown) => {
+    console.error(`Couldn't load ${what} for the header`, error);
+    return null;
+  });
 }
