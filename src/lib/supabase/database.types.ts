@@ -65,13 +65,44 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"user_achievements": {
+                  Row: {
+                    "achievement_id": string,"earned_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "achievement_id": string,"earned_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "achievement_id"?: string,"earned_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"xp_events": {
+                  Row: {
+                    "amount": number,"created_at": string,"exercise_id": string | null,"id": number,"lesson_slug": string,"module_slug": string,"reason": string,"track_slug": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug": string,"module_slug": string,"reason": string,"track_slug": string,"user_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug"?: string,"module_slug"?: string,"reason"?: string,"track_slug"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "get_public_profile":
+            "award_xp":
+{ Args: { "p_exercise_id"?: string,"p_lesson_slug": string,"p_module_slug": string,"p_track_slug": string }; Returns: number
+                           },
+"get_public_profile":
 { Args: { "p_username": string }; Returns: {
               "avatar_url": string,"created_at": string,"display_name": string,"username": string
             }[]
