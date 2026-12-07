@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { logOut } from "@/lib/auth/actions";
 import { getCurrentProfile } from "@/lib/profile/queries";
 import { navLinkClass } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { LogOutButton } from "./log-out-button";
 import { SignInLink } from "./sign-in-link";
 
 // Reads the session cookie, so it renders at request time. Keep it inside
@@ -35,11 +35,7 @@ export async function UserMenu() {
       <Link href="/settings" className={navLinkClass}>
         Settings
       </Link>
-      <form action={logOut}>
-        <button type="submit" className={navLinkClass}>
-          Log out
-        </button>
-      </form>
+      <LogOutButton userId={data.claims.sub} />
     </div>
   );
 }

@@ -1,13 +1,24 @@
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import {
   isCodeLanguage,
   type CodeLanguage,
 } from "@/lib/content/code-languages";
 import { createClient } from "@/lib/supabase/client";
 
-/** Whether someone is signed in. Reads the session cookie; no network request. */
+/**
+ * The signed-in user's id, from the session cookie. Only an expired session
+ * needs the network, to refresh it; throws if that can't be reached, since
+ * the user may still be signed in.
+ */
+export async function getSessionUserId(): Promise<string | undefined> {
+  const { data, error } = await createClient().auth.getSession();
+  if (isAuthRetryableFetchError(error)) throw error;
+  return data.session?.user.id;
+}
+
+/** Whether someone is signed in; see getSessionUserId. */
 export async function hasSession() {
-  const { data } = await createClient().auth.getSession();
-  return data.session !== null;
+  return (await getSessionUserId()) !== undefined;
 }
 
 /**
@@ -16,12 +27,9 @@ export async function hasSession() {
  * server action.
  */
 export async function fetchPreferredLanguage(): Promise<CodeLanguage | null> {
-  const supabase = createClient();
-  // Reads the session cookie; no network request.
-  const { data: auth } = await supabase.auth.getSession();
-  const userId = auth.session?.user.id;
+  const userId = await getSessionUserId();
   if (!userId) return null;
-  const { data, error } = await supabase
+  const { data, error } = await createClient()
     .from("profiles")
     .select("preferred_language")
     .eq("id", userId)

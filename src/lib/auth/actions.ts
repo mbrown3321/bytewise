@@ -166,9 +166,3 @@ export async function updatePassword(
 
   redirect("/dashboard");
 }
-
-export async function logOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/");
-}
