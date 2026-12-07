@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import {
   type CodeLanguage,
   isCodeLanguage,
@@ -53,8 +53,9 @@ export async function updateProfile(
     return { values, error: "Couldn't save your settings. Try again." };
   }
 
-  // The header shows the username on every page.
-  revalidatePath("/", "layout");
+  // Update the username in the header. Not revalidatePath: that drops every
+  // prerendered page, and the /learn pages then fail to rerender with a 500.
+  refresh();
   return { values: toFormValues(parsed.data), saved: true };
 }
 
