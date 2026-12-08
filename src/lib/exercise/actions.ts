@@ -1,11 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { awardBadges } from "@/achievements/award";
 import { isCodeLanguage } from "@/lib/content/code-languages";
 import { getLessonExercises } from "@/lib/content/exercises";
-import { getLesson } from "@/lib/content/loader";
+import { getLesson, type LessonSummary } from "@/lib/content/loader";
 import { getUserId, saveLessonStatus } from "@/lib/progress/data";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type SupabaseClient } from "@/lib/supabase/server";
 import { MAX_CODE_BYTES, type AttemptInput } from "./attempts";
 import { testsHash } from "./tests-hash";
 
@@ -81,10 +82,29 @@ export async function recordExerciseAttempt(
   // the page's dynamic parts. They rerender once this action finishes.
   refresh();
 
-  // One pass of each exercise, in either language, completes the lesson.
+  const lessonCompleted = await completeLessonIfPassed(
+    supabase,
+    userId,
+    lesson,
+    [...exercises.keys()],
+  );
+  await awardBadges(supabase, userId);
+  return { saved: true, lessonCompleted };
+}
+
+/**
+ * Marks the lesson completed once each of its exercises has a pass, in either
+ * language. Returns whether it did.
+ */
+async function completeLessonIfPassed(
+  supabase: SupabaseClient,
+  userId: string,
+  lesson: LessonSummary,
+  exerciseIds: string[],
+): Promise<boolean> {
   // One row per exercise, so repeat passes can't crowd any out.
   const checks = await Promise.all(
-    [...exercises.keys()].map((exerciseId) =>
+    exerciseIds.map((exerciseId) =>
       supabase
         .from("exercise_attempts")
         .select("id")
@@ -102,10 +122,10 @@ export async function recordExerciseAttempt(
   const passesError = checks.find((check) => check.error)?.error;
   if (passesError) {
     console.error("Couldn't load exercise passes:", passesError.message);
-    return { saved: true, lessonCompleted: false };
+    return false;
   }
   if (!checks.every((check) => check.data?.length)) {
-    return { saved: true, lessonCompleted: false };
+    return false;
   }
   const { error: progressError } = await saveLessonStatus(
     supabase,
@@ -115,7 +135,7 @@ export async function recordExerciseAttempt(
   );
   if (progressError) {
     console.error("Couldn't save lesson progress:", progressError.message);
-    return { saved: true, lessonCompleted: false };
+    return false;
   }
-  return { saved: true, lessonCompleted: true };
+  return true;
 }

@@ -38,8 +38,12 @@ const saveLessonStatus = vi.fn<(...args: unknown[]) => Promise<object>>(
   async () => ({}),
 );
 const refresh = vi.fn();
+const awardBadges = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 
 vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+vi.mock("@/achievements/award", () => ({
+  awardBadges: (...args: unknown[]) => awardBadges(...args),
+}));
 vi.mock("@/lib/content/loader", () => ({
   getLesson: (track: string, module: string, lesson: string) =>
     track === "t" && module === "m" && lesson === "l" ? LESSON : undefined,
@@ -111,6 +115,7 @@ describe("recordExerciseAttempt", () => {
     });
     expect(match).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
+    expect(awardBadges).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -210,8 +215,9 @@ describe("recordExerciseAttempt", () => {
       passed: true,
     });
     expect(saveLessonStatus).not.toHaveBeenCalled();
-    // The pass may have earned XP.
+    // The pass may have earned XP or a badge.
     expect(refresh).toHaveBeenCalled();
+    expect(awardBadges).toHaveBeenCalledWith(expect.anything(), "user-1");
   });
 
   it("completes the lesson once every exercise has a pass", async () => {
@@ -227,5 +233,7 @@ describe("recordExerciseAttempt", () => {
       true,
     );
     expect(refresh).toHaveBeenCalled();
+    // Badges have to see the completed lesson.
+    expect(awardBadges).toHaveBeenCalledAfter(saveLessonStatus);
   });
 });

@@ -1,13 +1,11 @@
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type SupabaseClient } from "@/lib/supabase/server";
 import type { ActivityRow } from "./dashboard";
 import {
   type CompletedLessons,
   completedLessons,
   type LessonRef,
 } from "./progress";
-
-type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 /** The signed-in user's id, or undefined when signed out. */
 export async function getUserId(

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { awardBadges } from "@/achievements/award";
 import { authHref } from "@/lib/auth/redirect";
 import { getLesson } from "@/lib/content/loader";
 import { lessonHref } from "@/lib/content/urls";
@@ -31,6 +32,7 @@ export async function setLessonCompleted(
 
   const { error } = await saveLessonStatus(supabase, userId, lesson, completed);
   if (error) return logged(error);
+  if (completed) await awardBadges(supabase, userId);
 
   // Progress isn't cached on the server, so rerendering the page's dynamic
   // parts is enough to show the change.
