@@ -25,5 +25,11 @@ export default function SettingsPage() {
 async function Settings() {
   const profile = await getCurrentProfile();
   if (!profile) redirect(authHref("/login", "/settings"));
-  return <SettingsForm initial={toFormValues(profile)} />;
+  // Listed here, not in the form, since browsers can list different ones.
+  const timezones = [
+    ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
+  ];
+  return (
+    <SettingsForm initial={toFormValues(profile)} timezones={timezones} />
+  );
 }

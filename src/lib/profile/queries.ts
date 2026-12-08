@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { XpByDay } from "@/lib/streaks/heatmap";
 import { createClient } from "@/lib/supabase/server";
 
 // Request-time reads; render them inside Suspense. Cached per request, since
@@ -12,7 +13,7 @@ export const getCurrentProfile = cache(async () => {
   if (!userId) return null;
   const { data, error } = await supabase
     .from("profiles")
-    .select("username, display_name, preferred_language")
+    .select("username, display_name, preferred_language, timezone")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw error;
@@ -23,6 +24,14 @@ export const getCurrentProfile = cache(async () => {
 export async function getMyXp(): Promise<number> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_xp");
+  if (error) throw error;
+  return data;
+}
+
+/** The signed-in user's streaks in days. Call it only when signed in. */
+export async function getMyStreaks() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_my_streaks").single();
   if (error) throw error;
   return data;
 }
@@ -48,3 +57,23 @@ export const getPublicProfile = cache(
     return data;
   },
 );
+
+export type PublicActivity = {
+  /** Today's date in the user's timezone. */
+  today: string;
+  current_streak: number;
+  longest_streak: number;
+  xp_by_day: XpByDay;
+};
+
+/** Anyone's streaks and last year of XP, or null for an unknown username. */
+export async function getPublicActivity(
+  username: string,
+): Promise<PublicActivity | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .rpc("get_public_activity", { p_username: username })
+    .maybeSingle();
+  if (error) throw error;
+  return data && { ...data, xp_by_day: data.xp_by_day as XpByDay };
+}

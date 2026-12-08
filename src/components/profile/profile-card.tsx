@@ -1,4 +1,6 @@
-import type { PublicProfile } from "@/lib/profile/queries";
+import { count } from "@/lib/count";
+import type { PublicActivity, PublicProfile } from "@/lib/profile/queries";
+import { ActivityHeatmap } from "./activity-heatmap";
 
 const joinedFormat = new Intl.DateTimeFormat("en", {
   month: "long",
@@ -8,13 +10,18 @@ const joinedFormat = new Intl.DateTimeFormat("en", {
 
 const numberFormat = new Intl.NumberFormat("en");
 
-export function ProfileCard({ profile }: { profile: PublicProfile }) {
+export function ProfileCard({
+  profile,
+  activity,
+}: {
+  profile: PublicProfile;
+  activity: PublicActivity;
+}) {
   const name = profile.display_name ?? profile.username;
-  // The dashes are filled in by later work (streaks: MAT-115).
   const stats = [
-    ["Lessons completed", "—"],
     ["XP", numberFormat.format(profile.xp)],
-    ["Streak", "—"],
+    ["Current streak", count(activity.current_streak, "day")],
+    ["Longest streak", count(activity.longest_streak, "day")],
   ];
   return (
     <article className="space-y-8">
@@ -56,8 +63,8 @@ export function ProfileCard({ profile }: { profile: PublicProfile }) {
             </div>
           ))}
         </dl>
-        <p className="text-sm text-muted">More stats are coming soon.</p>
       </section>
+      <ActivityHeatmap today={activity.today} xpByDay={activity.xp_by_day} />
     </article>
   );
 }

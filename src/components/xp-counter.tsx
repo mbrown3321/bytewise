@@ -20,8 +20,8 @@ export function XpCounter({ total }: { total: number }) {
 
   return (
     <>
-      {/* Phones have no room for it in the header; the profile shows it too. */}
-      <span className="font-medium whitespace-nowrap text-accent tabular-nums max-sm:hidden">
+      {/* The smallest phones have no room for it; the profile shows it too. */}
+      <span className="font-medium whitespace-nowrap text-accent tabular-nums max-[23.4rem]:hidden">
         {numberFormat.format(total)} XP
       </span>
       {/* Fixed, because the header is usually scrolled out of view when XP is

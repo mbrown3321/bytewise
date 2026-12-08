@@ -20,11 +20,12 @@ export function SiteHeader() {
           </span>
           bytewise
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-5 text-sm">
+        <nav aria-label="Main" className="flex items-center gap-3 text-sm sm:gap-5">
           <Link href={LEARN_PATH} className={navLinkClass}>
             Tracks
           </Link>
-          <a href={REPO_URL} className={navLinkClass}>
+          {/* The footer links to it too. */}
+          <a href={REPO_URL} className={`max-sm:hidden ${navLinkClass}`}>
             GitHub
           </a>
           {/* Auth state is request-time data, so the menu streams in. The

@@ -34,8 +34,10 @@ const USERNAME_STATUS: Record<UsernameStatus | "checking", string> = {
 
 export function SettingsForm({
   initial,
+  timezones,
 }: {
   initial: Record<ProfileFields, string>;
+  timezones: string[];
 }) {
   const [state, formAction, pending] = useActionState<
     ProfileFormState,
@@ -191,6 +193,31 @@ export function SettingsForm({
             <option key={language} value={language}>
               {CODE_LANGUAGE_LABELS[language]}
             </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field
+        label="Timezone"
+        name="timezone"
+        hint="Decides when a new day starts for your streak. Changing it also regroups past days, which can change your streak."
+        message={asError(errors.timezone)}
+      >
+        <select
+          id="timezone"
+          name="timezone"
+          defaultValue={values.timezone}
+          key={`timezone-${values.timezone}`}
+          aria-describedby="timezone-message timezone-hint"
+          className={inputClass}
+        >
+          <option value="">Detect from my browser</option>
+          {/* Browsers can report an older name that isn't in the list. */}
+          {values.timezone && !timezones.includes(values.timezone) && (
+            <option>{values.timezone}</option>
+          )}
+          {timezones.map((timezone) => (
+            <option key={timezone}>{timezone}</option>
           ))}
         </select>
       </Field>

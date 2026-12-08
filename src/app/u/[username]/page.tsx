@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileCard } from "@/components/profile/profile-card";
-import { getPublicProfile } from "@/lib/profile/queries";
+import { getPublicActivity, getPublicProfile } from "@/lib/profile/queries";
 
 export async function generateMetadata({
   params,
@@ -26,7 +26,11 @@ export default function ProfilePage({ params }: PageProps<"/u/[username]">) {
 // runs after the shell has streamed, so an unknown username shows the 404
 // page with a noindex tag but a 200 status.
 async function Profile({ params }: Pick<PageProps<"/u/[username]">, "params">) {
-  const profile = await getPublicProfile((await params).username);
-  if (!profile) notFound();
-  return <ProfileCard profile={profile} />;
+  const { username } = await params;
+  const [profile, activity] = await Promise.all([
+    getPublicProfile(username),
+    getPublicActivity(username),
+  ]);
+  if (!profile || !activity) notFound();
+  return <ProfileCard profile={profile} activity={activity} />;
 }

@@ -53,14 +53,14 @@ export type Database = {
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"display_name": string | null,"id": string,"leaderboard_opt_in": boolean,"preferred_language": string | null,"updated_at": string,"username": string
+                    "avatar_url": string | null,"created_at": string,"display_name": string | null,"id": string,"leaderboard_opt_in": boolean,"preferred_language": string | null,"timezone": string | null,"updated_at": string,"username": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id": string,"leaderboard_opt_in"?: boolean,"preferred_language"?: string | null,"updated_at"?: string,"username": string
+                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id": string,"leaderboard_opt_in"?: boolean,"preferred_language"?: string | null,"timezone"?: string | null,"updated_at"?: string,"username": string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"leaderboard_opt_in"?: boolean,"preferred_language"?: string | null,"updated_at"?: string,"username"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"leaderboard_opt_in"?: boolean,"preferred_language"?: string | null,"timezone"?: string | null,"updated_at"?: string,"username"?: string
                   }
                   Relationships: [
                     
@@ -99,16 +99,34 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "get_my_xp":
+            "get_my_streaks":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "current_streak": number,"longest_streak": number
+            }[]
+                           },
+"get_my_xp":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"get_public_activity":
+{ Args: { "p_username": string }; Returns: {
+              "current_streak": number,"longest_streak": number,"today": string,"xp_by_day": Json
+            }[]
                            },
 "get_public_profile":
 { Args: { "p_username": string }; Returns: {
               "avatar_url": string,"created_at": string,"display_name": string,"username": string,"xp": number
             }[]
                            },
+"is_timezone":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "record_exercise_attempt":
 { Args: { "p_code": string,"p_exercise_id": string,"p_language": string,"p_lesson_slug": string,"p_module_slug": string,"p_passed_count": number,"p_tests_hash": string,"p_total_count": number,"p_track_slug": string }; Returns: boolean
+                           },
+"user_streaks":
+{ Args: { "p_user_id": string }; Returns: {
+              "current_streak": number,"longest_streak": number,"today": string
+            }[]
                            },
 "username_available":
 { Args: { "p_username": string }; Returns: boolean
@@ -118,6 +136,11 @@ export type Database = {
                            },
 "xp_amount":
 { Args: { "p_reason": string }; Returns: number
+                           },
+"xp_by_day":
+{ Args: { "p_user_id": string }; Returns: {
+              "day": string,"xp": number
+            }[]
                            }
           }
           Enums: {

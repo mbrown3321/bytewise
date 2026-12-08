@@ -8,6 +8,7 @@ import {
   moduleHref,
   trackHref,
 } from "@/lib/content/urls";
+import { count } from "@/lib/count";
 
 // The /learn index pages: all tracks, one track's modules, and one module's
 // lessons. They share a layout and differ only in what they list. `progress`
@@ -92,10 +93,6 @@ export function ModuleIndex({
       }))}
     />
   );
-}
-
-function count(n: number, noun: string) {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 const eyebrowClass = "mb-1 text-sm font-medium text-accent";

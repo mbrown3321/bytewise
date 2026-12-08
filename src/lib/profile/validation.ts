@@ -20,6 +20,20 @@ export const usernameSchema = z
     "Use letters and digits, with single hyphens between them.",
   );
 
+/**
+ * Whether this is a timezone name like "America/Chicago". Intl also accepts
+ * offsets like "+05:30", which the profiles.timezone check refuses.
+ */
+export function isTimezone(name: unknown): name is string {
+  if (typeof name !== "string" || !/^[a-z]/i.test(name)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const profileSchema = z.object({
   username: usernameSchema,
   // Blank clears it, and the profile page shows the username instead.
@@ -32,6 +46,11 @@ export const profileSchema = z.object({
   preferred_language: z
     .union([z.enum(CODE_LANGUAGES), z.literal("")], "Choose a language.")
     .transform((language) => language || null),
+  // Blank detects it again from the browser (see TimezoneSync).
+  timezone: z
+    .string()
+    .refine((name) => name === "" || isTimezone(name), "Choose a timezone.")
+    .transform((name) => name || null),
 });
 
 export type ProfileFields = keyof z.input<typeof profileSchema>;
@@ -51,11 +70,13 @@ export function toFormValues(profile: {
   username: string;
   display_name: string | null;
   preferred_language: string | null;
+  timezone: string | null;
 }): Record<ProfileFields, string> {
   return {
     username: profile.username,
     display_name: profile.display_name ?? "",
     preferred_language: profile.preferred_language ?? "",
+    timezone: profile.timezone ?? "",
   };
 }
 

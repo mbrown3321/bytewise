@@ -7,6 +7,7 @@ import {
 } from "@/lib/content/code-languages";
 import { createClient } from "@/lib/supabase/server";
 import {
+  isTimezone,
   type ProfileFields,
   type ProfileFormState,
   profileSchema,
@@ -26,6 +27,7 @@ export async function updateProfile(
     username: String(formData.get("username") ?? ""),
     display_name: String(formData.get("display_name") ?? ""),
     preferred_language: String(formData.get("preferred_language") ?? ""),
+    timezone: String(formData.get("timezone") ?? ""),
   };
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) {
@@ -71,6 +73,26 @@ export async function savePreferredLanguage(language: CodeLanguage) {
     .update({ preferred_language: language })
     .eq("id", userId);
   if (error) throw error;
+}
+
+/**
+ * Saves the browser's timezone unless the profile already has one. Does
+ * nothing when signed out.
+ */
+export async function saveDetectedTimezone(timezone: string) {
+  if (!isTimezone(timezone)) return;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims.sub;
+  if (!userId) return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ timezone })
+    .eq("id", userId)
+    .is("timezone", null);
+  if (error) throw error;
+  // The streak can change with the timezone.
+  refresh();
 }
 
 /** The live check on /settings. The user's own username counts as available. */

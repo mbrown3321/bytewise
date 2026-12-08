@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { TimezoneSync } from "@/components/profile/timezone-sync";
 import { XpCounter } from "@/components/xp-counter";
-import { getCurrentProfile, getMyXp } from "@/lib/profile/queries";
+import { getCurrentProfile, getMyStreaks, getMyXp } from "@/lib/profile/queries";
 import { navLinkClass } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { AccountMenu } from "./account-menu";
 import { LogOutButton } from "./log-out-button";
 import { SignInLink } from "./sign-in-link";
 
@@ -13,30 +15,41 @@ export async function UserMenu() {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return <SignInLink />;
 
-  const [profile, xp] = await Promise.all([
+  const [profile, xp, streaks] = await Promise.all([
     orNull(getCurrentProfile(), "the profile"),
     orNull(getMyXp(), "XP"),
+    orNull(getMyStreaks(), "streaks"),
   ]);
+  const streak = streaks?.current_streak;
 
   return (
     <div className="flex items-center gap-3">
+      {streak ? (
+        <span title={`${streak}-day streak`} className="whitespace-nowrap">
+          <span aria-hidden>🔥 {streak}</span>
+          <span className="sr-only">{streak}-day streak</span>
+        </span>
+      ) : null}
       {xp !== null && <XpCounter key={data.claims.sub} total={xp} />}
-      {profile && (
-        <Link
-          href={`/u/${profile.username}`}
-          className={`max-w-48 truncate ${navLinkClass}`}
-          title="Your profile"
-        >
-          {profile.username}
+      <AccountMenu>
+        {profile && (
+          <Link
+            href={`/u/${profile.username}`}
+            className={`max-w-48 truncate ${navLinkClass}`}
+            title="Your profile"
+          >
+            {profile.username}
+          </Link>
+        )}
+        <Link href="/dashboard" className={navLinkClass}>
+          Dashboard
         </Link>
-      )}
-      <Link href="/dashboard" className={navLinkClass}>
-        Dashboard
-      </Link>
-      <Link href="/settings" className={navLinkClass}>
-        Settings
-      </Link>
-      <LogOutButton userId={data.claims.sub} />
+        <Link href="/settings" className={navLinkClass}>
+          Settings
+        </Link>
+        <LogOutButton userId={data.claims.sub} />
+      </AccountMenu>
+      {profile && !profile.timezone && <TimezoneSync />}
     </div>
   );
 }
