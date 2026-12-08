@@ -56,7 +56,7 @@ export async function updateProfile(
   }
 
   // Update the username in the header. Not revalidatePath: that drops every
-  // prerendered page, and the /learn pages then fail to rerender with a 500.
+  // prerendered page, and none of those pages hold profile data.
   refresh();
   return { values: toFormValues(parsed.data), saved: true };
 }
