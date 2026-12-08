@@ -1,6 +1,7 @@
 import { count } from "@/lib/count";
-import type { PublicActivity, PublicProfile } from "@/lib/profile/queries";
+import type { EarnedBadge, PublicActivity, PublicProfile } from "@/lib/profile/queries";
 import { ActivityHeatmap } from "./activity-heatmap";
+import { BadgeShowcase } from "./badge-showcase";
 
 const joinedFormat = new Intl.DateTimeFormat("en", {
   month: "long",
@@ -13,9 +14,11 @@ const numberFormat = new Intl.NumberFormat("en");
 export function ProfileCard({
   profile,
   activity,
+  badges,
 }: {
   profile: PublicProfile;
   activity: PublicActivity;
+  badges: EarnedBadge[];
 }) {
   const name = profile.display_name ?? profile.username;
   const stats = [
@@ -64,6 +67,7 @@ export function ProfileCard({
           ))}
         </dl>
       </section>
+      <BadgeShowcase earned={badges} />
       <ActivityHeatmap today={activity.today} xpByDay={activity.xp_by_day} />
     </article>
   );

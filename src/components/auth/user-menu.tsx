@@ -1,7 +1,13 @@
 import Link from "next/link";
+import { BadgeToast } from "@/components/badge-toast";
 import { TimezoneSync } from "@/components/profile/timezone-sync";
 import { XpCounter } from "@/components/xp-counter";
-import { getCurrentProfile, getMyStreaks, getMyXp } from "@/lib/profile/queries";
+import {
+  getCurrentProfile,
+  getMyBadgeIds,
+  getMyStreaks,
+  getMyXp,
+} from "@/lib/profile/queries";
 import { navLinkClass } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { AccountMenu } from "./account-menu";
@@ -15,10 +21,11 @@ export async function UserMenu() {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return <SignInLink />;
 
-  const [profile, xp, streaks] = await Promise.all([
+  const [profile, xp, streaks, badgeIds] = await Promise.all([
     orNull(getCurrentProfile(), "the profile"),
     orNull(getMyXp(), "XP"),
     orNull(getMyStreaks(), "streaks"),
+    orNull(getMyBadgeIds(), "badges"),
   ]);
   const streak = streaks?.current_streak;
 
@@ -31,6 +38,7 @@ export async function UserMenu() {
         </span>
       ) : null}
       {xp !== null && <XpCounter key={data.claims.sub} total={xp} />}
+      <BadgeToast key={`badges-${data.claims.sub}`} earnedIds={badgeIds} />
       <AccountMenu>
         {profile && (
           <Link

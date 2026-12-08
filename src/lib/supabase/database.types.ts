@@ -112,6 +112,11 @@ export type Database = {
               "current_streak": number,"longest_streak": number,"today": string,"xp_by_day": Json
             }[]
                            },
+"get_public_badges":
+{ Args: { "p_username": string }; Returns: {
+              "achievement_id": string,"earned_on": string
+            }[]
+                           },
 "get_public_profile":
 { Args: { "p_username": string }; Returns: {
               "avatar_url": string,"created_at": string,"display_name": string,"username": string,"xp": number

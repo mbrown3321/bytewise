@@ -18,7 +18,7 @@ const activity = {
 };
 
 it("shows the display name, username, and join date", () => {
-  render(<ProfileCard profile={profile} activity={activity} />);
+  render(<ProfileCard profile={profile} activity={activity} badges={[]} />);
   expect(
     screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }),
   ).toBeInTheDocument();
@@ -26,7 +26,7 @@ it("shows the display name, username, and join date", () => {
 });
 
 it("falls back to the username without a display name", () => {
-  render(<ProfileCard profile={{ ...profile, display_name: null }} activity={activity} />);
+  render(<ProfileCard profile={{ ...profile, display_name: null }} activity={activity} badges={[]} />);
   expect(
     screen.getByRole("heading", { level: 1, name: "ada-1815" }),
   ).toBeInTheDocument();
@@ -37,6 +37,7 @@ it("shows the avatar when there is one", () => {
     <ProfileCard
       profile={{ ...profile, avatar_url: "https://example.com/a.png" }}
       activity={activity}
+      badges={[]}
     />,
   );
   expect(container.querySelector("img")).toHaveAttribute(
@@ -46,7 +47,7 @@ it("shows the avatar when there is one", () => {
 });
 
 it("shows total XP and streaks", () => {
-  render(<ProfileCard profile={profile} activity={activity} />);
+  render(<ProfileCard profile={profile} activity={activity} badges={[]} />);
   expect(screen.getByRole("heading", { name: "Stats" })).toBeInTheDocument();
   expect(screen.getByText("XP").nextElementSibling).toHaveTextContent("1,250");
   expect(screen.getByText("Current streak").nextElementSibling).toHaveTextContent(/^1 day$/);
@@ -54,7 +55,7 @@ it("shows total XP and streaks", () => {
 });
 
 it("shows the activity heatmap", () => {
-  render(<ProfileCard profile={profile} activity={activity} />);
+  render(<ProfileCard profile={profile} activity={activity} badges={[]} />);
   expect(
     screen.getByRole("img", { name: "Active on 2 days in the last 53 weeks" }),
   ).toBeInTheDocument();

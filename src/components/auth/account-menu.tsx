@@ -43,9 +43,10 @@ export function AccountMenu({ children }: { children: React.ReactNode }) {
       </button>
       <div
         id="account-menu"
+        // Above BadgeToast (z-50), which can cover the same area on phones.
         // Following a link keeps the header mounted, so close it here.
         onClick={() => setOpen(false)}
-        className={`flex gap-3 max-md:absolute max-md:top-full max-md:right-0 max-md:z-40 max-md:mt-2 max-md:flex-col max-md:rounded-lg max-md:border max-md:border-border max-md:bg-surface max-md:p-4 max-md:shadow-lg md:items-center ${open ? "" : "max-md:hidden"}`}
+        className={`flex gap-3 max-md:absolute max-md:top-full max-md:right-0 max-md:z-60 max-md:mt-2 max-md:flex-col max-md:rounded-lg max-md:border max-md:border-border max-md:bg-surface max-md:p-4 max-md:shadow-lg md:items-center ${open ? "" : "max-md:hidden"}`}
       >
         {children}
       </div>

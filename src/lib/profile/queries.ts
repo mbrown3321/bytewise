@@ -36,6 +36,17 @@ export async function getMyStreaks() {
   return data;
 }
 
+/** Ids of the signed-in user's badges. Call it only when signed in. */
+export async function getMyBadgeIds(): Promise<string[]> {
+  const supabase = await createClient();
+  // RLS limits this to the user's own rows.
+  const { data, error } = await supabase
+    .from("user_achievements")
+    .select("achievement_id");
+  if (error) throw error;
+  return data.map((row) => row.achievement_id);
+}
+
 export type PublicProfile = {
   username: string;
   display_name: string | null;
@@ -76,4 +87,17 @@ export async function getPublicActivity(
     .maybeSingle();
   if (error) throw error;
   return data && { ...data, xp_by_day: data.xp_by_day as XpByDay };
+}
+
+/** `earned_on` is an ISO date in the user's timezone. */
+export type EarnedBadge = { achievement_id: string; earned_on: string };
+
+/** Anyone's earned badges; none for an unknown username. */
+export async function getPublicBadges(username: string): Promise<EarnedBadge[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_public_badges", {
+    p_username: username,
+  });
+  if (error) throw error;
+  return data;
 }

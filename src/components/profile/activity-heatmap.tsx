@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/format-day";
 import { count } from "@/lib/count";
 import { buildHeatmap, HEATMAP_WEEKS, type XpByDay } from "@/lib/streaks/heatmap";
 
@@ -8,11 +9,6 @@ const LEVEL_CLASSES = [
   "bg-accent/75",
   "bg-accent",
 ];
-
-const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 
 /** A GitHub-style grid of the last year: one column per week, darker for more XP. */
 export function ActivityHeatmap({
@@ -42,7 +38,7 @@ export function ActivityHeatmap({
               {week.days.map((day) => (
                 <div
                   key={day.date}
-                  title={`${day.xp} XP on ${dateFormat.format(new Date(day.date))}`}
+                  title={`${day.xp} XP on ${formatDay(day.date)}`}
                   className={`size-3 rounded-xs ${LEVEL_CLASSES[day.level]}`}
                 />
               ))}
