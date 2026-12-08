@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
+import { Button } from "@/components/button";
 import {
   logIn,
   requestPasswordReset,
@@ -170,13 +171,9 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next?: string }) {
           />
         </Field>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-md bg-accent px-4 py-2 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
+      <Button type="submit" size="md" disabled={pending} className="w-full">
         {pending ? copy.pending : copy.submit}
-      </button>
+      </Button>
       {copy.switchTo && (
         <p className="text-center text-sm text-muted">
           {copy.switchTo.prompt}{" "}

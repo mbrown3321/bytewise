@@ -28,6 +28,7 @@
     "@shikijs/rehype": "^4.6.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "clsx": "^2.1.1",
     "codemirror": "^6.0.2",
     "next": "16.5.0",
     "pyodide": "314.0.8",

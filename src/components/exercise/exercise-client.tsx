@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/button";
 import {
   CodeEditor,
   ConsolePanel,
@@ -314,22 +315,16 @@ export function ExerciseClient({
             }}
             actions={
               <>
-                <button
-                  type="button"
+                <Button
                   onClick={() => void execute("check")}
                   disabled={runs[lang].busy}
-                  className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-foreground disabled:opacity-50"
                 >
                   {lang === language ? label : "Check"}
-                </button>
+                </Button>
                 {runs[lang].status === "running" && (
-                  <button
-                    type="button"
-                    onClick={runs[lang].stop}
-                    className="rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground"
-                  >
+                  <Button variant="quiet" onClick={runs[lang].stop}>
                     Stop
-                  </button>
+                  </Button>
                 )}
               </>
             }
@@ -337,14 +332,14 @@ export function ExerciseClient({
         </div>
       ))}
       {hintsShown < hints.length && (
-        <button
-          type="button"
+        <Button
+          variant="quiet"
           onClick={() => setHintsShown((n) => n + 1)}
-          className="not-prose my-2 rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground"
+          className="not-prose my-2"
         >
           {hintsShown === 0 ? "Show a hint" : "Show another hint"} (
           {hintsShown + 1} of {hints.length})
-        </button>
+        </Button>
       )}
       {hintsShown > 0 && (
         <ol aria-label="Hints" className="my-2 list-decimal pl-6">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BADGES } from "@/achievements/badges";
 import { BadgeIcon } from "./badge-icon";
+import { Button } from "./button";
 
 /**
  * Announces badges earned since the page loaded, until dismissed. Like
@@ -37,13 +38,9 @@ export function BadgeToast({ earnedIds }: { earnedIds: string[] | null }) {
             <p className="font-semibold text-accent">
               {badges.length === 1 ? "Badge unlocked" : "Badges unlocked"}
             </p>
-            <button
-              type="button"
-              onClick={() => setSeen(known)}
-              className="rounded-md px-2 py-1 font-medium text-muted hover:text-foreground"
-            >
+            <Button variant="quiet" onClick={() => setSeen(known)}>
               Dismiss
-            </button>
+            </Button>
           </div>
           <ul className="mt-2 space-y-2">
             {badges.map((badge) => (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/button";
 import {
   APP_VERSION,
   CHECK_VERSION_EVENT,
@@ -55,20 +56,12 @@ export function NewVersionToast() {
             Refresh the page to get it. Copy any code you want to keep first.
           </p>
           <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-md bg-accent px-3 py-1 font-medium text-accent-foreground"
-            >
+            <Button onClick={() => window.location.reload()}>
               Refresh
-            </button>
-            <button
-              type="button"
-              onClick={() => setDismissed(liveVersion)}
-              className="rounded-md px-3 py-1 font-medium text-muted hover:text-foreground"
-            >
+            </Button>
+            <Button variant="quiet" onClick={() => setDismissed(liveVersion)}>
               Dismiss
-            </button>
+            </Button>
           </div>
         </div>
       )}

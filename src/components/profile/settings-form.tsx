@@ -1,7 +1,9 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
+import { Button } from "@/components/button";
 import { applyCodeLanguage } from "@/components/code-tabs/code-language";
 import {
   CODE_LANGUAGE_LABELS,
@@ -222,13 +224,9 @@ export function SettingsForm({
         </select>
       </Field>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-md bg-accent px-4 py-2 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
+      <Button type="submit" size="md" disabled={pending} className="w-full">
         {pending ? "Saving…" : "Save"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -257,7 +255,7 @@ function Field({
       <p
         id={`${name}-message`}
         aria-live="polite"
-        className={message?.error ? "text-sm text-danger" : "text-sm text-muted"}
+        className={clsx("text-sm", message?.error ? "text-danger" : "text-muted")}
       >
         {message?.text}
       </p>

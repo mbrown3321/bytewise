@@ -9,6 +9,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { tags } from "@lezer/highlight";
+import { Button } from "@/components/button";
 import {
   CODE_LANGUAGE_LABELS,
   type CodeLanguage,
@@ -205,21 +206,15 @@ export function CodeEditorClient({
     <div className="not-prose overflow-hidden rounded-md border border-border">
       <div ref={parentRef} />
       <div className="flex gap-2 border-t border-border bg-surface px-3 py-2">
-        <button
-          type="button"
-          onClick={run}
-          disabled={runDisabled}
-          className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-foreground disabled:opacity-50"
-        >
+        <Button onClick={run} disabled={runDisabled}>
           {running ? "Running…" : "Run"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="quiet"
           onClick={() => replace(resetCode ?? initialCode, true)}
-          className="rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground"
         >
           Reset
-        </button>
+        </Button>
         {actions}
       </div>
     </div>

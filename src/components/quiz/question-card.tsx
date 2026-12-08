@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { useId, useState, type ReactNode } from "react";
 
 export type QuestionCardProps = {
@@ -96,10 +97,12 @@ export function QuestionCard({
             return (
               <label
                 key={i}
-                className={`flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors ${
+                className={clsx(
+                  "flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors",
                   mark?.box ??
-                  "border-border has-checked:border-accent has-checked:bg-accent-soft"
-                } ${checked ? "" : "cursor-pointer hover:border-accent"}`}
+                    "border-border has-checked:border-accent has-checked:bg-accent-soft",
+                  !checked && "cursor-pointer hover:border-accent",
+                )}
               >
                 <input
                   type={multiple ? "checkbox" : "radio"}

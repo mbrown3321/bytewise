@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { OutputLine } from "@/lib/runner/types";
 
@@ -52,7 +53,7 @@ export function ConsolePanel({ lines, onClear, children }: ConsolePanelProps) {
             key={index}
             data-stream={line.stream}
             // min-h keeps blank lines (print()) visible.
-            className={`min-h-lh ${line.stream === "stderr" ? "text-danger" : ""}`}
+            className={clsx("min-h-lh", line.stream === "stderr" && "text-danger")}
           >
             {line.text}
           </div>

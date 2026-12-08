@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/button";
 import { ConsolePanel, InputPrompt, type RunResult } from "@/components/code-editor";
 import {
   useCodeRun,
@@ -67,9 +68,6 @@ function describe(
   }
 }
 
-const buttonClass =
-  "rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-foreground";
-
 /**
  * One language's code in a <CodeTabs>: an editor with a Run button, and a
  * console below once it runs. Before the editor loads (and without
@@ -112,18 +110,14 @@ export function RunnablePanel({
     <>
       {/* Stopping can't interrupt Python's download, so only offer it once code runs. */}
       {status === "running" && (
-        <button type="button" onClick={stop} className={buttonClass}>
+        <Button variant="quiet" onClick={stop}>
           Stop
-        </button>
+        </Button>
       )}
       {typing && (
-        <button
-          type="button"
-          onClick={() => setSkipped(true)}
-          className={buttonClass}
-        >
+        <Button variant="quiet" onClick={() => setSkipped(true)}>
           Skip
-        </button>
+        </Button>
       )}
     </>
   );

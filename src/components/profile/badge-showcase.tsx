@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { BADGES } from "@/achievements/badges";
 import { BadgeIcon } from "@/components/badge-icon";
 import { formatDay } from "@/lib/format-day";
@@ -19,11 +20,14 @@ export function BadgeShowcase({ earned }: { earned: EarnedBadge[] }) {
           return (
             <li
               key={badge.id}
-              className={`flex items-center gap-3 rounded-md border border-border p-3 ${date ? "bg-surface" : "border-dashed"}`}
+              className={clsx(
+                "flex items-center gap-3 rounded-md border border-border p-3",
+                date ? "bg-surface" : "border-dashed",
+              )}
             >
               <BadgeIcon icon={badge.icon} locked={!date} />
               <div>
-                <h3 className={`font-medium ${date ? "" : "text-muted"}`}>
+                <h3 className={clsx("font-medium", !date && "text-muted")}>
                   {badge.title}{" "}
                   {!date && <span className="sr-only">(locked)</span>}
                 </h3>
