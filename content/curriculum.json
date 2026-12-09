@@ -26,6 +26,20 @@
               "file": "foundations/programs/your-first-program.mdx"
             }
           ]
+        },
+        {
+          "slug": "values-and-variables",
+          "title": "Values and variables",
+          "description": "Numbers, text, and true-or-false values, and how to give data a name so you can use it later.",
+          "lessons": [
+            {
+              "slug": "values-and-types",
+              "title": "Values and types",
+              "summary": "Meet numbers, strings, and booleans, check a value's type, and see what happens when you mix types.",
+              "minutes": 12,
+              "file": "foundations/values-and-variables/values-and-types.mdx"
+            }
+          ]
         }
       ]
     },

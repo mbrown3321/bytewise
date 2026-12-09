@@ -1,0 +1,292 @@
+In the last lesson, `2 + 3` gave `5`, but `"2" + "3"` gave `23`. The same symbol did two different jobs, because numbers and text are different **types** of value. In this lesson you'll meet the types you'll use most, learn to check a value's type, and see what happens when you mix them up.
+
+## Values
+
+A **value** is a single piece of data, such as `42` or `"Hello"`. Programs spend their time working with values: a price, a username, whether the sound is on.
+
+Every value has a **type**, which says what kind of data it is. The type decides what you can do with the value. You can divide one number by another, but dividing a name by 2 makes no sense.
+
+## Numbers
+
+Numbers come in two forms: whole numbers, and numbers with a decimal point. Negative numbers start with a minus sign.
+
+<CodeTabs>
+```python
+print(365)
+print(-7)
+print(0.5)
+```
+```js
+console.log(365);
+console.log(-7);
+console.log(0.5);
+```
+</CodeTabs>
+
+```text
+365
+-7
+0.5
+```
+
+The two languages sort these differently:
+
+- **Python** has two types. A whole number is an **integer**, or `int`. A number with a decimal point is a **float**, short for "floating-point number".
+- **JavaScript** puts them all in one type, called `number`.
+
+## Strings
+
+You've already met strings: text inside quotes. A string can hold letters, digits, spaces, punctuation, and emoji. It can even be empty.
+
+<CodeTabs>
+```python
+print("Good morning!")
+print("221B Baker Street")
+print("")
+```
+```js
+console.log("Good morning!");
+console.log("221B Baker Street");
+console.log("");
+```
+</CodeTabs>
+
+The last line prints an **empty string**, a string with nothing in it, so you see a blank line.
+
+## Booleans
+
+Some questions only have two answers. Is the sound on? Has this order been paid for? For these, use a **boolean**: a value that's either true or false. It's named after the mathematician George Boole.
+
+<CodeTabs>
+```python
+print(True)
+print(False)
+```
+```text python
+True
+False
+```
+```js
+console.log(true);
+console.log(false);
+```
+```text js
+true
+false
+```
+</CodeTabs>
+
+Booleans don't have quotes, and the capital letters matter. Python writes them `True` and `False`, and JavaScript writes them `true` and `false`.
+
+They may not look useful yet, but every decision a program makes comes down to a boolean. You'll use them a lot once your programs start making choices.
+
+## Checking a value's type
+
+You can ask the computer what type a value is. Python has a function for this, `type`. JavaScript has a keyword, `typeof`, which goes in front of the value. Type this out yourself:
+
+<CodeTabs type>
+```python
+print(type(42))
+print(type(3.5))
+print(type("Hello"))
+print(type(True))
+```
+```text python
+<class 'int'>
+<class 'float'>
+<class 'str'>
+<class 'bool'>
+```
+```js
+console.log(typeof 42);
+console.log(typeof 3.5);
+console.log(typeof "Hello");
+console.log(typeof true);
+```
+```text js
+number
+number
+string
+boolean
+```
+</CodeTabs>
+
+In Python, the type is the word in quotes. `str` is short for "string" and `bool` is short for "boolean". You can ignore the word `class` for now.
+
+| Kind of value | Examples | Python type | JavaScript type |
+| --- | --- | --- | --- |
+| Whole number | `42`, `-7` | `int` | `number` |
+| Decimal number | `3.5`, `-0.25` | `float` | `number` |
+| Text | `"Hello"`, `"42"` | `str` | `string` |
+| True or false | `True` or `true` | `bool` | `boolean` |
+
+## Looks can be misleading
+
+Look at what these two lines print:
+
+<CodeTabs>
+```python
+print(42)
+print("42")
+```
+```js
+console.log(42);
+console.log("42");
+```
+</CodeTabs>
+
+```text
+42
+42
+```
+
+The text is the same, but the first value is a number and the second is a string. The quotes don't show up in the output, so you can't always tell a value's type by printing it. When you're not sure, check the type:
+
+<CodeTabs>
+```python
+print(type("42"))
+```
+```text python
+<class 'str'>
+```
+```js
+console.log(typeof "42");
+```
+```text js
+string
+```
+</CodeTabs>
+
+Not everything made of digits should be a number. A phone number is better as a string: you'd never add two of them together, and it may start with a zero, which a number can't keep. A good test is to ask, "Would I do maths with this?" If not, it's probably text.
+
+## Mixing types
+
+What should `"5" + 3` be? You could say 8, or you could say 53. Run it and see what your language does:
+
+<CodeTabs>
+```python
+print("5" + 3)
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 1, in <module>
+    print("5" + 3)
+          ~~~~^~~
+TypeError: can only concatenate str (not "int") to str
+```
+```js
+console.log("5" + 3);
+```
+```text js
+53
+```
+</CodeTabs>
+
+The two languages disagree:
+
+- **Python** refuses to guess. It stops with a **type error**, which means a value has the wrong type for what you're trying to do. "Concatenate" means "join end to end".
+- **JavaScript** turns the number into a string, then joins the two. There's no error, so a mistake like this can go unnoticed until someone spots a strange total.
+
+Either way, the fix is to make both values the same type. For a sum, use two numbers: `5 + 3`. To join text, use two strings: `"5" + "3"`. Later in this module, you'll learn how to turn a value from one type into another.
+
+## Check your understanding
+
+<Quiz title="Values and types">
+  <Question>
+    What type of value is `"99"`?
+    <Option>A number</Option>
+    <Option correct>A string</Option>
+    <Option>A boolean</Option>
+    <Explanation>The quotes make it a string, even though the text inside is all digits.</Explanation>
+  </Question>
+
+  <Question>
+    Which of these values are strings?
+    <Option correct>`"hello"`</Option>
+    <Option>`7`</Option>
+    <Option correct>`"3.14"`</Option>
+    <Option correct>`""`</Option>
+    <Explanation>Anything inside quotes is a string, including digits and nothing at all. `7` has no quotes, so it's a number.</Explanation>
+  </Question>
+
+  <Question>
+    An app remembers whether you've turned on dark mode. Which type fits best?
+    <Option>A number</Option>
+    <Option>A string</Option>
+    <Option correct>A boolean</Option>
+    <Explanation>Dark mode is either on or off, so there are only two possible values: true and false.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="fix-the-types">
+
+A bookshop keeps four facts about each book, but someone has given every value the wrong type. Keep the facts the same, but fix their types:
+
+- `title` should be a string. The book is called _1984_.
+- `pages` should be a whole number.
+- `price` should be a decimal number.
+- `available` should be a boolean.
+
+Each line gives a value a name, using `=`. You'll learn how that works in the next lesson. For now, change only the value after each `=`, then press **Check**.
+
+```python starter
+title = 1984
+pages = "328"
+price = "9.5"
+available = "True"
+```
+```python test title is a string
+assert_equal(title, "1984")
+```
+```python test pages is a whole number
+assert_equal(type(pages).__name__, "int")
+assert_equal(pages, 328)
+```
+```python test price is a decimal number
+assert_equal(type(price).__name__, "float")
+assert_equal(price, 9.5)
+```
+```python test available is a boolean
+assert_equal(type(available).__name__, "bool")
+assert_equal(available, True)
+```
+```js starter
+const title = 1984;
+const pages = "328";
+const price = "9.5";
+const available = "true";
+```
+```js test title is a string
+assertEqual(title, "1984");
+```
+```js test pages is a whole number
+assertEqual(typeof pages, "number");
+assertEqual(pages, 328);
+```
+```js test price is a decimal number
+assertEqual(typeof price, "number");
+assertEqual(price, 9.5);
+```
+```js test available is a boolean
+assertEqual(typeof available, "boolean");
+assertEqual(available, true);
+```
+
+<Hint>Quotes decide whether a value is a string. Which of the four values need them?</Hint>
+
+<Hint>Only the title needs quotes. Add them to `1984`, and remove them from the other three.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **value** is a piece of data, and every value has a **type** that decides what you can do with it.
+- Numbers are written without quotes. Python has `int` for whole numbers and `float` for decimals, and JavaScript has one type, `number`.
+- A **string** is text in quotes. `"42"` is a string, and `42` is a number.
+- A **boolean** is either true or false, written `True` and `False` in Python, or `true` and `false` in JavaScript.
+- Check a type with `type(...)` in Python or `typeof` in JavaScript.
+- Mixing types can cause an error or a surprising result, so make sure your values have the types you expect.
+
+In the next lesson, you'll give values names so you can use them again later.
