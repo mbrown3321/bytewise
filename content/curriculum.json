@@ -38,6 +38,13 @@
               "summary": "Meet numbers, strings, and booleans, check a value's type, and see what happens when you mix types.",
               "minutes": 12,
               "file": "foundations/values-and-variables/values-and-types.mdx"
+            },
+            {
+              "slug": "variables-and-assignment",
+              "title": "Variables and assignment",
+              "summary": "Store values under names, use them in calculations, change them, and choose names that make your code easy to read.",
+              "minutes": 13,
+              "file": "foundations/values-and-variables/variables-and-assignment.mdx"
             }
           ]
         }

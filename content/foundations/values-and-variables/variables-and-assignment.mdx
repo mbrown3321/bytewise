@@ -1,0 +1,291 @@
+So far, your programs have used each value once and then forgotten it. Real programs need to remember things: a player's score, the price of a ticket, the name you signed up with. In this lesson you'll store values in **variables**, choose good names for them, and change what they hold.
+
+## Creating a variable
+
+A **variable** is a name that refers to a value. You create one with `=`: the name goes on the left and the value goes on the right. Type this out yourself:
+
+<CodeTabs type>
+```python
+city = "Lisbon"
+print(city)
+print("Welcome to", city)
+```
+```js
+let city = "Lisbon";
+console.log(city);
+console.log("Welcome to", city);
+```
+</CodeTabs>
+
+```text
+Lisbon
+Welcome to Lisbon
+```
+
+The first line stores the string `"Lisbon"` under the name `city`. This is called **assignment**: you _assign_ a value to a variable. After that, wherever you write `city`, the computer uses the value it refers to.
+
+Creating a variable looks slightly different in each language:
+
+- **Python** needs only the name, `=`, and the value.
+- **JavaScript** puts the keyword `let` in front when you create the variable.
+
+Notice that `city` has no quotes. With quotes, `"city"` is a string, and printing it would show the word "city". Without quotes, it's a name, and printing it shows the value.
+
+## Using variables in calculations
+
+You can use a variable anywhere you could use the value itself, including in a calculation:
+
+<CodeTabs>
+```python
+price = 4
+quantity = 3
+total = price * quantity
+print("Total:", total)
+```
+```js
+let price = 4;
+let quantity = 3;
+let total = price * quantity;
+console.log("Total:", total);
+```
+</CodeTabs>
+
+```text
+Total: 12
+```
+
+Code that works out a value, like `price * quantity`, is called an **expression**. The computer works out the right side of the `=` first, then stores the answer under the name on the left. So `total` holds `12`, not the calculation.
+
+The names also make the code easier to read. `4 * 3` could mean anything, but `price * quantity` explains itself. If the price changes, you only need to change it in one place. Try it: change `price` to `5` and run the program again.
+
+## Changing a variable
+
+A variable can be given a new value at any time. This is called **reassignment**:
+
+<CodeTabs>
+```python
+mood = "sleepy"
+print(mood)
+mood = "wide awake"
+print(mood)
+```
+```js
+let mood = "sleepy";
+console.log(mood);
+mood = "wide awake";
+console.log(mood);
+```
+</CodeTabs>
+
+```text
+sleepy
+wide awake
+```
+
+The new value replaces the old one, which is forgotten. In JavaScript, write `let` only when you create the variable, not when you change it. Using `let` twice for the same name here is a syntax error.
+
+You can also use a variable's current value to work out its next one:
+
+<CodeTabs>
+```python
+score = 10
+score = score + 5
+print(score)
+```
+```js
+let score = 10;
+score = score + 5;
+console.log(score);
+```
+</CodeTabs>
+
+```text
+15
+```
+
+In maths, `score = score + 5` would be impossible, because nothing equals itself plus five. In code, `=` doesn't mean "is equal to". It means "store this value under this name". The right side comes first: `score` is `10`, so `score + 5` is `15`. Then `15` becomes the new value of `score`.
+
+## Variables don't update themselves
+
+What do you think this prints? Decide before you run it:
+
+<CodeTabs>
+```python
+price = 4
+total = price * 3
+price = 10
+print(total)
+```
+```js
+let price = 4;
+let total = price * 3;
+price = 10;
+console.log(total);
+```
+</CodeTabs>
+
+```text
+12
+```
+
+It's `12`, not `30`. When the second line ran, `price` was `4`, so `total` was given `12`. Changing `price` later doesn't go back and change `total`. To update it, you'd work it out again with `total = price * 3`.
+
+## Choosing names
+
+Both languages have similar rules for names:
+
+- Use letters, digits, and underscores (`_`).
+- Don't start with a digit: `player2` is fine, but `2player` isn't.
+- Don't use spaces or hyphens. The computer would read `high-score` as `high` minus `score`.
+- Don't use the language's own **keywords**, such as `if`.
+
+Names are case-sensitive too, so `score` and `Score` are two different variables.
+
+When a name needs more than one word, each language has a usual style:
+
+- **Python** uses **snake case**: small letters, with underscores between the words, like `high_score`.
+- **JavaScript** uses **camel case**: no gaps, with a capital letter starting each word after the first, like `highScore`.
+
+The computer accepts either style, but following your language's habit makes your code easier for others to read.
+
+Most of all, pick names that say what the value is. `ticket_price` or `ticketPrice` tells you far more than `t` or `data`.
+
+## Values that shouldn't change
+
+Some values should stay the same for the whole program, like the number of days in a week. Each language has its own way to show this:
+
+<CodeTabs>
+```python
+DAYS_IN_WEEK = 7
+print(DAYS_IN_WEEK * 2)
+```
+```js
+const daysInWeek = 7;
+console.log(daysInWeek * 2);
+```
+</CodeTabs>
+
+```text
+14
+```
+
+- **Python** programmers write the whole name in capitals. It's a message to other people: Python itself won't stop you changing the value.
+- **JavaScript** has the keyword `const`, short for "constant". If you try to reassign a `const` variable, your program stops with an error.
+
+Many JavaScript programmers use `const` by default, and `let` only when the value needs to change. You'll see both from now on.
+
+## When a name doesn't exist
+
+If you misspell a variable's name when you use it, the computer won't know what you mean:
+
+<CodeTabs>
+```python
+score = 10
+print(scroe)
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(scroe)
+          ^^^^^
+NameError: name 'scroe' is not defined. Did you mean: 'score'?
+```
+```js
+let score = 10;
+console.log(scroe);
+```
+```text js
+/home/you/hello.js:2
+console.log(scroe);
+            ^
+
+ReferenceError: scroe is not defined
+```
+</CodeTabs>
+
+You saw this error when you wrote `Print` or `Console` with a capital letter. When you get it, check the spelling and the capital letters first.
+
+Then check the order of your lines, because a variable has to be created before you use it. If it's created too late, Python shows this same error, and JavaScript says `Cannot access 'score' before initialization`.
+
+Take extra care on the left side of `=`. Writing `scroe = 15` by mistake usually gives no error: it creates a second variable, and `score` keeps its old value.
+
+## Check your understanding
+
+<Quiz title="Variables and assignment">
+  <Question>
+    A program sets `lives` to `3`, then runs `lives = lives - 1`. What is `lives` now?
+    <Option>`3`</Option>
+    <Option correct>`2`</Option>
+    <Option>Nothing, because it's an error</Option>
+    <Explanation>The right side is worked out first: `3 - 1` is `2`. Then `2` becomes the new value of `lives`.</Explanation>
+  </Question>
+
+  <Question>
+    Which of these names can you use for a variable?
+    <Option correct>`player2`</Option>
+    <Option>`2player`</Option>
+    <Option>`first name`</Option>
+    <Option correct>`total_price`</Option>
+    <Explanation>Names can't start with a digit or contain spaces. `total_price` works in both languages, though JavaScript programmers would usually write `totalPrice`.</Explanation>
+  </Question>
+
+  <Question>
+    A program sets `width` to `5`, then `area` to `width * 2`, then `width` to `8`. What is `area` now?
+    <Option correct>`10`</Option>
+    <Option>`16`</Option>
+    <Option>`8`</Option>
+    <Explanation>`area` was worked out while `width` was still `5`. Changing `width` afterwards doesn't change `area`.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="one-more-ticket">
+
+You're buying 2 cinema tickets when a friend decides to come too. Add code below the starting lines to:
+
+1. Create a variable called `total` that holds the cost of all the tickets. Use the two variables, not the numbers.
+2. Add 1 to `tickets`, using its current value.
+3. Work out `total` again, so it includes your friend's ticket.
+
+You can print `total` after each step to see how it changes. Press **Check** when you're done.
+
+```python starter
+ticket_price = 12
+tickets = 2
+```
+```python test tickets goes up by 1
+assert_equal(tickets, 3)
+```
+```python test total is the cost of 3 tickets
+assert_equal(total, 36)
+```
+```js starter
+const ticketPrice = 12;
+let tickets = 2;
+```
+```js test tickets goes up by 1
+assertEqual(tickets, 3);
+```
+```js test total is the cost of 3 tickets
+assertEqual(total, 36);
+```
+
+<Hint>The cost is the price of one ticket multiplied by the number of tickets.</Hint>
+
+<Hint>For step 2, look back at how `score` went up by 5.</Hint>
+
+<Hint>`total` doesn't update itself, so step 3 repeats the calculation from step 1. In JavaScript, create `total` with `let` in step 1, and leave `let` out in step 3.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **variable** is a name that refers to a value. Create one with `=`, adding `let` or `const` in front in JavaScript.
+- The right side of `=` is worked out first, then stored under the name on the left.
+- **Reassignment** gives a variable a new value. `score = score + 5` adds 5 to the current one.
+- Changing one variable doesn't update others that were worked out from it.
+- For a value that shouldn't change, use a name in capitals in Python, or `const` in JavaScript.
+- Names can't start with a digit or contain spaces or hyphens. Pick ones that say what the value is.
+
+In the next lesson, you'll take a closer look at numbers and the calculations you can do with them.
