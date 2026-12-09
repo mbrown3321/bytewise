@@ -45,6 +45,13 @@
               "summary": "Store values under names, use them in calculations, change them, and choose names that make your code easy to read.",
               "minutes": 13,
               "file": "foundations/values-and-variables/variables-and-assignment.mdx"
+            },
+            {
+              "slug": "working-with-numbers",
+              "title": "Working with numbers",
+              "summary": "Divide into whole parts and remainders, raise numbers to powers, and control the order a calculation happens in.",
+              "minutes": 10,
+              "file": "foundations/values-and-variables/working-with-numbers.mdx"
             }
           ]
         }

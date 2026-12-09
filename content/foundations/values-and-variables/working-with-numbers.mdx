@@ -1,0 +1,251 @@
+You've already added, subtracted, multiplied and divided. In this lesson you'll meet a few more ways to work with numbers: dividing into whole parts, finding what's left over, raising to a power, and controlling the order a calculation happens in.
+
+## Whole parts and remainders
+
+You've seen that `/` gives the exact answer, so `7 / 2` is `3.5`, and in Python it's always a `float`, even when the answer is whole. But sometimes you don't want a fraction. Say you're packing 17 eggs into boxes of 6. You can fill 2 boxes, and 5 eggs are left over. Type this out yourself:
+
+<CodeTabs type>
+```python
+eggs = 17
+print(eggs // 6)
+print(eggs % 6)
+```
+```js
+let eggs = 17;
+console.log(Math.floor(eggs / 6));
+console.log(eggs % 6);
+```
+</CodeTabs>
+
+```text
+2
+5
+```
+
+The first line gives the number of full boxes:
+
+- **Python** has an operator for this, `//`, called **floor division**. It divides, then rounds down to a whole number.
+- **JavaScript** divides with `/`, then rounds down with `Math.floor(...)`. `Math` is a built-in set of maths tools, and `floor` is the one that rounds down.
+
+The second line uses `%`, the **remainder** operator, which both languages share. It gives what's left over after dividing: 17 divided by 6 is 2, with 5 left over.
+
+The remainder is more useful than it looks. A number is even when dividing it by 2 leaves nothing over, so `n % 2` is `0` for even numbers and `1` for odd ones. (That's for numbers that aren't negative. With negative numbers, the two languages give different remainders.)
+
+<CodeTabs>
+```python
+print(10 % 2)
+print(7 % 2)
+```
+```js
+console.log(10 % 2);
+console.log(7 % 2);
+```
+</CodeTabs>
+
+```text
+0
+1
+```
+
+## Powers
+
+To multiply a number by itself several times, raise it to a **power** with `**`. `2 ** 3` means 2 × 2 × 2:
+
+<CodeTabs>
+```python
+print(2 ** 3)
+print(10 ** 6)
+```
+```js
+console.log(2 ** 3);
+console.log(10 ** 6);
+```
+</CodeTabs>
+
+```text
+8
+1000000
+```
+
+## Order of operations
+
+What's `2 + 3 * 4`? If you work left to right, you get 20. But the computer gives 14:
+
+<CodeTabs>
+```python
+print(2 + 3 * 4)
+print((2 + 3) * 4)
+```
+```js
+console.log(2 + 3 * 4);
+console.log((2 + 3) * 4);
+```
+</CodeTabs>
+
+```text
+14
+20
+```
+
+Like in maths, some operators go before others. This is called **operator precedence**:
+
+1. Anything in parentheses `( )` goes first.
+2. Then powers, `**`.
+3. Then multiplication and the kinds of division: `*`, `/`, `//` and `%`.
+4. Then addition and subtraction, `+` and `-`.
+
+Operators on the same level go from left to right, so `10 - 4 - 3` is `3`. Powers are the exception: they go from right to left, but you'll rarely need to string them together.
+
+When you're not sure which goes first, add parentheses. They never hurt, and they make your meaning clear to anyone reading the code. Working out an average is a common place to need them:
+
+<CodeTabs>
+```python
+print(80 + 90 / 2)
+print((80 + 90) / 2)
+```
+```text python
+125.0
+85.0
+```
+```js
+console.log(80 + 90 / 2);
+console.log((80 + 90) / 2);
+```
+```text js
+125
+85
+```
+</CodeTabs>
+
+Without parentheses, only the `90` is divided by 2, which isn't an average at all.
+
+## Updating a variable
+
+In the last lesson, you added to a score with `score = score + 5`. This comes up so often that both languages have a shortcut, `+=`:
+
+<CodeTabs>
+```python
+score = 10
+score += 5
+print(score)
+score -= 3
+print(score)
+score *= 2
+print(score)
+```
+```js
+let score = 10;
+score += 5;
+console.log(score);
+score -= 3;
+console.log(score);
+score *= 2;
+console.log(score);
+```
+</CodeTabs>
+
+```text
+15
+12
+24
+```
+
+`score += 5` means exactly the same as `score = score + 5`. There's one for each operator: `-=` subtracts, `*=` multiplies, and so on.
+
+## Decimals aren't always exact
+
+Try adding 0.1 and 0.2:
+
+<CodeTabs>
+```python
+print(0.1 + 0.2)
+```
+```js
+console.log(0.1 + 0.2);
+```
+</CodeTabs>
+
+```text
+0.30000000000000004
+```
+
+That isn't a bug in your language. Computers store decimal numbers in binary, and just as ⅓ can't be written exactly in decimal (0.3333…), 0.1 can't be stored exactly in binary. The result is very slightly off.
+
+For most programs this doesn't matter, because the error is tiny. When you show a decimal result, you'll usually round it, and you'll learn how in the next lesson. Whole numbers of an everyday size are always exact.
+
+## Check your understanding
+
+<Quiz title="Working with numbers">
+  <Question>
+    What is `17 % 5`?
+    <Option>`3`</Option>
+    <Option correct>`2`</Option>
+    <Option>`3.4`</Option>
+    <Explanation>5 goes into 17 three times, making 15, with 2 left over. `%` gives what's left over.</Explanation>
+  </Question>
+
+  <Question>
+    What is `2 + 3 * 4 - 1`?
+    <Option>`19`</Option>
+    <Option correct>`13`</Option>
+    <Option>`15`</Option>
+    <Explanation>Multiplication goes first: `3 * 4` is `12`. Then left to right: `2 + 12` is `14`, and `14 - 1` is `13`.</Explanation>
+  </Question>
+
+  <Question>
+    What is `2 ** 4`?
+    <Option>`8`</Option>
+    <Option>`6`</Option>
+    <Option correct>`16`</Option>
+    <Explanation>`2 ** 4` means 2 × 2 × 2 × 2, which is 16. `8` would be `2 * 4`.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="minutes-to-hours">
+
+A film lasts 135 minutes, but cinemas usually show running times in hours and minutes. Add code below the starting line to create two variables:
+
+- `hours`: the number of whole hours.
+- `minutes`: the minutes left over.
+
+For 135 minutes, that's 2 hours and 15 minutes. Use `total_minutes` (or `totalMinutes` in JavaScript) to work them out, rather than typing the answers.
+
+```python starter
+total_minutes = 135
+```
+```python test hours is a whole number of hours
+assert_equal(hours, 2)
+assert_equal(type(hours).__name__, "int")
+```
+```python test minutes is what's left over
+assert_equal(minutes, 15)
+```
+```js starter
+const totalMinutes = 135;
+```
+```js test hours is a whole number of hours
+assertEqual(hours, 2);
+```
+```js test minutes is what's left over
+assertEqual(minutes, 15);
+```
+
+<Hint>There are 60 minutes in an hour. How many whole 60s fit into 135, and what's left over?</Hint>
+
+<Hint>Use floor division for the hours (`//` in Python, or `Math.floor(...)` around a division in JavaScript), and `%` for the minutes.</Hint>
+
+</Exercise>
+
+## Recap
+
+- `/` gives the exact answer. In Python it always gives a `float`, even when the answer is whole.
+- Floor division gives the whole part: `//` in Python, or `Math.floor(a / b)` in JavaScript.
+- `%` gives the remainder. `n % 2` is `0` for even numbers.
+- `**` raises a number to a power.
+- Parentheses go first, then powers, then `*`, `/`, `//` and `%`, then `+` and `-`. Add parentheses when in doubt.
+- `score += 5` is a shortcut for `score = score + 5`.
+- Decimal numbers can be very slightly off, like `0.1 + 0.2`.
+
+In the next lesson, you'll learn to work with text: joining strings, finding their length, and building messages from your variables.
