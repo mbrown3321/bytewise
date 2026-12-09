@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { basicSetup } from "codemirror";
+import { autocompletion } from "@codemirror/autocomplete";
 import { indentWithTab } from "@codemirror/commands";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -154,6 +155,9 @@ export function CodeEditorClient({
             indentWithTab,
           ]),
           basicSetup,
+          // Suggestions would cover the Run and Check buttons below. Ctrl-Space
+          // still opens them.
+          autocompletion({ activateOnTyping: false }),
           languageSupport[language](),
           themeSlot.of(theme(media.matches)),
           highlighting,

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeEditor } from "./code-editor";
@@ -66,6 +67,21 @@ describe("CodeEditorClient", () => {
     fireEvent.keyDown(content, { key: "Enter", ctrlKey: true });
     expect(onRun).toHaveBeenCalledTimes(1);
     expect(onRun).toHaveBeenCalledWith("x");
+  });
+
+  it("opens suggestions only on request, so they don't cover the buttons", () => {
+    render(
+      <CodeEditorClient language="python" initialCode="" onRun={() => {}} />,
+    );
+    const view = editorView();
+    view.dispatch({
+      changes: { from: 0, insert: "T" },
+      selection: { anchor: 1 },
+      userEvent: "input.type",
+    });
+    expect(completionStatus(view.state)).toBeNull();
+    startCompletion(view);
+    expect(completionStatus(view.state)).toBe("pending");
   });
 
   it("follows the site's light and dark mode", () => {
