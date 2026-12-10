@@ -1,0 +1,255 @@
+In the last lesson, every counting loop needed three parts: a starting value, a condition and a step. Forgetting the step made it run forever. Counting is so common that both languages have a loop built for it: the **for loop**. In this lesson you'll use it to repeat something a set number of times, and to go through a string one character at a time.
+
+## Repeating a set number of times
+
+Here's a for loop that runs its block 5 times. Type it out yourself, then run it:
+
+<CodeTabs type>
+```python
+for i in range(5):
+    print(f"Hello number {i}")
+```
+```js
+for (let i = 0; i < 5; i++) {
+  console.log(`Hello number ${i}`);
+}
+```
+</CodeTabs>
+
+```text
+Hello number 0
+Hello number 1
+Hello number 2
+Hello number 3
+Hello number 4
+```
+
+The variable `i` is the **loop variable**. It holds a different number on each iteration: 0, then 1, and so on up to 4. It's often called `i`, short for "index", but any name works. The two languages write the loop quite differently:
+
+- **Python** uses `range(5)`, which gives the numbers from 0 up to 5, not including 5. The loop gives `i` each of those numbers in turn.
+- **JavaScript** puts the three parts of a counter in the parentheses, separated by semicolons: the start `let i = 0`, the condition `i < 5`, and the step `i++`. `i++` is a shortcut for `i += 1`.
+
+Either way, you get 5 iterations, counting from 0, just like string indexes. And the step is built in: Python's loop moves `i` on by itself, and JavaScript keeps the step in the loop's first line, where it's hard to miss.
+
+## Choosing where to start and stop
+
+To start somewhere other than 0, give `range` two numbers in Python: where to start, and where to stop. In JavaScript, change the start and the condition:
+
+<CodeTabs>
+```python
+for year in range(2020, 2025):
+    print(year)
+```
+```js
+for (let year = 2020; year < 2025; year++) {
+  console.log(year);
+}
+```
+</CodeTabs>
+
+```text
+2020
+2021
+2022
+2023
+2024
+```
+
+The stop number is never included: `range(2020, 2025)`, like `year < 2025`, stops at 2024. To include 2025, stop at 2026, or use `year <= 2025` in JavaScript.
+
+## Counting in steps
+
+A third number in `range` sets the step: how much to add each time. In JavaScript, change `i++` to add a different amount:
+
+<CodeTabs>
+```python
+for n in range(0, 20, 5):
+    print(n)
+```
+```js
+for (let n = 0; n < 20; n += 5) {
+  console.log(n);
+}
+```
+</CodeTabs>
+
+```text
+0
+5
+10
+15
+```
+
+A negative step counts down. The stop number still isn't included, so to count down to 1, stop at 0:
+
+<CodeTabs>
+```python
+for n in range(3, 0, -1):
+    print(n)
+print("Go!")
+```
+```js
+for (let n = 3; n > 0; n--) {
+  console.log(n);
+}
+console.log("Go!");
+```
+</CodeTabs>
+
+```text
+3
+2
+1
+Go!
+```
+
+`n--` is a shortcut for `n -= 1`. Notice that the JavaScript condition flips to `n > 0`, because the numbers are going down.
+
+To sum up `range` in Python:
+
+| You write | Numbers you get |
+| --- | --- |
+| `range(5)` | 0, 1, 2, 3, 4 |
+| `range(2, 5)` | 2, 3, 4 |
+| `range(0, 10, 3)` | 0, 3, 6, 9 |
+| `range(3, 0, -1)` | 3, 2, 1 |
+
+## Looping over a string
+
+A for loop can also go through a string, one character at a time. Type this out:
+
+<CodeTabs type>
+```python
+for letter in "cat":
+    print(letter)
+```
+```js
+for (const letter of "cat") {
+  console.log(letter);
+}
+```
+</CodeTabs>
+
+```text
+c
+a
+t
+```
+
+On each iteration, `letter` holds the next character: first `c`, then `a`, then `t`. There's no counter at all.
+
+- **Python** uses the same `for ... in ...` as with `range`.
+- **JavaScript** uses `for (const ... of ...)`. The loop variable can be `const` here, because the loop makes a new one for each character instead of changing the old one. Notice it's `of`, not `in`: with a string, JavaScript's `for ... in` gives you the indexes (0, 1, 2) instead of the characters.
+
+Combine this with an if statement to look at each character. This counts the spaces in a sentence:
+
+<CodeTabs>
+```python
+sentence = "the quick brown fox"
+spaces = 0
+for char in sentence:
+    if char == " ":
+        spaces += 1
+print(spaces)
+```
+```js
+const sentence = "the quick brown fox";
+let spaces = 0;
+for (const char of sentence) {
+  if (char === " ") {
+    spaces += 1;
+  }
+}
+console.log(spaces);
+```
+</CodeTabs>
+
+```text
+3
+```
+
+## Choosing for or while
+
+Both loops repeat a block, so which should you use?
+
+- Use a **for loop** when you know how many times to repeat before you start, or you're going through something one item at a time, like the characters in a string. "Print 10 lines", "check every letter".
+- Use a **while loop** when you don't know how many times it'll take, and you keep going until something happens. "Keep asking until the answer is valid", "keep doubling until it's over 1000".
+
+Anything a for loop does, a while loop can do too, with a counter you manage yourself. The for loop is shorter, and the step can't get lost inside the block, so reach for it whenever it fits.
+
+`break` works in a for loop too: it ends the loop early, before the last value.
+
+## Check your understanding
+
+<Quiz title="Repeating with for and range">
+  <Question id="range-one-argument">
+    Which numbers does Python's `range(4)` give, the same as JavaScript's `for (let i = 0; i < 4; i++)`?
+    <Option>1, 2, 3, 4</Option>
+    <Option correct>0, 1, 2, 3</Option>
+    <Option>0, 1, 2, 3, 4</Option>
+    <Explanation>Counting starts at 0, and the stop number isn't included, so you get 4 numbers: 0 to 3.</Explanation>
+  </Question>
+
+  <Question id="range-with-step">
+    Which numbers does Python's `range(1, 10, 4)` give, the same as JavaScript's `for (let i = 1; i < 10; i += 4)`?
+    <Option correct>1, 5, 9</Option>
+    <Option>1, 5, 9, 13</Option>
+    <Option>4, 8</Option>
+    <Explanation>Start at 1 and add 4 each time: 1, 5, 9. The next would be 13, which is past the stop number.</Explanation>
+  </Question>
+
+  <Question id="for-or-while">
+    A game keeps rolling dice until it gets a 6. Which loop fits best?
+    <Option>A for loop</Option>
+    <Option correct>A while loop</Option>
+    <Explanation>You can't know in advance how many rolls it'll take, so a while loop that keeps going until a 6 comes up is the natural fit.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="loop-practice">
+
+Write two for loops below the starting lines:
+
+- The first adds up the multiples of 3 from 3 to 30, including 30 (3 + 6 + 9 + … + 30), and stores the sum in `total`.
+- The second counts how many times the letter `s` appears in `word`, and stores the count in `s_count` in Python, or `sCount` in JavaScript.
+
+```python starter
+word = "possessions"
+total = 0
+s_count = 0
+```
+```python test total adds the multiples of 3 up to 30
+assert_equal(total, 165)
+```
+```python test s_count counts the letter s
+assert_equal(s_count, 5)
+```
+```js starter
+const word = "possessions";
+let total = 0;
+let sCount = 0;
+```
+```js test total adds the multiples of 3 up to 30
+assertEqual(total, 165);
+```
+```js test sCount counts the letter s
+assertEqual(sCount, 5);
+```
+
+<Hint>For the first loop, count from 3 in steps of 3. The stop number isn't included, so stop just past 30: `range(3, 31, 3)` in Python, or `n <= 30` as the condition in JavaScript.</Hint>
+
+<Hint>For the second loop, go through `word` one character at a time, and add 1 to the count whenever the character is equal to `"s"`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **for loop** repeats its block once for each value, which it puts in the **loop variable**.
+- In Python, `range(stop)`, `range(start, stop)` and `range(start, stop, step)` give the numbers to count through. The stop number is never included.
+- In JavaScript, `for (let i = start; condition; step)` holds all three parts of a counter. `i++` adds 1, and `i--` takes 1 away.
+- Loop over the characters of a string with `for char in text` in Python, or `for (const char of text)` in JavaScript.
+- Use a for loop when you know how many times to repeat, and a while loop when you repeat until something happens.
+
+That's the end of the control flow module. Next, you'll learn to package code into functions that you can use again and again.

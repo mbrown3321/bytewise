@@ -94,6 +94,13 @@
               "summary": "Repeat code for as long as a condition is true, count with a counter, and stop early with break.",
               "minutes": 12,
               "file": "foundations/control-flow/repeating-with-while.mdx"
+            },
+            {
+              "slug": "repeating-with-for",
+              "title": "Repeating with for and range",
+              "summary": "Repeat code a set number of times with a for loop, count with range, and loop over the characters of a string.",
+              "minutes": 12,
+              "file": "foundations/control-flow/repeating-with-for.mdx"
             }
           ]
         }
