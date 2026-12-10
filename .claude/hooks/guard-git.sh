@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash. Reads the tool call as JSON on stdin.
-#   git commit -> run lint, typecheck, and tests; block the commit if any fail.
+#   git commit -> run lint, format:check, typecheck, and tests; block on failure.
 #   git push   -> always ask the user first (they review in hunk before pushing).
 # Other commands pass through untouched.
 set -uo pipefail
@@ -58,7 +58,7 @@ if runs_git commit; then
     exit 2
   fi
 
-  for check in lint typecheck test; do
+  for check in lint format:check typecheck test; do
     if ! output=$(npm run --silent "$check" 2>&1); then
       {
         echo "Commit blocked: \`npm run $check\` failed. Fix it, then commit again."

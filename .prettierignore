@@ -1,0 +1,16 @@
+# Generated files
+src/lib/supabase/database.types.ts
+package-lock.json
+
+# Markdown and MDX: Prettier rewrites code spans and fences inside <CodeTabs>
+*.md
+*.mdx
+
+# Managed by the Supabase CLI; the email templates' inline styles are left as written
+supabase/config.jsonc
+supabase/templates/
+
+# Written by tools; Prettier reads only the root .gitignore
+supabase/.temp/
+supabase/.branches/
+.claude/settings.local.json

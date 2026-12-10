@@ -14,19 +14,19 @@ With everyone using AI for their development workflows, it's easy to let fundame
 - Keep each change small enough to ship in a day. A steady daily commit history is a project goal.
 - Work one ticket at a time. For each ticket:
   1. Move the Linear issue to In Progress.
-  2. Implement it with tests, then run `npm run lint`, `npm run typecheck`, and `npm test`.
+  2. Implement it with tests, then run `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test`.
   3. Run `/simplify` on the changes, then re-run the checks.
   4. Run `/code-review` in a fresh subagent, never in the session that wrote the code, so the reviewer isn't biased by the author's reasoning. Give it only the diff, the Linear ticket's description, and this file. Fix real findings, note dismissed ones with a reason, and re-run the checks.
   5. Commit locally. Start the message with the issue key: `MAT-96: load lessons from content/`. Don't push.
   6. Hand off for review: the `hunk show` command, a summary of the changes, the review findings, and how to verify.
   7. Push only after the user approves, confirm CI passes, then mark the Linear issue Done.
 - The user may edit files during review. Treat those edits as intentional, never discard them, and fold them in before pushing.
-- CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests, and `npm run build` on every push and PR.
+- CI (`.github/workflows/ci.yml`) runs lint, `format:check`, typecheck, tests, and `npm run build` on every push and PR.
 - Tests live next to the code they cover as `*.test.ts(x)` under `src/`. Vitest can't render async Server Components; cover those with E2E tests later.
 
 ### Hooks (`.claude/settings.json`)
 
-- `guard-git.sh` (PreToolUse, Bash): `git commit` runs lint, typecheck, and tests first and is blocked if any fail. The checks run in the repository being committed to (the session's cwd, followed through any `cd <dir>` before the commit and `git -C <dir>`; a target the hook can't resolve, like a shell variable, blocks the commit), so commits in agent worktrees under `.claude/worktrees/` are checked too; a worktree without `node_modules` is blocked until you run `npm ci` there. The checks cover the whole working tree, unstaged changes included. `git push` always asks the user.
+- `guard-git.sh` (PreToolUse, Bash): `git commit` runs lint, `format:check`, typecheck, and tests first and is blocked if any fail. The checks run in the repository being committed to (the session's cwd, followed through any `cd <dir>` before the commit and `git -C <dir>`; a target the hook can't resolve, like a shell variable, blocks the commit), so commits in agent worktrees under `.claude/worktrees/` are checked too; a worktree without `node_modules` is blocked until you run `npm ci` there. The checks cover the whole working tree, unstaged changes included. `git push` always asks the user.
 - `session-context.sh` (SessionStart): reports unpushed commits (awaiting review) and uncommitted changes.
 
 ## Conventions
@@ -67,6 +67,7 @@ With everyone using AI for their development workflows, it's easy to let fundame
 - XP is awarded only by database triggers, in the same write that earns it: completing a lesson (`lesson_progress`) or passing an exercise (`exercise_attempts`). `xp_amount` sets the amounts (lesson 50, exercise 20) and each item pays once, even if undone and repeated. Server actions that can earn XP call `refresh()`; the header's `XpCounter` shows "+XP" when its total goes up. `xp_events` uses curriculum slugs too, so a slug rename must migrate its rows as well.
 - Streaks are runs of days with XP, calculated in SQL (`user_streaks`) in `profiles.timezone`. `TimezoneSync` saves the browser's timezone when the profile has none, and /settings can change it; until then days are in UTC. A streak that ends yesterday is still current.
 - Badges are defined in `src/achievements/badges.ts`; add one by adding an entry to `BADGES`. Server actions that save progress call `awardBadges`, which rechecks every badge, so a new badge reaches readers who already qualify the next time they complete a lesson or pass an exercise. Earned badges are rows in `user_achievements`; inserts set only `achievement_id` (the other columns come from defaults). Profiles show every badge, earned or locked (`BadgeShowcase`, through the `get_public_badges` RPC), and the header's `BadgeToast` announces ones earned since the page loaded.
+- Prettier formats the code (`.prettierrc.json`, Prettier's defaults); `npm run format` fixes what `format:check` flags. `.editorconfig` and `.vscode/settings.json` set up editors to match. Markdown, MDX, and the Supabase CLI's config and email templates are in `.prettierignore` because Prettier rewrites `<CodeTabs>` fences and four-backtick code spans. Bulk reformat commits go in `.git-blame-ignore-revs`, which GitHub uses automatically; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once for local `git blame`.
 - Conditional class names use `clsx`. Standard buttons use `Button` (`src/components/button.tsx`); pass it `className` only for layout.
 - User code runs only in Web Workers (JavaScript) or Pyodide (Python), never on the server.
 - Pyodide is self-hosted: `scripts/copy-pyodide.mjs` (run by `predev`/`prebuild`) copies it from the `pyodide` package to the gitignored `public/pyodide/<version>/`.
