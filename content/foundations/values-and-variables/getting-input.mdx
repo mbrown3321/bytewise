@@ -1,0 +1,247 @@
+So far, your programs have done the same thing every time they run. In this lesson you'll ask the person running your program a question, use their answer, and turn the text they type into numbers you can calculate with.
+
+## Asking a question
+
+Python's `input(...)` and JavaScript's `prompt(...)` show a message, wait for the person to type an answer and press Enter, and give you what they typed. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+name = input("What's your name? ")
+print(f"Nice to meet you, {name}!")
+```
+```js
+let name = prompt("What's your name? ");
+console.log(`Nice to meet you, ${name}!`);
+```
+</CodeTabs>
+
+When you run it, the question appears in the console with a box to type in. Type your name and press Enter:
+
+```text
+What's your name? Ada
+Nice to meet you, Ada!
+```
+
+The program stops at that line until the answer arrives, then carries on with the answer stored in `name`. The message in the parentheses is optional, but without it, the person won't know what to type. Ending the message with a space keeps their answer from touching the question.
+
+`prompt` works as shown on this site and in a web browser, where it asks in a pop-up box. (In a browser, clicking Cancel gives `null` instead of a string.) Node, which runs JavaScript on your computer, doesn't have `prompt`, and reading input there takes more code than we can cover yet.
+
+## Answers are always text
+
+Here's a program that asks for an age and works out next year's. Run it and type `29`:
+
+<CodeTabs>
+```python
+age = input("How old are you? ")
+print(age + 1)
+```
+```text python
+How old are you? 29
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(age + 1)
+          ~~~~^~~
+TypeError: can only concatenate str (not "int") to str
+```
+```js
+let age = prompt("How old are you? ");
+console.log(age + 1);
+```
+```text js
+How old are you? 29
+291
+```
+</CodeTabs>
+
+You typed a number, but the answer is a string: `"29"`, not `29`. The program can't know what you're going to type, so it always gives you text. Then you're back to mixing types: Python stops with a type error, and JavaScript joins `"29"` and `1` to make `"291"`.
+
+## Converting between types
+
+To do maths with an answer, convert it to a number first:
+
+<CodeTabs type>
+```python
+age = int(input("How old are you? "))
+print(age + 1)
+```
+```js
+let age = Number(prompt("How old are you? "));
+console.log(age + 1);
+```
+</CodeTabs>
+
+```text
+How old are you? 29
+30
+```
+
+One call sits inside the other, and the inner one runs first: `input` or `prompt` gives back the text, the conversion turns it into a number, and that number is stored in `age`. The two languages convert differently:
+
+- **Python** has `int(...)` for a whole number and `float(...)` for a decimal: `int("29")` is `29`, and `float("4.5")` is `4.5`.
+- **JavaScript** has `Number(...)`, which handles both: `Number("29")` is `29`, and `Number("4.5")` is `4.5`.
+
+Use `float` in Python when the answer might have a decimal point. `int("4.5")` is an error, because `"4.5"` isn't written as a whole number.
+
+Converting works the other way too. `str(...)` in Python, or `String(...)` in JavaScript, turns a value into a string:
+
+<CodeTabs>
+```python
+score = 42
+print("Score: " + str(score))
+```
+```js
+let score = 42;
+console.log("Score: " + String(score));
+```
+</CodeTabs>
+
+```text
+Score: 42
+```
+
+You'll rarely need this, because f-strings and template literals convert values for you, but it's how you join a number onto a string with `+`.
+
+## When the text isn't a number
+
+People don't always type what you expect. Here's what happens when the text can't be read as a number:
+
+<CodeTabs>
+```python
+age = int("twenty")
+print(age)
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 1, in <module>
+    age = int("twenty")
+ValueError: invalid literal for int() with base 10: 'twenty'
+```
+```js
+let age = Number("twenty");
+console.log(age);
+```
+```text js
+NaN
+```
+</CodeTabs>
+
+- **Python** stops with a **value error**: `int` accepts a string, but this text isn't written as a number. "Invalid literal for int()" means "this text isn't a whole number".
+- **JavaScript** gives `NaN`, short for "not a number". It's a special number value that means a calculation went wrong, and almost any maths you do with it gives `NaN` too.
+
+One catch: an empty answer, from pressing Enter without typing anything, becomes `0` in JavaScript, not `NaN`. In Python, `int("")` is a value error, like any other text that isn't a number.
+
+Later in this track, you'll learn how to check an answer and ask again when it isn't valid. For now, type numbers when your program asks for them.
+
+## Putting it together
+
+Here's a small program that asks two questions and works out a bill:
+
+<CodeTabs>
+```python
+price = float(input("Price of one ticket: "))
+tickets = int(input("How many tickets? "))
+total = price * tickets
+print(f"That's {total:.2f} in total.")
+```
+```js
+let price = Number(prompt("Price of one ticket: "));
+let tickets = Number(prompt("How many tickets? "));
+let total = price * tickets;
+console.log(`That's ${total.toFixed(2)} in total.`);
+```
+</CodeTabs>
+
+```text
+Price of one ticket: 7.5
+How many tickets? 3
+That's 22.50 in total.
+```
+
+Try running it with different answers. The program is the same each time, but what it prints depends on what you type.
+
+## Check your understanding
+
+<Quiz title="Getting input">
+  <Question id="answer-type">
+    Someone types `12` when your program asks a question. What type of value does the program get?
+    <Option>A whole number</Option>
+    <Option>A decimal number</Option>
+    <Option correct>A string</Option>
+    <Explanation>Answers to `input` in Python and `prompt` in JavaScript are always strings, whatever the person types. Convert them to use them as numbers.</Explanation>
+  </Question>
+
+  <Question id="number-to-string-join">
+    What does `str(7) + "7"` give in Python, or `String(7) + "7"` in JavaScript?
+    <Option>`14`</Option>
+    <Option correct>`"77"`</Option>
+    <Option>An error</Option>
+    <Explanation>Both values are strings now, so `+` joins them end to end.</Explanation>
+  </Question>
+
+  <Question id="convert-decimal-text">
+    In Python, which conversion turns the text `"2.5"` into a number?
+    <Option>`int("2.5")`</Option>
+    <Option correct>`float("2.5")`</Option>
+    <Option>`str("2.5")`</Option>
+    <Explanation>`"2.5"` has a decimal point, so it needs `float`. `int("2.5")` is a value error, and `str` gives back a string. In JavaScript, `Number("2.5")` does the job.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="read-the-order">
+
+An online shop received an order, but every value in it arrived as text, just like the answers to `input` or `prompt`. Add code below the starting lines to create three variables:
+
+- `quantity`: the quantity as a whole number.
+- `price`: the price as a decimal number.
+- `total`: the quantity multiplied by the price.
+
+Convert the values in the starting lines, rather than typing the numbers yourself.
+
+```python starter
+quantity_text = "3"
+price_text = "4.50"
+```
+```python test quantity is a whole number
+assert_equal(type(quantity).__name__, "int")
+assert_equal(quantity, 3)
+```
+```python test price is a decimal number
+assert_equal(type(price).__name__, "float")
+assert_equal(price, 4.5)
+```
+```python test total is the quantity times the price
+assert_equal(total, 13.5)
+```
+```js starter
+const quantityText = "3";
+const priceText = "4.50";
+```
+```js test quantity is a number
+assertEqual(typeof quantity, "number");
+assertEqual(quantity, 3);
+```
+```js test price is a number
+assertEqual(typeof price, "number");
+assertEqual(price, 4.5);
+```
+```js test total is the quantity times the price
+assertEqual(total, 13.5);
+```
+
+<Hint>In Python, use `int(...)` for the quantity and `float(...)` for the price. In JavaScript, use `Number(...)` for both.</Hint>
+
+<Hint>Once both are numbers, multiply them with `*` to get the total.</Hint>
+
+</Exercise>
+
+## Recap
+
+- `input(...)` in Python and `prompt(...)` in JavaScript show a message, wait for an answer, and give you what was typed.
+- The answer is always a string, even when it looks like a number.
+- Convert text to a number with `int(...)` or `float(...)` in Python, or `Number(...)` in JavaScript.
+- Convert a value to text with `str(...)` in Python or `String(...)` in JavaScript.
+- Text that isn't a number gives a value error in Python, or `NaN` in JavaScript (except an empty answer, which becomes `0`).
+
+That's the end of this module. Next, you'll make your programs decide what to do, starting with comparing values.

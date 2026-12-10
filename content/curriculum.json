@@ -59,6 +59,13 @@
               "summary": "Join strings, build messages from your variables, measure and index text, and tidy it up with string methods.",
               "minutes": 11,
               "file": "foundations/values-and-variables/working-with-text.mdx"
+            },
+            {
+              "slug": "getting-input",
+              "title": "Getting input",
+              "summary": "Ask the person running your program a question, and convert their answer from text to a number.",
+              "minutes": 10,
+              "file": "foundations/values-and-variables/getting-input.mdx"
             }
           ]
         }
