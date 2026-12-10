@@ -80,6 +80,13 @@
               "summary": "Compare values to get true-or-false answers, and combine them with and, or, and not.",
               "minutes": 11,
               "file": "foundations/control-flow/comparisons-and-booleans.mdx"
+            },
+            {
+              "slug": "making-decisions",
+              "title": "Making decisions",
+              "summary": "Use if, else if, and else to choose which lines of code run.",
+              "minutes": 12,
+              "file": "foundations/control-flow/making-decisions.mdx"
             }
           ]
         }

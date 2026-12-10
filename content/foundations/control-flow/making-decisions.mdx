@@ -1,0 +1,304 @@
+Until now, your programs have run every line, top to bottom. In this lesson you'll make them choose: run some lines only when a condition is true, pick between two options, or pick one of many.
+
+## Running code only when something is true
+
+An **if statement** runs a group of lines only when a condition is true. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+temperature = 31
+if temperature > 30:
+    print("It's hot today.")
+    print("Drink plenty of water.")
+print("Have a good day!")
+```
+```js
+let temperature = 31;
+if (temperature > 30) {
+  console.log("It's hot today.");
+  console.log("Drink plenty of water.");
+}
+console.log("Have a good day!");
+```
+</CodeTabs>
+
+```text
+It's hot today.
+Drink plenty of water.
+Have a good day!
+```
+
+Change `temperature` to `20` and run it again. The two lines about the heat are skipped, and only `Have a good day!` is printed, because the last line isn't part of the if statement.
+
+The lines that belong to the if statement are called a **block**. The two languages mark a block differently:
+
+- **Python** puts a colon `:` after the condition, and indents the block's lines. The block ends at the first line that's indented less than the block.
+- **JavaScript** puts the condition in parentheses `( )`, and wraps the block in curly brackets `{ }`. The indentation is there to help people read it, not because JavaScript needs it.
+
+Either way, indent each line of a block by the same amount. Four spaces is usual in Python, and two in JavaScript.
+
+## Indentation matters in Python
+
+Because Python uses indentation to see where a block ends, getting it wrong changes what your program does, or stops it running at all:
+
+<CodeTabs>
+```python
+temperature = 31
+if temperature > 30:
+print("It's hot today.")
+```
+```text python
+  File "/home/you/hello.py", line 3
+    print("It's hot today.")
+    ^^^^^
+IndentationError: expected an indented block after 'if' statement on line 2
+```
+```js
+let temperature = 31;
+if (temperature > 30) {
+console.log("It's hot today.");
+}
+```
+```text js
+It's hot today.
+```
+</CodeTabs>
+
+Python expects at least one indented line after the colon, and stops with an **indentation error** when there isn't one. JavaScript runs the same code, because the curly brackets mark the block, but it's harder for people to read.
+
+## Choosing between two options
+
+To do one thing when the condition is true and something else when it's false, add an **else**:
+
+<CodeTabs>
+```python
+age = 15
+if age >= 18:
+    print("You can vote.")
+else:
+    print("You can't vote yet.")
+```
+```js
+let age = 15;
+if (age >= 18) {
+  console.log("You can vote.");
+} else {
+  console.log("You can't vote yet.");
+}
+```
+</CodeTabs>
+
+```text
+You can't vote yet.
+```
+
+Exactly one of the two blocks runs, never both and never neither. The else has no condition of its own: it's what happens when the if's condition is false.
+
+## Choosing between many options
+
+For more than two options, add conditions in between with `elif` in Python, short for "else if", or `else if` in JavaScript:
+
+<CodeTabs type>
+```python
+score = 72
+if score >= 90:
+    print("Grade: A")
+elif score >= 70:
+    print("Grade: B")
+elif score >= 50:
+    print("Grade: C")
+else:
+    print("Grade: F")
+```
+```js
+let score = 72;
+if (score >= 90) {
+  console.log("Grade: A");
+} else if (score >= 70) {
+  console.log("Grade: B");
+} else if (score >= 50) {
+  console.log("Grade: C");
+} else {
+  console.log("Grade: F");
+}
+```
+</CodeTabs>
+
+```text
+Grade: B
+```
+
+The conditions are checked in order, from the top. The first one that's true has its block run, and the rest are skipped, even if they're true too. A score of 72 is also at least 50, but the program never gets that far. If no condition is true, the else block runs. The else is optional: without one, if no condition is true, no block runs at all.
+
+Because the first match wins, order matters. Put the `>= 50` check first, and every score of 50 or more would get a C.
+
+## Setting a variable in a decision
+
+Often a decision picks a value rather than printing something. In Python, you can create the variable inside the blocks, as long as every block gives it a value. In JavaScript, a variable created with `let` inside a block only exists inside that block, so create it before the if statement with `let label;`, which gives it no value yet, and assign to it inside the blocks:
+
+<CodeTabs>
+```python
+items = 3
+if items == 1:
+    label = "item"
+else:
+    label = "items"
+print(f"You have {items} {label}.")
+```
+```js
+let items = 3;
+let label;
+if (items === 1) {
+  label = "item";
+} else {
+  label = "items";
+}
+console.log(`You have ${items} ${label}.`);
+```
+</CodeTabs>
+
+```text
+You have 3 items.
+```
+
+## Decisions inside decisions
+
+A block can hold any code, including another if statement. This is called **nesting**:
+
+<CodeTabs>
+```python
+has_ticket = True
+age = 12
+if has_ticket:
+    if age < 16:
+        print("Welcome! Children sit in the front rows.")
+    else:
+        print("Welcome! Find any free seat.")
+else:
+    print("Please buy a ticket first.")
+```
+```js
+let hasTicket = true;
+let age = 12;
+if (hasTicket) {
+  if (age < 16) {
+    console.log("Welcome! Children sit in the front rows.");
+  } else {
+    console.log("Welcome! Find any free seat.");
+  }
+} else {
+  console.log("Please buy a ticket first.");
+}
+```
+</CodeTabs>
+
+```text
+Welcome! Children sit in the front rows.
+```
+
+The inner if statement only runs when the outer condition is true, and its blocks are indented one step further.
+
+Nesting is useful, but deep nesting gets hard to follow. When you only need both conditions to be true, a single condition with "and" (`and` in Python, `&&` in JavaScript) is often simpler than an if inside an if.
+
+## Putting it together
+
+Here's a program that asks a question and decides what to say. Run it a few times with different answers:
+
+<CodeTabs>
+```python
+guess = int(input("Guess my number (1 to 10): "))
+if guess == 7:
+    print("You got it!")
+elif guess < 7:
+    print("Too low.")
+else:
+    print("Too high.")
+```
+```js
+let guess = Number(prompt("Guess my number (1 to 10): "));
+if (guess === 7) {
+  console.log("You got it!");
+} else if (guess < 7) {
+  console.log("Too low.");
+} else {
+  console.log("Too high.");
+}
+```
+</CodeTabs>
+
+```text
+Guess my number (1 to 10): 4
+Too low.
+```
+
+## Check your understanding
+
+<Quiz title="Making decisions">
+  <Question id="which-branch-runs">
+    A program checks `score >= 90`, then `score >= 70`, then `score >= 50`, in that order, with an else at the end. The score is 95. Which blocks run?
+    <Option correct>Only the first one</Option>
+    <Option>The first three</Option>
+    <Option>All four</Option>
+    <Explanation>Only the first true condition's block runs. 95 is also at least 70 and 50, but those checks are skipped once a match is found.</Explanation>
+  </Question>
+
+  <Question id="else-runs-when">
+    When does an else block run?
+    <Option>Always, after the if block</Option>
+    <Option correct>Only when none of the conditions before it are true</Option>
+    <Option>When the first condition is false, even if a later else-if condition is true</Option>
+    <Explanation>The else block is the fallback: it runs only when the if condition, and any else-if conditions, are all false.</Explanation>
+  </Question>
+
+  <Question id="python-block-end">
+    In Python, how does a block end?
+    <Option>With a closing curly bracket</Option>
+    <Option>With the word `end`</Option>
+    <Option correct>At the first line that's indented less than the block</Option>
+    <Explanation>Python uses indentation to group lines into blocks. JavaScript uses curly brackets instead.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="ticket-price">
+
+A cinema charges different prices by age:
+
+- Under 5: free (`0`)
+- Under 18: `6`
+- 65 or over: `7`
+- Everyone else: `10`
+
+Add an if statement below the starting lines that sets `price` to the right price for `age`. The tests check the price for the age in the starting lines, but your code should work for any age.
+
+```python starter
+age = 3
+```
+```python test price for a 3-year-old
+assert_equal(price, 0)
+```
+```js starter
+const age = 3;
+let price;
+```
+```js test price for a 3-year-old
+assertEqual(price, 0);
+```
+
+<Hint>Start with `if age < 5`, then add an else-if for each of the next two rules, and an else for everyone else.</Hint>
+
+<Hint>Order matters. A 3-year-old is also under 18, so check "under 5" before "under 18".</Hint>
+
+</Exercise>
+
+## Recap
+
+- An **if statement** runs a **block** of lines only when its condition is true.
+- Python marks a block with a colon and indentation. JavaScript uses parentheses around the condition and curly brackets around the block.
+- **else** runs when the condition is false. Add more conditions with `elif` in Python or `else if` in JavaScript.
+- Conditions are checked from the top, and only the first true one's block runs.
+- In JavaScript, create a variable with `let` before the if statement if you need it afterwards.
+- If statements can be **nested**. If you only need both conditions to be true, combining them with "and" is often simpler.
+
+In the next lesson, you'll make your program repeat steps, for as long as a condition stays true.
