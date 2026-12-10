@@ -1,0 +1,304 @@
+Programs are full of text: names, messages, addresses, passwords. In this lesson you'll join strings together, build messages from your variables, measure a string, pick out single characters, and tidy text up.
+
+## Joining strings
+
+You've seen that `+` joins two strings end to end. You can join as many as you like, including strings stored in variables:
+
+<CodeTabs>
+```python
+first = "Ada"
+last = "Lovelace"
+full = first + " " + last
+print(full)
+```
+```js
+let first = "Ada";
+let last = "Lovelace";
+let full = first + " " + last;
+console.log(full);
+```
+</CodeTabs>
+
+```text
+Ada Lovelace
+```
+
+`+` adds nothing between the strings, so the `" "` in the middle puts a space between the names. Leave it out, and you get `AdaLovelace`.
+
+To repeat a string, Python multiplies it with `*`. JavaScript uses `.repeat(...)`, which is a **method**: a function that belongs to a value, called with a dot after the value. You'll meet more methods later in this lesson.
+
+<CodeTabs>
+```python
+print("ha" * 3)
+print("-" * 20)
+```
+```js
+console.log("ha".repeat(3));
+console.log("-".repeat(20));
+```
+</CodeTabs>
+
+```text
+hahaha
+--------------------
+```
+
+## Building messages
+
+Joining with `+` gets awkward once a message mixes text and numbers. In Python, `"Age: " + 30` is a type error, like `"5" + 3` was. Both languages have a neater way to put values inside a string. Type this out yourself:
+
+<CodeTabs type>
+```python
+name = "Sam"
+age = 30
+print(f"{name} is {age} years old.")
+```
+```js
+let name = "Sam";
+let age = 30;
+console.log(`${name} is ${age} years old.`);
+```
+</CodeTabs>
+
+```text
+Sam is 30 years old.
+```
+
+- **Python** uses an **f-string**: a string with an `f` just before the opening quote. Anything inside curly brackets `{ }` is worked out, and its value goes into the string.
+- **JavaScript** uses a **template literal**: a string inside backticks `` ` `` instead of quotes. Anything inside `${ }` is worked out, and its value goes into the string.
+
+The brackets can hold any expression, not just a variable name:
+
+<CodeTabs>
+```python
+price = 4
+quantity = 3
+print(f"{quantity} tickets cost {price * quantity} pounds.")
+```
+```js
+let price = 4;
+let quantity = 3;
+console.log(`${quantity} tickets cost ${price * quantity} pounds.`);
+```
+</CodeTabs>
+
+```text
+3 tickets cost 12 pounds.
+```
+
+In the last lesson you saw that decimals can be slightly off. When you show one, you can round it to a set number of decimal places:
+
+<CodeTabs>
+```python
+total = 0.1 + 0.2
+print(f"Total: {total:.2f}")
+```
+```js
+let total = 0.1 + 0.2;
+console.log(`Total: ${total.toFixed(2)}`);
+```
+</CodeTabs>
+
+```text
+Total: 0.30
+```
+
+In Python, `:.2f` after the value means "2 decimal places". In JavaScript, `.toFixed(2)` does the same job.
+
+## How long is a string?
+
+The **length** of a string is how many characters it has. Spaces and punctuation count too:
+
+<CodeTabs>
+```python
+print(len("Hello"))
+print(len("Hello, world!"))
+print(len(""))
+```
+```js
+console.log("Hello".length);
+console.log("Hello, world!".length);
+console.log("".length);
+```
+</CodeTabs>
+
+```text
+5
+13
+0
+```
+
+Python has a function for this, `len(...)`. In JavaScript, every string has a `.length` you can read. It has no parentheses, because it's a fact about the string rather than something to do.
+
+## Picking out characters
+
+Each character in a string has a position, called its **index**. Counting starts at 0, not 1, so the first character is at index 0. Put the index in square brackets to get that character:
+
+<CodeTabs>
+```python
+word = "Python"
+print(word[0])
+print(word[1])
+print(word[5])
+```
+```js
+let word = "Python";
+console.log(word[0]);
+console.log(word[1]);
+console.log(word[5]);
+```
+</CodeTabs>
+
+```text
+P
+y
+n
+```
+
+"Python" has 6 characters, at indexes 0 to 5. The last index is always one less than the length.
+
+Starting at 0 feels odd at first, but nearly every programming language does it. Think of the index as "how many characters to skip from the start": to get the first one, you skip none.
+
+## Changing case and tidying up
+
+Strings come with lots of methods. Here are three you'll use a lot. The square brackets in the output show where each string starts and ends:
+
+<CodeTabs>
+```python
+city = "  Lisbon  "
+print("[" + city.upper() + "]")
+print("[" + city.lower() + "]")
+print("[" + city.strip() + "]")
+```
+```js
+let city = "  Lisbon  ";
+console.log("[" + city.toUpperCase() + "]");
+console.log("[" + city.toLowerCase() + "]");
+console.log("[" + city.trim() + "]");
+```
+</CodeTabs>
+
+```text
+[  LISBON  ]
+[  lisbon  ]
+[Lisbon]
+```
+
+- `upper()` in Python, or `toUpperCase()` in JavaScript, makes every letter a capital.
+- `lower()` in Python, or `toLowerCase()` in JavaScript, makes every letter small.
+- `strip()` in Python, or `trim()` in JavaScript, removes spaces from both ends. Spaces in the middle stay.
+
+Tidying text like this is common when it comes from a person. Someone typing their email address might add a space at the end or use a capital letter, and you'd still want to recognise it.
+
+A method gives you a new string. It doesn't change the original:
+
+<CodeTabs>
+```python
+city = "Lisbon"
+loud = city.upper()
+print(loud)
+print(city)
+```
+```js
+let city = "Lisbon";
+let loud = city.toUpperCase();
+console.log(loud);
+console.log(city);
+```
+</CodeTabs>
+
+```text
+LISBON
+Lisbon
+```
+
+To keep the result, store it in a variable. To change `city` itself, assign the result back to it, like you did with `score = score + 5`.
+
+## Check your understanding
+
+<Quiz title="Working with text">
+  <Question>
+    A variable `word` holds `"coding"`. What is at index 2?
+    <Option>`o`</Option>
+    <Option correct>`d`</Option>
+    <Option>`i`</Option>
+    <Explanation>Counting starts at 0: `c` is at 0, `o` at 1, and `d` at 2.</Explanation>
+  </Question>
+
+  <Question>
+    How long is the string `"Hi there!"`?
+    <Option>`7`</Option>
+    <Option>`8`</Option>
+    <Option correct>`9`</Option>
+    <Explanation>Every character counts, including the space and the exclamation mark: 2 + 1 + 5 + 1 = 9.</Explanation>
+  </Question>
+
+  <Question>
+    A variable `name` holds `"Ada"`. A line of code calls the method that makes `name` uppercase, but doesn't store the result. What does `name` hold now?
+    <Option correct>`"Ada"`</Option>
+    <Option>`"ADA"`</Option>
+    <Option>Nothing</Option>
+    <Explanation>Methods give you a new string and leave the original alone. To change `name`, you'd assign the result back to it.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="tidy-the-name">
+
+Someone typed their name into a sign-up form with extra spaces around it. Add code below the starting line to create four variables:
+
+- `clean`: the name without the spaces around it.
+- `loud`: the clean name in capital letters.
+- `initial`: the first letter of the clean name.
+- `greeting`: the message `Hello, Ada Lovelace!`, built from `clean`.
+
+Work each one out from `name` or `clean`, rather than typing the answer.
+
+```python starter
+name = "   Ada Lovelace  "
+```
+```python test clean has no spaces around it
+assert_equal(clean, "Ada Lovelace")
+```
+```python test loud is in capitals
+assert_equal(loud, "ADA LOVELACE")
+```
+```python test initial is the first letter
+assert_equal(initial, "A")
+```
+```python test greeting uses the clean name
+assert_equal(greeting, "Hello, Ada Lovelace!")
+```
+```js starter
+const name = "   Ada Lovelace  ";
+```
+```js test clean has no spaces around it
+assertEqual(clean, "Ada Lovelace");
+```
+```js test loud is in capitals
+assertEqual(loud, "ADA LOVELACE");
+```
+```js test initial is the first letter
+assertEqual(initial, "A");
+```
+```js test greeting uses the clean name
+assertEqual(greeting, "Hello, Ada Lovelace!");
+```
+
+<Hint>Start with `clean`, using `strip()` in Python or `trim()` in JavaScript. The other three can all use `clean`.</Hint>
+
+<Hint>The first letter is at index 0. For the greeting, use an f-string in Python or a template literal in JavaScript.</Hint>
+
+</Exercise>
+
+## Recap
+
+- `+` joins strings. Python repeats a string with `*`, and JavaScript with `.repeat(...)`.
+- Put values inside a string with an f-string in Python (`f"Hi {name}"`) or a template literal in JavaScript (`` `Hi ${name}` ``).
+- Round a decimal for display with `:.2f` in Python, or `.toFixed(2)` in JavaScript.
+- Get a string's length with `len(text)` in Python, or `text.length` in JavaScript.
+- Each character has an **index**, starting at 0. Get one with square brackets: `text[0]`.
+- **Methods** are tools that belong to a value: `upper`, `lower` and `strip` in Python, or `toUpperCase`, `toLowerCase` and `trim` in JavaScript. They give you a new string and leave the original unchanged.
+
+In the next lesson, you'll ask the person running your program for input, and turn the text they type into numbers.
