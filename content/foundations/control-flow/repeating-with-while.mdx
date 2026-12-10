@@ -1,0 +1,249 @@
+Computers are good at doing the same thing many times without getting bored. In this lesson you'll write **loops**: code that repeats a block of lines for as long as a condition stays true.
+
+## The while loop
+
+A **while loop** looks like an if statement, but instead of running its block once, it keeps running it while the condition is true. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+count = 1
+while count <= 3:
+    print(count)
+    count += 1
+print("Done!")
+```
+```js
+let count = 1;
+while (count <= 3) {
+  console.log(count);
+  count += 1;
+}
+console.log("Done!");
+```
+</CodeTabs>
+
+```text
+1
+2
+3
+Done!
+```
+
+Here's what happens, step by step:
+
+1. `count` starts at 1. The condition `count <= 3` is true, so the block runs: it prints 1, and `count` becomes 2.
+2. Back at the top, the condition is checked again. `2 <= 3` is still true, so it prints 2, and `count` becomes 3.
+3. The condition is true again, so it prints 3, and `count` becomes 4.
+4. Now the condition is false, because 4 is more than 3. The loop ends, and the program carries on with the line after it.
+
+Each time the block runs is called an **iteration**. Blocks work the same way as in if statements: a colon and indentation in Python, and parentheses around the condition with curly brackets around the block in JavaScript.
+
+If the condition is false the first time it's checked, the block doesn't run at all.
+
+## Counters
+
+`count` in that loop is a **counter**: a variable that keeps track of how many times something has happened. A loop with a counter has three parts, and it needs all of them:
+
+- A starting value, set before the loop: `count = 1`.
+- A condition that says when to keep going: `count <= 3`.
+- A step that moves the counter on, inside the loop: `count += 1`.
+
+The counter can count down, or move in bigger steps:
+
+<CodeTabs>
+```python
+seconds = 10
+while seconds > 0:
+    print(seconds)
+    seconds -= 3
+print("Lift off!")
+```
+```js
+let seconds = 10;
+while (seconds > 0) {
+  console.log(seconds);
+  seconds -= 3;
+}
+console.log("Lift off!");
+```
+</CodeTabs>
+
+```text
+10
+7
+4
+1
+Lift off!
+```
+
+After printing 1, `seconds` becomes -2. That isn't more than 0, so the loop stops.
+
+## Adding things up
+
+A loop can build up a result as it goes. This one adds the numbers from 1 to 100, keeping a running **total** in a second variable:
+
+<CodeTabs>
+```python
+total = 0
+number = 1
+while number <= 100:
+    total += number
+    number += 1
+print(total)
+```
+```js
+let total = 0;
+let number = 1;
+while (number <= 100) {
+  total += number;
+  number += 1;
+}
+console.log(total);
+```
+</CodeTabs>
+
+```text
+5050
+```
+
+`total` starts at 0, because nothing has been added yet. Each iteration adds the current number to it. That's 100 additions, done in a moment.
+
+## Loops that never end
+
+If the condition never becomes false, the loop never ends. This is called an **infinite loop**, and the easiest way to write one is to forget the step:
+
+<CodeTabs>
+```python
+count = 1
+while count <= 3:
+    print(count)
+```
+```js
+let count = 1;
+while (count <= 3) {
+  console.log(count);
+}
+```
+</CodeTabs>
+
+`count` is always 1, so `count <= 3` is always true, and the program prints 1 forever. Try running it: the console fills with 1s. After 1000 lines the console stops showing more, but the loop is still running. Press Stop to end it. If you don't, this site stops it for you after 10 seconds. On your own computer, press Ctrl+C in the terminal to stop a program that's stuck.
+
+When a loop doesn't stop, check that something inside it changes the condition, and that the change moves towards making it false. For example, a countdown that adds to `seconds` instead of taking away never reaches 0, so it's just as stuck as one with no step at all.
+
+## Stopping early with break
+
+Sometimes you only find out inside the loop that it's time to stop. `break` ends the loop straight away, and the program carries on after it.
+
+This makes `break` useful for asking a question until you get a good answer. The condition is just true (`True` in Python, `true` in JavaScript), so on its own the loop would never end. `break` stops it once the answer is valid:
+
+<CodeTabs type>
+```python
+while True:
+    number = int(input("Pick a number above 0: "))
+    if number > 0:
+        break
+    print("That's not above 0. Try again.")
+print(f"You picked {number}.")
+```
+```js
+let number;
+while (true) {
+  number = Number(prompt("Pick a number above 0: "));
+  if (number > 0) {
+    break;
+  }
+  console.log("That's not above 0. Try again.");
+}
+console.log(`You picked ${number}.`);
+```
+</CodeTabs>
+
+```text
+Pick a number above 0: -4
+That's not above 0. Try again.
+Pick a number above 0: 0
+That's not above 0. Try again.
+Pick a number above 0: 12
+You picked 12.
+```
+
+When the number is above 0, `break` ends the loop, and the line saying "Try again" is skipped. Otherwise, the loop goes back to the top and asks again.
+
+In JavaScript, `number` is created before the loop, with no value yet, so the line after the loop can still use it. A variable created with `let` inside the loop's block would only exist inside it.
+
+This loop only checks that the number is above 0. An answer that isn't a number at all still stops Python with a value error. In JavaScript, it becomes `NaN`, which isn't above 0, so the program asks again.
+
+If the `break` is never reached, a loop like this never ends, so make sure there's always a way out.
+
+## Check your understanding
+
+<Quiz title="Repeating with while">
+  <Question id="how-many-iterations">
+    A counter starts at 0. A while loop runs while the counter is less than 5, and adds 1 to it each time. How many times does the block run?
+    <Option>4</Option>
+    <Option correct>5</Option>
+    <Option>6</Option>
+    <Explanation>The block runs with the counter at 0, 1, 2, 3 and 4. When it reaches 5, the condition is false and the loop stops.</Explanation>
+  </Question>
+
+  <Question id="false-at-start">
+    What happens if a while loop's condition is false the first time it's checked?
+    <Option>The block runs once, then the loop stops</Option>
+    <Option correct>The block doesn't run at all</Option>
+    <Option>The program stops with an error</Option>
+    <Explanation>The condition is checked before each iteration, including the first. If it starts out false, the program skips straight past the loop.</Explanation>
+  </Question>
+
+  <Question id="cause-of-infinite-loop">
+    A loop is meant to count from 1 to 10, but it never stops. What's the most likely cause?
+    <Option correct>Nothing inside the loop changes the counter</Option>
+    <Option>The counter starts at 1 instead of 0</Option>
+    <Option>The loop uses `break`</Option>
+    <Explanation>If the counter never changes, the condition never becomes false. Check for the step that moves the counter on.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="doubling-town">
+
+A town has 125 people, and its population doubles every year. Write a while loop below the starting lines that works out how many years it takes for the population to reach 1000 or more.
+
+When your loop ends, `population` should hold the population at that point, and `years` should hold the number of years that passed.
+
+```python starter
+population = 125
+years = 0
+```
+```python test years counts the doublings
+assert_equal(years, 3)
+```
+```python test population when the loop ends
+assert_equal(population, 1000)
+```
+```js starter
+let population = 125;
+let years = 0;
+```
+```js test years counts the doublings
+assertEqual(years, 3);
+```
+```js test population when the loop ends
+assertEqual(population, 1000);
+```
+
+<Hint>Keep looping while the population is less than 1000.</Hint>
+
+<Hint>Each iteration is one year: double the population with `population *= 2`, and add 1 to `years`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **while loop** repeats its block for as long as its condition is true. The condition is checked before every **iteration**.
+- A **counter** needs a starting value, a condition, and a step inside the loop that moves it on.
+- To build up a result, start a variable like `total` before the loop, and add to it inside.
+- A loop whose condition never becomes false is an **infinite loop**. Press Stop to end one here, or Ctrl+C in a terminal.
+- `break` ends a loop straight away. A loop whose condition is always true, with a `break` inside, is a handy way to ask again until an answer is in range.
+
+In the next lesson, you'll meet a second kind of loop, which repeats a set number of times without a counter to manage.

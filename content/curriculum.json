@@ -87,6 +87,13 @@
               "summary": "Use if, else if, and else to choose which lines of code run.",
               "minutes": 12,
               "file": "foundations/control-flow/making-decisions.mdx"
+            },
+            {
+              "slug": "repeating-with-while",
+              "title": "Repeating with while",
+              "summary": "Repeat code for as long as a condition is true, count with a counter, and stop early with break.",
+              "minutes": 12,
+              "file": "foundations/control-flow/repeating-with-while.mdx"
             }
           ]
         }
