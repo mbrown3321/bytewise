@@ -68,6 +68,20 @@
               "file": "foundations/values-and-variables/getting-input.mdx"
             }
           ]
+        },
+        {
+          "slug": "control-flow",
+          "title": "Control flow",
+          "description": "Make decisions with if statements and repeat steps with loops.",
+          "lessons": [
+            {
+              "slug": "comparisons-and-booleans",
+              "title": "Comparisons and booleans",
+              "summary": "Compare values to get true-or-false answers, and combine them with and, or, and not.",
+              "minutes": 11,
+              "file": "foundations/control-flow/comparisons-and-booleans.mdx"
+            }
+          ]
         }
       ]
     },

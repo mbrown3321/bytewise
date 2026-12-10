@@ -1,0 +1,361 @@
+Before a program can make a decision, it needs a question with a yes-or-no answer. Is the password right? Is the basket £50 or more? In this lesson you'll ask those questions by comparing values, and combine the answers into bigger questions.
+
+## Comparing values
+
+A **comparison** checks how two values relate, and gives back a boolean: true or false. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+print(5 > 3)
+print(5 < 3)
+print(2 + 2 == 4)
+```
+```text python
+True
+False
+True
+```
+```js
+console.log(5 > 3);
+console.log(5 < 3);
+console.log(2 + 2 === 4);
+```
+```text js
+true
+false
+true
+```
+</CodeTabs>
+
+The maths happens first, so the last line compares 4 with 4. Here are all six comparison operators:
+
+| Question | Python | JavaScript |
+| --- | --- | --- |
+| Equal to? | `==` | `===` |
+| Not equal to? | `!=` | `!==` |
+| Less than? | `<` | `<` |
+| Greater than? | `>` | `>` |
+| Less than or equal to? | `<=` | `<=` |
+| Greater than or equal to? | `>=` | `>=` |
+
+JavaScript also has `==` and `!=`. They convert values to the same type before comparing, which gives surprises like `"" == 0` being true. Stick to `===` and `!==`.
+
+## Equals is not assignment
+
+A single `=` and a double (or triple) one look alike, but they do different jobs:
+
+- `score = 10` is an **assignment**. It stores `10` in `score`.
+- `score == 10` in Python, or `score === 10` in JavaScript, is a **comparison**. It asks whether `score` holds `10`, and changes nothing.
+
+<CodeTabs>
+```python
+score = 10
+print(score == 10)
+print(score == 12)
+print(score)
+```
+```text python
+True
+False
+10
+```
+```js
+let score = 10;
+console.log(score === 10);
+console.log(score === 12);
+console.log(score);
+```
+```text js
+true
+false
+10
+```
+</CodeTabs>
+
+Mixing them up is one of the most common beginner mistakes. If you're asking a question, you need the longer one.
+
+## Storing the answer
+
+A comparison gives a value like any other, so you can store it in a variable. Names that read like a yes-or-no question make the code easy to follow:
+
+<CodeTabs>
+```python
+basket = 62.5
+free_delivery = basket >= 50
+print(free_delivery)
+```
+```text python
+True
+```
+```js
+let basket = 62.5;
+let freeDelivery = basket >= 50;
+console.log(freeDelivery);
+```
+```text js
+true
+```
+</CodeTabs>
+
+## Comparing text
+
+You can compare strings too. Two strings are equal only if every character matches, capital letters included:
+
+<CodeTabs>
+```python
+password = "swordfish"
+print(password == "swordfish")
+print(password == "Swordfish")
+print(password != "hunter2")
+```
+```text python
+True
+False
+True
+```
+```js
+let password = "swordfish";
+console.log(password === "swordfish");
+console.log(password === "Swordfish");
+console.log(password !== "hunter2");
+```
+```text js
+true
+false
+true
+```
+</CodeTabs>
+
+To ignore capitals, make both sides lowercase before comparing, with `lower()` in Python or `toLowerCase()` in JavaScript.
+
+A number and a string are never equal, even when they look alike. The number `5` and the string `"5"` aren't the same value:
+
+<CodeTabs>
+```python
+print(5 == "5")
+print(5 == int("5"))
+```
+```text python
+False
+True
+```
+```js
+console.log(5 === "5");
+console.log(5 === Number("5"));
+```
+```text js
+false
+true
+```
+</CodeTabs>
+
+This is another reason to convert input before you use it: an answer of `"5"` isn't equal to `5` until you turn it into a number.
+
+## Careful with decimals
+
+In the numbers lesson you saw that `0.1 + 0.2` comes out a tiny bit off. That matters when you compare:
+
+<CodeTabs>
+```python
+print(0.1 + 0.2 == 0.3)
+```
+```text python
+False
+```
+```js
+console.log(0.1 + 0.2 === 0.3);
+```
+```text js
+false
+```
+</CodeTabs>
+
+The sum is `0.30000000000000004`, which isn't exactly `0.3`. Comparing decimals with less than or greater than is fine, but be wary of checking whether two decimals are exactly equal.
+
+## Combining conditions
+
+Real questions often have more than one part. "Is it the weekend **and** is it sunny?" Both languages have three operators for combining booleans. Type this out:
+
+<CodeTabs type>
+```python
+weekend = True
+sunny = False
+print(weekend and sunny)
+print(weekend or sunny)
+print(not sunny)
+```
+```text python
+False
+True
+True
+```
+```js
+let weekend = true;
+let sunny = false;
+console.log(weekend && sunny);
+console.log(weekend || sunny);
+console.log(!sunny);
+```
+```text js
+false
+true
+true
+```
+</CodeTabs>
+
+| Meaning | Python | JavaScript | True when… |
+| --- | --- | --- | --- |
+| and | `and` | `&&` | both sides are true |
+| or | `or` | `\|\|` | at least one side is true |
+| not | `not` | `!` | the value is false |
+
+"Or" here means "either one, or both". If it's the weekend and sunny, `weekend or sunny` is still true.
+
+Usually the parts are comparisons themselves:
+
+<CodeTabs>
+```python
+age = 25
+has_ticket = True
+can_enter = age >= 18 and has_ticket
+print(can_enter)
+```
+```text python
+True
+```
+```js
+let age = 25;
+let hasTicket = true;
+let canEnter = age >= 18 && hasTicket;
+console.log(canEnter);
+```
+```text js
+true
+```
+</CodeTabs>
+
+Comparisons are worked out before "and" and "or", so the age check becomes true first, and then it's combined with the ticket.
+
+## Using parentheses
+
+When you mix "and" with "or", use parentheses to make the order clear, just like in maths. A shop gives members a discount, but only at the weekend or on a holiday. Today is a holiday, and this shopper isn't a member:
+
+<CodeTabs>
+```python
+member = False
+weekend = False
+holiday = True
+print(member and (weekend or holiday))
+print(member and weekend or holiday)
+```
+```text python
+False
+True
+```
+```js
+let member = false;
+let weekend = false;
+let holiday = true;
+console.log(member && (weekend || holiday));
+console.log(member && weekend || holiday);
+```
+```text js
+false
+true
+```
+</CodeTabs>
+
+The first line gets it right. The part in parentheses is worked out first: it's a holiday, so "weekend or holiday" is true. But the shopper isn't a member, so the answer is false.
+
+The second line leaves the parentheses out. "And" is worked out before "or", so it really asks "(member and weekend) or holiday", and on a holiday everyone gets the discount. Parentheses make your meaning clear to the computer and to anyone reading your code.
+
+## Check your understanding
+
+<Quiz title="Comparisons and booleans">
+  <Question id="greater-or-equal">
+    What does `10 >= 10` give?
+    <Option correct>True</Option>
+    <Option>False</Option>
+    <Option>An error</Option>
+    <Explanation>`>=` means "greater than or equal to". 10 isn't greater than 10, but it is equal, so the answer is true.</Explanation>
+  </Question>
+
+  <Question id="assignment-or-comparison">
+    A line of code has a single `=` between a variable and a value. What does it do?
+    <Option>Checks whether the variable holds that value</Option>
+    <Option correct>Stores the value in the variable</Option>
+    <Option>Both</Option>
+    <Explanation>A single `=` is always an assignment. To check whether two values are equal, use `==` in Python or `===` in JavaScript.</Explanation>
+  </Question>
+
+  <Question id="or-with-one-true">
+    A door opens if you have a key or know the code. You have no key, but you know the code. Is "has key or knows code" true?
+    <Option correct>Yes</Option>
+    <Option>No</Option>
+    <Explanation>"Or" is true when at least one side is true. Knowing the code is enough.</Explanation>
+  </Question>
+
+  <Question id="number-equals-string">
+    Using `==` in Python or `===` in JavaScript, is the number `7` equal to the string `"7"`?
+    <Option>Yes, they look the same</Option>
+    <Option correct>No, one is a number and the other is a string</Option>
+    <Explanation>With these operators, a number and a string are never equal. Convert the string to a number first if you want to compare them as numbers.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="can-they-ride">
+
+A roller coaster has two rules. Riders must be at least 140 cm tall, and they must be 16 or older or riding with an adult. Add code below the starting lines to create three variables:
+
+- `tall_enough` in Python, or `tallEnough` in JavaScript: whether `height` is at least 140.
+- `old_enough` in Python, or `oldEnough` in JavaScript: whether `age` is at least 16.
+- `can_ride` in Python, or `canRide` in JavaScript: whether the rider meets both rules.
+
+Use comparisons and the variables, rather than typing true or false yourself.
+
+```python starter
+age = 14
+height = 135
+with_adult = True
+```
+```python test tall_enough checks the height
+assert_equal(tall_enough, False)
+```
+```python test old_enough checks the age
+assert_equal(old_enough, False)
+```
+```python test can_ride combines both rules
+assert_equal(can_ride, False)
+```
+```js starter
+const age = 14;
+const height = 135;
+const withAdult = true;
+```
+```js test tallEnough checks the height
+assertEqual(tallEnough, false);
+```
+```js test oldEnough checks the age
+assertEqual(oldEnough, false);
+```
+```js test canRide combines both rules
+assertEqual(canRide, false);
+```
+
+<Hint>"At least 140" means 140 counts, so use `>=`.</Hint>
+
+<Hint>The second rule is "old enough or with an adult". Put that part in parentheses, and combine it with `tall_enough` (or `tallEnough`) using "and".</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **comparison** gives a boolean. The operators are `==`, `!=`, `<`, `>`, `<=` and `>=`, with `===` and `!==` for equality in JavaScript.
+- A single `=` stores a value. Two (or three) of them compare.
+- Strings are equal only if every character matches, capitals included. A number and a string are never equal.
+- Be careful checking whether two decimals are exactly equal.
+- Combine booleans with "and" (`and`, `&&`), "or" (`or`, `||`) and "not" (`not`, `!`). Use parentheses when you mix them.
+
+In the next lesson, you'll use these true-or-false answers to make your program choose what to do.
