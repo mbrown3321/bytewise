@@ -8,12 +8,15 @@ import {
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExerciseLessonProvider } from "@/components/exercise/exercise-lesson";
+import { resetReader } from "@/lib/profile/reader";
+import { ReaderGuard } from "@/components/auth/reader-guard";
 import type { AnswerInput, AnswerResult } from "@/lib/quiz/actions";
 import { Explanation, Option, Question, Quiz } from "./quiz";
 
-const session = { signedIn: true };
+// The signed-in reader's id; undefined when signed out.
+const session: { userId?: string } = {};
 vi.mock("@/lib/profile/client", () => ({
-  hasSession: vi.fn(async () => session.signedIn),
+  getSessionUserId: vi.fn(async () => session.userId),
 }));
 const recordQuizAnswer = vi.fn<(input: AnswerInput) => Promise<AnswerResult>>(
   async () => ({ saved: true, correct: true, lessonCompleted: false }),
@@ -30,7 +33,9 @@ vi.mock("@/lib/quiz/client", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  session.signedIn = true;
+  vi.unstubAllGlobals();
+  resetReader();
+  session.userId = "a";
 });
 
 function singleChoiceQuiz() {
@@ -457,7 +462,10 @@ describe("saving answers", () => {
   const LESSON = { track: "t", module: "m", lesson: "l" };
   const KEY_HASH = "k";
   const inLesson = (node: ReactNode) => (
-    <ExerciseLessonProvider lesson={LESSON}>{node}</ExerciseLessonProvider>
+    <>
+      <ReaderGuard />
+      <ExerciseLessonProvider lesson={LESSON}>{node}</ExerciseLessonProvider>
+    </>
   );
   const answer = (option: string) => {
     fireEvent.click(screen.getByRole("radio", { name: option }));
@@ -486,10 +494,21 @@ describe("saving answers", () => {
   });
 
   it("saves nothing for a signed-out reader", async () => {
-    session.signedIn = false;
+    session.userId = undefined;
     render(inLesson(singleChoiceQuiz()));
     answer("const");
     await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
+    expect(recordQuizAnswer).not.toHaveBeenCalled();
+  });
+
+  it("reloads instead of saving when another reader has signed in since the page loaded", async () => {
+    render(inLesson(singleChoiceQuiz()));
+    await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
+    session.userId = "b";
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    answer("let");
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(recordQuizAnswer).not.toHaveBeenCalled();
   });
 

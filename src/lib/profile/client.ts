@@ -16,11 +16,6 @@ export async function getSessionUserId(): Promise<string | undefined> {
   return data.session?.user.id;
 }
 
-/** Whether someone is signed in; see getSessionUserId. */
-export async function hasSession() {
-  return (await getSessionUserId()) !== undefined;
-}
-
 /**
  * The signed-in user's saved code language, read from the browser. Null when
  * signed out or not chosen yet. Saving goes through the savePreferredLanguage

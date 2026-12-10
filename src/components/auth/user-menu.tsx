@@ -55,7 +55,7 @@ export async function UserMenu() {
         <Link href="/settings" className={navLinkClass}>
           Settings
         </Link>
-        <LogOutButton userId={data.claims.sub} />
+        <LogOutButton />
       </AccountMenu>
       {profile && !profile.timezone && <TimezoneSync />}
     </div>

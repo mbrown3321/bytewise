@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { ReaderGuard } from "@/components/auth/reader-guard";
 import { NewVersionToast } from "@/components/new-version-toast";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -36,6 +38,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1">{children}</main>
         <SiteFooter />
         <NewVersionToast />
+        {/* usePathname() isn't known while prerendering dynamic routes such
+            as /u/[username], and the build requires a boundary for it. */}
+        <Suspense fallback={null}>
+          <ReaderGuard />
+        </Suspense>
       </body>
     </html>
   );

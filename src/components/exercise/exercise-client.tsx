@@ -25,7 +25,7 @@ import {
 } from "@/lib/exercise/harness";
 import { recordExerciseAttempt } from "@/lib/exercise/actions";
 import { fetchLatestCode } from "@/lib/exercise/client";
-import { hasSession } from "@/lib/profile/client";
+import { confirmReader } from "@/lib/profile/reader";
 import { compiles } from "@/lib/runner/execute";
 import { CANCELLED } from "@/lib/runner/protocol";
 import type { RunResult } from "@/lib/runner/types";
@@ -167,7 +167,7 @@ export function ExerciseClient({
     setError();
     if (!lesson) return;
     try {
-      if (!(await hasSession())) return;
+      if (!(await confirmReader())) return;
       const result = await recordExerciseAttempt({
         ...lesson,
         exerciseId: id,

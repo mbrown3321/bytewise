@@ -3,9 +3,9 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useExerciseLesson } from "@/components/exercise/exercise-lesson";
-import { hasSession } from "@/lib/profile/client";
 import { recordQuizAnswer } from "@/lib/quiz/actions";
 import { fetchLatestAnswer } from "@/lib/quiz/client";
+import { confirmReader } from "@/lib/profile/reader";
 
 export type QuestionCardProps = {
   /** The question's id in its lesson; answers are saved under it. */
@@ -86,7 +86,7 @@ export function QuestionCard({
     };
     setError();
     try {
-      if (!(await hasSession())) return;
+      if (!(await confirmReader())) return;
       const result = await recordQuizAnswer({
         ...lesson,
         questionId,

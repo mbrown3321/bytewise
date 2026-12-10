@@ -9,15 +9,16 @@ import {
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePreferredLanguage } from "@/lib/profile/actions";
-import { fetchPreferredLanguage, hasSession } from "@/lib/profile/client";
+import { fetchPreferredLanguage } from "@/lib/profile/client";
+import { confirmReader } from "@/lib/profile/reader";
 import { STORAGE_KEY } from "./code-language";
 import { CodePanel, CodeTabs } from "./code-tabs";
 
 // Signed out unless a test says otherwise.
 vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(),
-  hasSession: vi.fn(),
 }));
+vi.mock("@/lib/profile/reader", () => ({ confirmReader: vi.fn() }));
 vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
 
 function example(name: string) {
@@ -43,7 +44,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.mocked(fetchPreferredLanguage).mockResolvedValue(null);
   vi.mocked(savePreferredLanguage).mockResolvedValue();
-  vi.mocked(hasSession).mockResolvedValue(true);
+  vi.mocked(confirmReader).mockResolvedValue(true);
   // jsdom doesn't implement scrolling.
   vi.spyOn(window, "scrollBy").mockImplementation(() => {});
 });
@@ -220,11 +221,11 @@ describe("CodeTabs for signed-in readers", () => {
     );
   });
 
-  it("doesn't save for signed-out readers", async () => {
-    vi.mocked(hasSession).mockResolvedValue(false);
+  it("doesn't save unless the reader is confirmed", async () => {
+    vi.mocked(confirmReader).mockResolvedValue(false);
     render(example("a"));
     fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
-    await waitFor(() => expect(hasSession).toHaveBeenCalled());
+    await waitFor(() => expect(confirmReader).toHaveBeenCalled());
     expect(savePreferredLanguage).not.toHaveBeenCalled();
   });
 

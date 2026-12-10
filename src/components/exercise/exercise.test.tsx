@@ -11,6 +11,8 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSharedRunners } from "@/components/code-editor/use-code-run";
 import { RESULT_MARKER } from "@/lib/exercise/harness";
+import { resetReader } from "@/lib/profile/reader";
+import { ReaderGuard } from "@/components/auth/reader-guard";
 import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
 import type { CodeLanguage } from "@/lib/content/code-languages";
 import type { AttemptResult } from "@/lib/exercise/actions";
@@ -24,10 +26,11 @@ import {
 } from "./exercise-client";
 
 vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
-const session = { signedIn: false };
+// The signed-in reader's id; undefined when signed out.
+const session: { userId?: string } = {};
 vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(async () => undefined),
-  hasSession: vi.fn(async () => session.signedIn),
+  getSessionUserId: vi.fn(async () => session.userId),
 }));
 const recordExerciseAttempt = vi.fn<(input: unknown) => Promise<AttemptResult>>(
   async () => ({ saved: true, lessonCompleted: false }),
@@ -43,7 +46,8 @@ vi.mock("@/lib/exercise/client", () => ({
 }));
 
 beforeEach(() => {
-  session.signedIn = false;
+  session.userId = undefined;
+  resetReader();
   localStorage.clear();
   window.matchMedia = vi.fn(() => ({
     matches: false,
@@ -89,6 +93,7 @@ vi.mock("@/lib/runner/py-runner", () => ({
 afterEach(() => {
   resetSharedRunners();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const results = (result?: unknown) =>
@@ -391,15 +396,18 @@ describe("ExerciseClient attempts", () => {
   async function setupInLesson(nextScript: Script) {
     script = nextScript;
     render(
-      <ExerciseLessonProvider lesson={LESSON}>
-        <ExerciseClient id="ex" code={CODE} hints={[]} />
-      </ExerciseLessonProvider>,
+      <>
+        <ReaderGuard />
+        <ExerciseLessonProvider lesson={LESSON}>
+          <ExerciseClient id="ex" code={CODE} hints={[]} />
+        </ExerciseLessonProvider>
+      </>,
     );
     return screen.findByRole("textbox", { name: "Python code" });
   }
 
   it("records each Check for a signed-in reader", async () => {
-    session.signedIn = true;
+    session.userId = "a";
     await setupInLesson(passing);
     await click("Check");
     await waitFor(() =>
@@ -429,7 +437,7 @@ describe("ExerciseClient attempts", () => {
   });
 
   it("shows why an attempt wasn't saved", async () => {
-    session.signedIn = true;
+    session.userId = "a";
     recordExerciseAttempt.mockResolvedValueOnce({
       saved: false,
       error: "Too many attempts. Wait a minute and try again.",
@@ -461,8 +469,38 @@ describe("ExerciseClient attempts", () => {
     ).toHaveTextContent("function f() {}");
   });
 
+  describe("when another reader signs in", () => {
+    const reload = vi.fn();
+    beforeEach(() => vi.stubGlobal("location", { reload }));
+
+    it("reloads instead of saving", async () => {
+      session.userId = "a";
+      await setupInLesson(passing);
+      // Reader a logs out in another tab, and reader b logs in.
+      session.userId = "b";
+      await click("Check");
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(recordExerciseAttempt).not.toHaveBeenCalled();
+    });
+
+    it("keeps a signed-out draft for them, then treats the page as theirs", async () => {
+      await setupInLesson(passing);
+      session.userId = "b";
+      await click("Check");
+      await waitFor(() =>
+        expect(recordExerciseAttempt).toHaveBeenCalledTimes(1),
+      );
+      expect(reload).not.toHaveBeenCalled();
+      // From then on the page belongs to b, so another reader gets a reload.
+      session.userId = "c";
+      await click("Check");
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(recordExerciseAttempt).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("doesn't load or save outside a lesson", async () => {
-    session.signedIn = true;
+    session.userId = "a";
     await setup(passing);
     await click("Check");
     expect(fetchLatestCode).not.toHaveBeenCalled();
