@@ -54,6 +54,9 @@ vi.mock("@/lib/content/exercises", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getLessonExercises: () => exercises,
 }));
+vi.mock("@/lib/content/quizzes", () => ({
+  getLessonQuizzes: () => new Map(),
+}));
 vi.mock("@/lib/progress/data", () => ({
   getUserId: async () => userId,
   saveLessonStatus: (...args: unknown[]) => saveLessonStatus(...args),

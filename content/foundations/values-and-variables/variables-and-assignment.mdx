@@ -212,7 +212,7 @@ Take extra care on the left side of `=`. Writing `scroe = 15` by mistake usually
 ## Check your understanding
 
 <Quiz title="Variables and assignment">
-  <Question>
+  <Question id="reassign-from-itself">
     A program sets `lives` to `3`, then runs `lives = lives - 1`. What is `lives` now?
     <Option>`3`</Option>
     <Option correct>`2`</Option>
@@ -220,7 +220,7 @@ Take extra care on the left side of `=`. Writing `scroe = 15` by mistake usually
     <Explanation>The right side is worked out first: `3 - 1` is `2`. Then `2` becomes the new value of `lives`.</Explanation>
   </Question>
 
-  <Question>
+  <Question id="valid-names">
     Which of these names can you use for a variable?
     <Option correct>`player2`</Option>
     <Option>`2player`</Option>
@@ -229,7 +229,7 @@ Take extra care on the left side of `=`. Writing `scroe = 15` by mistake usually
     <Explanation>Names can't start with a digit or contain spaces. `total_price` works in both languages, though JavaScript programmers would usually write `totalPrice`.</Explanation>
   </Question>
 
-  <Question>
+  <Question id="assignment-is-a-snapshot">
     A program sets `width` to `5`, then `area` to `width * 2`, then `width` to `8`. What is `area` now?
     <Option correct>`10`</Option>
     <Option>`16`</Option>

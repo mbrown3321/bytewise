@@ -65,6 +65,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"quiz_answers": {
+                  Row: {
+                    "correct": boolean,"created_at": string,"id": number,"key_hash": string,"lesson_slug": string,"module_slug": string,"option_count": number,"question_id": string,"selected": (number)[],"track_slug": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "correct": boolean,"created_at"?: string,"id"?: never,"key_hash": string,"lesson_slug": string,"module_slug": string,"option_count": number,"question_id": string,"selected": (number)[],"track_slug": string,"user_id": string
+                  }
+                  Update: {
+                    "correct"?: boolean,"created_at"?: string,"id"?: never,"key_hash"?: string,"lesson_slug"?: string,"module_slug"?: string,"option_count"?: number,"question_id"?: string,"selected"?: (number)[],"track_slug"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_achievements": {
                   Row: {
                     "achievement_id": string,"earned_at": string,"user_id": string
@@ -81,14 +95,14 @@ export type Database = {
                   ]
                 },"xp_events": {
                   Row: {
-                    "amount": number,"created_at": string,"exercise_id": string | null,"id": number,"lesson_slug": string,"module_slug": string,"reason": string,"track_slug": string,"user_id": string
+                    "amount": number,"created_at": string,"exercise_id": string | null,"id": number,"lesson_slug": string,"module_slug": string,"question_id": string | null,"reason": string,"track_slug": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug": string,"module_slug": string,"reason": string,"track_slug": string,"user_id": string
+                    "amount": number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug": string,"module_slug": string,"question_id"?: string | null,"reason": string,"track_slug": string,"user_id": string
                   }
                   Update: {
-                    "amount"?: number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug"?: string,"module_slug"?: string,"reason"?: string,"track_slug"?: string,"user_id"?: string
+                    "amount"?: number,"created_at"?: string,"exercise_id"?: string | null,"id"?: never,"lesson_slug"?: string,"module_slug"?: string,"question_id"?: string | null,"reason"?: string,"track_slug"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -127,6 +141,9 @@ export type Database = {
                            },
 "record_exercise_attempt":
 { Args: { "p_code": string,"p_exercise_id": string,"p_language": string,"p_lesson_slug": string,"p_module_slug": string,"p_passed_count": number,"p_tests_hash": string,"p_total_count": number,"p_track_slug": string }; Returns: boolean
+                           },
+"record_quiz_answer":
+{ Args: { "p_correct": boolean,"p_key_hash": string,"p_lesson_slug": string,"p_module_slug": string,"p_option_count": number,"p_question_id": string,"p_selected": (number)[],"p_track_slug": string }; Returns: boolean
                            },
 "user_streaks":
 { Args: { "p_user_id": string }; Returns: {

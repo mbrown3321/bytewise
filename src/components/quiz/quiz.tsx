@@ -2,7 +2,7 @@
  * Quiz components for lesson MDX.
  *
  *   <Quiz title="Check your understanding">
- *     <Question>
+ *     <Question id="const-binding">
  *       Which keyword declares a binding that can't be reassigned?
  *       <Option>`let`</Option>
  *       <Option correct>`const`</Option>
@@ -10,7 +10,7 @@
  *       <Explanation>`const` blocks reassignment, not mutation.</Explanation>
  *     </Question>
  *
- *     <Question>
+ *     <Question id="falsy-values">
  *       Which values are falsy in JavaScript?
  *       <Option correct>`0`</Option>
  *       <Option correct>`""`</Option>
@@ -18,6 +18,10 @@
  *     </Question>
  *   </Quiz>
  *
+ * - Every <Question> needs an `id`: a slug, unique in the lesson. Signed-in
+ *   readers' answers are saved under it (and earn XP when correct), so
+ *   renaming one loses earlier answers. remarkQuiz checks ids and works out
+ *   each question's answer key, for the page and the server alike.
  * - Everything in a <Question> other than <Option> and <Explanation> is the
  *   question's prompt. Tags may sit on consecutive lines (as above) or be
  *   separated by blank lines; both forms work.
@@ -28,7 +32,7 @@
  *   multiple select anyway.
  * - <Explanation> is optional and shown once the reader checks an answer.
  * - `title` names the quiz for screen readers (default "Quiz").
- * - Invalid quizzes (no prompt, fewer than two options, an empty option, no
+ * - Invalid quizzes (no id, no prompt, fewer than two options, an empty option, no
  *   correct option, two explanations) throw when rendered, which fails the
  *   build for prerendered lessons.
  *
@@ -93,12 +97,24 @@ const containsMarker = (node: ReactNode): boolean =>
   );
 
 export function Question({
+  id,
+  keyHash,
   multiple,
   children,
 }: {
+  /** Saved answers are keyed by it; see the comment at the top. */
+  id?: string;
+  /** The answer key's hash, added by remarkQuiz; lessons never write it. */
+  keyHash?: string;
   multiple?: boolean;
   children: ReactNode;
 }) {
+  if (!id) {
+    throw new Error("<Question> needs an `id`.");
+  }
+  if (!keyHash) {
+    throw new Error("<Question> needs a `keyHash`; remarkQuiz adds it.");
+  }
   const prompt: ReactNode[] = [];
   const options: QuestionCardProps["options"] = [];
   let explanation: ReactNode;
@@ -151,6 +167,8 @@ export function Question({
 
   return (
     <QuestionCard
+      id={id}
+      keyHash={keyHash}
       // Lifted nodes come from different child arrays, so their keys can clash.
       prompt={prompt.map((node, i) => (
         <Fragment key={i}>{node}</Fragment>

@@ -10,6 +10,7 @@ import {
 } from "shiki";
 import { remarkCodeTabs } from "./remark-code-tabs";
 import { remarkExercise } from "./remark-exercise";
+import { remarkQuiz } from "./remark-quiz";
 
 // Lessons live in content/ and are found through curriculum.json, not the
 // bundler, so they're compiled on the server when a lesson page renders.
@@ -51,7 +52,7 @@ export async function compileLesson(
     {
       ...runtime,
       // remarkExercise first: it takes the program fences out of exercises.
-      remarkPlugins: [remarkGfm, remarkExercise, remarkCodeTabs],
+      remarkPlugins: [remarkGfm, remarkExercise, remarkCodeTabs, remarkQuiz],
       rehypePlugins: [
         [
           rehypeShikiFromHighlighter,

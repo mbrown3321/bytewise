@@ -56,7 +56,7 @@ describe("LessonBody", () => {
     await renderMdx(
       [
         '<Quiz title="Check">',
-        "  <Question>",
+        '  <Question id="q">',
         "    Which is constant time?",
         "    <Option>`O(n)`</Option>",
         "    <Option correct>`O(1)`</Option>",

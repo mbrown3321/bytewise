@@ -1,12 +1,42 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ExerciseLessonProvider } from "@/components/exercise/exercise-lesson";
+import type { AnswerInput, AnswerResult } from "@/lib/quiz/actions";
 import { Explanation, Option, Question, Quiz } from "./quiz";
+
+const session = { signedIn: true };
+vi.mock("@/lib/profile/client", () => ({
+  hasSession: vi.fn(async () => session.signedIn),
+}));
+const recordQuizAnswer = vi.fn<(input: AnswerInput) => Promise<AnswerResult>>(
+  async () => ({ saved: true, correct: true, lessonCompleted: false }),
+);
+vi.mock("@/lib/quiz/actions", () => ({
+  recordQuizAnswer: (input: AnswerInput) => recordQuizAnswer(input),
+}));
+const fetchLatestAnswer = vi.fn<
+  (...args: unknown[]) => Promise<number[] | undefined>
+>(async () => undefined);
+vi.mock("@/lib/quiz/client", () => ({
+  fetchLatestAnswer: (...args: unknown[]) => fetchLatestAnswer(...args),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  session.signedIn = true;
+});
 
 function singleChoiceQuiz() {
   return (
     <Quiz>
-      <Question>
+      <Question id="q" keyHash="k">
         Which keyword blocks reassignment?
         <Option>let</Option>
         <Option correct>const</Option>
@@ -19,7 +49,7 @@ function singleChoiceQuiz() {
 
 function multiSelect() {
   return (
-    <Question>
+    <Question id="q" keyHash="k">
       Which values are falsy?
       <Option correct>0</Option>
       <Option correct>empty string</Option>
@@ -167,7 +197,7 @@ describe("multiple-choice question", () => {
 
 function singleChoice(prompt: string) {
   return (
-    <Question>
+    <Question id="q" keyHash="k">
       {prompt}
       <Option correct>a</Option>
       <Option>b</Option>
@@ -185,7 +215,7 @@ describe("multiple-select question", () => {
 
   it("uses checkboxes when marked multiple, even with one correct option", () => {
     render(
-      <Question multiple>
+      <Question id="q" keyHash="k" multiple>
         Pick the primes.
         <Option correct>2</Option>
         <Option>4</Option>
@@ -238,7 +268,7 @@ describe("multiple-select question", () => {
 describe("authoring", () => {
   it("uses rich content in the prompt and options", () => {
     render(
-      <Question>
+      <Question id="q" keyHash="k">
         <p>
           What does <code>typeof null</code> return?
         </p>
@@ -260,7 +290,7 @@ describe("authoring", () => {
   it("reads tags that MDX wrapped in the prompt's paragraph", () => {
     // Tags on consecutive lines after the prompt.
     render(
-      <Question>
+      <Question id="q" keyHash="k">
         <p>
           Which keyword blocks reassignment?{"\n"}
           <Option>let</Option>
@@ -282,7 +312,7 @@ describe("authoring", () => {
 
   it("reads tags separated by blank lines", () => {
     render(
-      <Question>
+      <Question id="q" keyHash="k">
         <p>Which keyword blocks reassignment?</p>
         <Option>let</Option>
         <Option correct>const</Option>
@@ -296,7 +326,7 @@ describe("authoring", () => {
 
   it("reads tags inside fragments", () => {
     render(
-      <Question>
+      <Question id="q" keyHash="k">
         Prompt
         <>
           <Option correct>a</Option>
@@ -318,8 +348,26 @@ describe("authoring", () => {
 
   const invalid: [string, ReactNode, string][] = [
     [
+      "no keyHash",
+      <Question key="q" id="q">
+        Prompt
+        <Option correct>a</Option>
+        <Option>b</Option>
+      </Question>,
+      "needs a `keyHash`",
+    ],
+    [
+      "no id",
+      <Question key="q" keyHash="k">
+        Prompt
+        <Option correct>a</Option>
+        <Option>b</Option>
+      </Question>,
+      "<Question> needs an `id`.",
+    ],
+    [
       "no prompt",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         <Option correct>a</Option>
         <Option>b</Option>
       </Question>,
@@ -327,7 +375,7 @@ describe("authoring", () => {
     ],
     [
       "a whitespace-only prompt",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         {"  \n "}
         <Option correct>a</Option>
         <Option>b</Option>
@@ -336,7 +384,7 @@ describe("authoring", () => {
     ],
     [
       "one option",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         Prompt
         <Option correct>a</Option>
       </Question>,
@@ -344,7 +392,7 @@ describe("authoring", () => {
     ],
     [
       "an empty option",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         Prompt
         <Option correct>a</Option>
         <Option> </Option>
@@ -353,7 +401,7 @@ describe("authoring", () => {
     ],
     [
       "a string value for correct",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         Prompt
         {/* @ts-expect-error: MDX authors can write correct="true". */}
         <Option correct="true">a</Option>
@@ -363,7 +411,7 @@ describe("authoring", () => {
     ],
     [
       "no correct option",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         Prompt
         <Option>a</Option>
         <Option>b</Option>
@@ -372,7 +420,7 @@ describe("authoring", () => {
     ],
     [
       "two explanations",
-      <Question key="q">
+      <Question key="q" id="q" keyHash="k">
         Prompt
         <Option correct>a</Option>
         <Option>b</Option>
@@ -402,5 +450,95 @@ describe("authoring", () => {
     } finally {
       window.removeEventListener("error", onError);
     }
+  });
+});
+
+describe("saving answers", () => {
+  const LESSON = { track: "t", module: "m", lesson: "l" };
+  const KEY_HASH = "k";
+  const inLesson = (node: ReactNode) => (
+    <ExerciseLessonProvider lesson={LESSON}>{node}</ExerciseLessonProvider>
+  );
+  const answer = (option: string) => {
+    fireEvent.click(screen.getByRole("radio", { name: option }));
+    check();
+  };
+
+  it("saves each checked answer for a signed-in reader", async () => {
+    render(inLesson(singleChoiceQuiz()));
+    answer("let");
+    await waitFor(() =>
+      expect(recordQuizAnswer).toHaveBeenCalledWith({
+        ...LESSON,
+        questionId: "q",
+        selected: [0],
+        keyHash: KEY_HASH,
+      }),
+    );
+  });
+
+  it("saves nothing outside a lesson", async () => {
+    render(singleChoiceQuiz());
+    answer("const");
+    expect(await screen.findByText("Correct!")).toBeInTheDocument();
+    expect(fetchLatestAnswer).not.toHaveBeenCalled();
+    expect(recordQuizAnswer).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing for a signed-out reader", async () => {
+    session.signedIn = false;
+    render(inLesson(singleChoiceQuiz()));
+    answer("const");
+    await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
+    expect(recordQuizAnswer).not.toHaveBeenCalled();
+  });
+
+  it("says when an answer couldn't be saved", async () => {
+    recordQuizAnswer.mockResolvedValueOnce({
+      saved: false,
+      error: "Too many answers. Wait a minute and try again.",
+    });
+    render(inLesson(singleChoiceQuiz()));
+    answer("let");
+    expect(
+      await screen.findByText("Too many answers. Wait a minute and try again."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the reader's last answer when the lesson is reopened", async () => {
+    fetchLatestAnswer.mockResolvedValueOnce([0]);
+    render(inLesson(singleChoiceQuiz()));
+    expect(await screen.findByText("Not quite.")).toBeInTheDocument();
+    // Checked options' names include their mark, such as "Incorrect answer".
+    expect(screen.getByRole("radio", { name: /^let/ })).toBeChecked();
+    expect(fetchLatestAnswer).toHaveBeenCalledWith(LESSON, "q", KEY_HASH);
+    expect(recordQuizAnswer).not.toHaveBeenCalled();
+  });
+
+  it("lets the reader correct a restored answer", async () => {
+    fetchLatestAnswer.mockResolvedValueOnce([0]);
+    render(inLesson(singleChoiceQuiz()));
+    await screen.findByText("Not quite.");
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    answer("const");
+    expect(await screen.findByText("Correct!")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(recordQuizAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({ selected: [1] }),
+      ),
+    );
+  });
+
+  it("doesn't replace an answer the reader has started", async () => {
+    let restore: (selected: number[]) => void = () => {};
+    fetchLatestAnswer.mockReturnValueOnce(
+      new Promise((resolve) => (restore = resolve)),
+    );
+    render(inLesson(singleChoiceQuiz()));
+    fireEvent.click(screen.getByRole("radio", { name: "const" }));
+    restore([0]);
+    await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
+    expect(screen.getByRole("radio", { name: "const" })).toBeChecked();
+    expect(screen.queryByText("Not quite.")).not.toBeInTheDocument();
   });
 });

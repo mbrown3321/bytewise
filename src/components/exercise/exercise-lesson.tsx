@@ -8,8 +8,9 @@ const ExerciseLessonContext = createContext<ExerciseLesson | undefined>(
 );
 
 /**
- * Tells the exercises inside which lesson they're in, so Checks can be saved
- * and the reader's code restored. Outside one, exercises save nothing.
+ * Tells the exercises and quiz questions inside which lesson they're in, so
+ * Checks and answers can be saved and restored. Outside one, they save
+ * nothing.
  */
 export function ExerciseLessonProvider({
   lesson,

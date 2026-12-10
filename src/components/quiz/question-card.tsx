@@ -1,9 +1,17 @@
 "use client";
 
 import clsx from "clsx";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useExerciseLesson } from "@/components/exercise/exercise-lesson";
+import { hasSession } from "@/lib/profile/client";
+import { recordQuizAnswer } from "@/lib/quiz/actions";
+import { fetchLatestAnswer } from "@/lib/quiz/client";
 
 export type QuestionCardProps = {
+  /** The question's id in its lesson; answers are saved under it. */
+  id: string;
+  /** answerKeyHash of this question, computed on the server. */
+  keyHash: string;
   prompt: ReactNode;
   options: { content: ReactNode; correct: boolean }[];
   /** Checkboxes ("select all that apply") instead of radio buttons. */
@@ -28,6 +36,8 @@ const MARKS = {
 
 /** One interactive quiz question. Author quizzes with <Question> instead. */
 export function QuestionCard({
+  id: questionId,
+  keyHash,
   prompt,
   options,
   multiple,
@@ -39,12 +49,64 @@ export function QuestionCard({
     () => new Set(),
   );
   const [checked, setChecked] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
   const canCheck = selected.size > 0;
+  const lesson = useExerciseLesson();
+  // Once the reader picks an option, a saved answer arriving late is ignored.
+  const touched = useRef(false);
+  const saves = useRef(0);
+
+  // Show a signed-in reader their latest answer, checked, as they left it.
+  const trackSlug = lesson?.track;
+  const moduleSlug = lesson?.module;
+  const lessonSlug = lesson?.lesson;
+  useEffect(() => {
+    if (!trackSlug || !moduleSlug || !lessonSlug) return;
+    let current = true;
+    const where = { track: trackSlug, module: moduleSlug, lesson: lessonSlug };
+    fetchLatestAnswer(where, questionId, keyHash).then(
+      (saved) => {
+        if (!current || !saved || touched.current) return;
+        setSelected(new Set(saved));
+        setChecked(true);
+      },
+      (error: unknown) => console.error("Couldn't load a saved answer:", error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [trackSlug, moduleSlug, lessonSlug, questionId, keyHash]);
+
+  /** Saves a checked answer for a signed-in reader; signed out, does nothing. */
+  async function save(answer: number[]) {
+    if (!lesson) return;
+    const save = ++saves.current;
+    const setError = (error?: string) => {
+      if (save === saves.current) setSaveError(error);
+    };
+    setError();
+    try {
+      if (!(await hasSession())) return;
+      const result = await recordQuizAnswer({
+        ...lesson,
+        questionId,
+        selected: answer,
+        keyHash,
+      });
+      setError(result.saved ? undefined : result.error);
+    } catch {
+      // Offline, or a deploy retired the server action this tab calls.
+      setError(
+        "Couldn't save this answer. If it keeps happening, refresh the page.",
+      );
+    }
+  }
 
   function toggle(index: number) {
     // Once checked, the answer is locked until "Reset". The inputs stay
     // enabled (aria-disabled) so they keep focus.
     if (checked) return;
+    touched.current = true;
     setSelected((prev) => {
       if (!multiple) return new Set([index]);
       const next = new Set(prev);
@@ -60,8 +122,12 @@ export function QuestionCard({
     if (checked) {
       setChecked(false);
       setSelected(new Set());
+      // A save still in flight no longer shows its outcome.
+      saves.current++;
+      setSaveError(undefined);
     } else if (canCheck) {
       setChecked(true);
+      void save([...selected].sort((a, b) => a - b));
     }
   }
 
@@ -134,6 +200,7 @@ export function QuestionCard({
             {explanation != null && <div className="mt-1">{explanation}</div>}
           </div>
         )}
+        {saveError && <p className="mt-2 text-sm text-muted">{saveError}</p>}
       </div>
 
       {/* aria-disabled, not disabled, so focus stays on the button after a reset. */}
