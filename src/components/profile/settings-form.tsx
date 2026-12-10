@@ -67,7 +67,9 @@ export function SettingsForm({
   }>();
 
   const parsed = usernameSchema.safeParse(username);
-  const formatError = parsed.success ? undefined : parsed.error.issues[0].message;
+  const formatError = parsed.success
+    ? undefined
+    : parsed.error.issues[0].message;
   const normalized = parsed.success ? parsed.data : undefined;
 
   useEffect(() => {
@@ -255,7 +257,10 @@ function Field({
       <p
         id={`${name}-message`}
         aria-live="polite"
-        className={clsx("text-sm", message?.error ? "text-danger" : "text-muted")}
+        className={clsx(
+          "text-sm",
+          message?.error ? "text-danger" : "text-muted",
+        )}
       >
         {message?.text}
       </p>

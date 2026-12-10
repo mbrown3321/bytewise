@@ -143,10 +143,7 @@ export function ExerciseClient({
         const restored: Partial<Record<CodeLanguage, string>> = {};
         for (const lang of CODE_LANGUAGES) {
           const savedCode = saved[lang];
-          if (
-            savedCode !== undefined &&
-            !touched.current.has(lang)
-          ) {
+          if (savedCode !== undefined && !touched.current.has(lang)) {
             restored[lang] = savedCode;
             drafts.current[lang] = savedCode;
           }

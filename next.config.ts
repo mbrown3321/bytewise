@@ -33,7 +33,12 @@ const nextConfig: NextConfig = {
       {
         // Versioned by scripts/copy-pyodide.mjs, so a file never changes.
         source: "/pyodide/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
       },
     ];
   },

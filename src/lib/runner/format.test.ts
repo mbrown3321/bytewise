@@ -22,7 +22,12 @@ describe("formatValue", () => {
     [new Set([1, 2]), "Set(2) { 1, 2 }"],
     [function named() {}, "[Function: named]"],
     [new TypeError("x"), "TypeError: x"],
-    [new (class Point { x = 1 })(), "Point { x: 1 }"],
+    [
+      new (class Point {
+        x = 1;
+      })(),
+      "Point { x: 1 }",
+    ],
     [Object.create(null), "{}"],
   ])("formats %o", (value, expected) => {
     expect(formatValue(value)).toBe(expected);

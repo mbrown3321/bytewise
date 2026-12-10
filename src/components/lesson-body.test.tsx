@@ -13,9 +13,13 @@ async function renderMdx(source: string) {
 describe("LessonBody", () => {
   it("renders markdown with GFM tables", async () => {
     await renderMdx(
-      ["## Compare", "", "| Name | Big-O |", "| --- | --- |", "| lookup | O(1) |"].join(
-        "\n",
-      ),
+      [
+        "## Compare",
+        "",
+        "| Name | Big-O |",
+        "| --- | --- |",
+        "| lookup | O(1) |",
+      ].join("\n"),
     );
     expect(
       screen.getByRole("heading", { level: 2, name: "Compare" }),
@@ -24,7 +28,9 @@ describe("LessonBody", () => {
     expect(
       within(table).getByRole("columnheader", { name: "Big-O" }),
     ).toBeInTheDocument();
-    expect(within(table).getByRole("cell", { name: "O(1)" })).toBeInTheDocument();
+    expect(
+      within(table).getByRole("cell", { name: "O(1)" }),
+    ).toBeInTheDocument();
   });
 
   it("highlights fenced code with light and dark themes", async () => {
@@ -59,7 +65,9 @@ describe("LessonBody", () => {
       ].join("\n"),
     );
     const quiz = screen.getByRole("region", { name: "Check" });
-    expect(within(quiz).getByText("Which is constant time?")).toBeInTheDocument();
+    expect(
+      within(quiz).getByText("Which is constant time?"),
+    ).toBeInTheDocument();
     expect(within(quiz).getAllByRole("radio")).toHaveLength(2);
   });
 

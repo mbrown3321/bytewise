@@ -43,9 +43,14 @@ describe("createJsRunner", () => {
   it("streams output and resolves ok when the worker is done", async () => {
     const runner = setup();
     const output: OutputLine[] = [];
-    const result = runner.run("console.log(1)", { onOutput: (l) => output.push(l), timeoutMs: 1000 });
+    const result = runner.run("console.log(1)", {
+      onOutput: (l) => output.push(l),
+      timeoutMs: 1000,
+    });
 
-    expect(workers[0].posted).toEqual([{ type: "run", code: "console.log(1)" }]);
+    expect(workers[0].posted).toEqual([
+      { type: "run", code: "console.log(1)" },
+    ]);
     workers[0].send({ type: "output", line: { stream: "stdout", text: "1" } });
     workers[0].send({ type: "done" });
 
@@ -57,8 +62,14 @@ describe("createJsRunner", () => {
   it("reports errors from the worker", async () => {
     const runner = setup();
     const result = runner.run("x", { onOutput: () => {}, timeoutMs: 1000 });
-    workers[0].send({ type: "done", error: "ReferenceError: x is not defined (line 1)" });
-    await expect(result).resolves.toEqual({ status: "error", error: "ReferenceError: x is not defined (line 1)" });
+    workers[0].send({
+      type: "done",
+      error: "ReferenceError: x is not defined (line 1)",
+    });
+    await expect(result).resolves.toEqual({
+      status: "error",
+      error: "ReferenceError: x is not defined (line 1)",
+    });
   });
 
   it("terminates a runaway worker after the timeout and uses a fresh one next run", async () => {
@@ -73,7 +84,10 @@ describe("createJsRunner", () => {
     expect(workers[0].terminated).toBe(true);
 
     // Late messages from the dead worker are ignored.
-    workers[0].send({ type: "output", line: { stream: "stdout", text: "late" } });
+    workers[0].send({
+      type: "output",
+      line: { stream: "stdout", text: "late" },
+    });
     expect(onOutput).not.toHaveBeenCalled();
 
     const next = runner.run("1", { onOutput, timeoutMs: 2000 });
@@ -85,9 +99,16 @@ describe("createJsRunner", () => {
   it("cancels on abort", async () => {
     const runner = setup();
     const controller = new AbortController();
-    const result = runner.run("1", { onOutput: () => {}, timeoutMs: 1000, signal: controller.signal });
+    const result = runner.run("1", {
+      onOutput: () => {},
+      timeoutMs: 1000,
+      signal: controller.signal,
+    });
     controller.abort();
-    await expect(result).resolves.toEqual({ status: "error", error: "Run cancelled" });
+    await expect(result).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
     expect(workers[0].terminated).toBe(true);
   });
 
@@ -102,7 +123,9 @@ describe("createJsRunner", () => {
     const runner = createJsRunner(() => {
       throw new Error("no workers");
     });
-    await expect(runner.run("1", { onOutput: () => {}, timeoutMs: 1000 })).resolves.toEqual({
+    await expect(
+      runner.run("1", { onOutput: () => {}, timeoutMs: 1000 }),
+    ).resolves.toEqual({
       status: "error",
       error: "The code runner failed to start: no workers",
     });

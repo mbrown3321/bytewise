@@ -5,7 +5,13 @@ import clsx from "clsx";
  * locked. The circle stays light in dark mode, since some emoji (👣, 🎓) are
  * dark.
  */
-export function BadgeIcon({ icon, locked = false }: { icon: string; locked?: boolean }) {
+export function BadgeIcon({
+  icon,
+  locked = false,
+}: {
+  icon: string;
+  locked?: boolean;
+}) {
   return (
     <span
       aria-hidden

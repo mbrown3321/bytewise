@@ -29,7 +29,11 @@ export function buildHeatmap(today: string, xpByDay: XpByDay): HeatmapWeek[] {
   return Array.from({ length: HEATMAP_WEEKS }, (_, index) => {
     const sunday = lastSunday - (HEATMAP_WEEKS - 1 - index) * 7 * DAY_MS;
     const week: HeatmapWeek = { days: [] };
-    for (let time = sunday; time < sunday + 7 * DAY_MS && time <= end; time += DAY_MS) {
+    for (
+      let time = sunday;
+      time < sunday + 7 * DAY_MS && time <= end;
+      time += DAY_MS
+    ) {
       const day = new Date(time);
       if (day.getUTCDate() === 1) week.month = monthFormat.format(day);
       const date = day.toISOString().slice(0, 10);

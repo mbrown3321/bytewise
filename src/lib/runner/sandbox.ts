@@ -19,7 +19,11 @@ const BLOCKED_GLOBALS = [
 /** Makes `scope[name]` permanently undefined. */
 export function blockGlobal(scope: object, name: string): void {
   try {
-    Object.defineProperty(scope, name, { value: undefined, configurable: false, writable: false });
+    Object.defineProperty(scope, name, {
+      value: undefined,
+      configurable: false,
+      writable: false,
+    });
   } catch {
     // Non-configurable in this engine, or already blocked; leave it.
   }

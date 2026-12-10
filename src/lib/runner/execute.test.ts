@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createConsole, executeUserCode, MAX_OUTPUT_LINES, trackTimers } from "./execute";
+import {
+  createConsole,
+  executeUserCode,
+  MAX_OUTPUT_LINES,
+  trackTimers,
+} from "./execute";
 
 describe("trackTimers", () => {
   function scope() {
@@ -31,7 +36,9 @@ async function run(code: string) {
   const output: OutputLine[] = [];
   // Swap the global console the way the worker does, for the duration of the run.
   const original = globalThis.console;
-  globalThis.console = createConsole((line) => output.push(line)) as unknown as Console;
+  globalThis.console = createConsole((line) =>
+    output.push(line),
+  ) as unknown as Console;
   try {
     return { output, error: await executeUserCode(code) };
   } finally {
@@ -54,7 +61,9 @@ describe("executeUserCode", () => {
   });
 
   it("supports top-level await", async () => {
-    const { output } = await run("const x = await Promise.resolve(42);\nconsole.log(x);");
+    const { output } = await run(
+      "const x = await Promise.resolve(42);\nconsole.log(x);",
+    );
     expect(output).toEqual([{ stream: "stdout", text: "42" }]);
   });
 
@@ -65,12 +74,16 @@ describe("executeUserCode", () => {
   });
 
   it("reports errors thrown inside functions at the throwing line", async () => {
-    const { error } = await run('function f() {\n  throw new RangeError("nope");\n}\nf();');
+    const { error } = await run(
+      'function f() {\n  throw new RangeError("nope");\n}\nf();',
+    );
     expect(error).toBe("RangeError: nope (line 2)");
   });
 
   it("reports syntax errors with a line number and runs nothing", async () => {
-    const { output, error } = await run('console.log("a");\nlet x = ;\nconsole.log("b");');
+    const { output, error } = await run(
+      'console.log("a");\nlet x = ;\nconsole.log("b");',
+    );
     expect(output).toEqual([]);
     expect(error).toMatch(/^SyntaxError: .* \(line 2\)$/);
   });
@@ -91,9 +104,14 @@ describe("executeUserCode", () => {
   });
 
   it("stops forwarding output after the line limit", async () => {
-    const { output } = await run(`for (let i = 0; i < ${MAX_OUTPUT_LINES + 50}; i++) console.log(i);`);
+    const { output } = await run(
+      `for (let i = 0; i < ${MAX_OUTPUT_LINES + 50}; i++) console.log(i);`,
+    );
     expect(output).toHaveLength(MAX_OUTPUT_LINES + 1);
-    expect(output.at(-1)).toEqual({ stream: "stderr", text: `Output stopped after ${MAX_OUTPUT_LINES} lines.` });
+    expect(output.at(-1)).toEqual({
+      stream: "stderr",
+      text: `Output stopped after ${MAX_OUTPUT_LINES} lines.`,
+    });
   });
 
   it("reports thrown non-errors", async () => {

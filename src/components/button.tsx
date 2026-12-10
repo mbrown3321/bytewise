@@ -32,7 +32,12 @@ export function Button({
   return (
     <button
       type={type}
-      className={clsx("rounded-md font-medium", VARIANTS[variant], SIZES[size], className)}
+      className={clsx(
+        "rounded-md font-medium",
+        VARIANTS[variant],
+        SIZES[size],
+        className,
+      )}
       {...props}
     />
   );

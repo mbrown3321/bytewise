@@ -53,7 +53,9 @@ describe("multiple-choice question", () => {
     });
     expect(within(group).getAllByRole("radio")).toHaveLength(3);
     expect(within(group).queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByText("Select all that apply.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Select all that apply."),
+    ).not.toBeInTheDocument();
   });
 
   it("allows only one selection", () => {
@@ -379,7 +381,11 @@ describe("authoring", () => {
       </Question>,
       "only one <Explanation>",
     ],
-    ["an <Option> outside a <Question>", <Option key="o">a</Option>, "<Option> must be"],
+    [
+      "an <Option> outside a <Question>",
+      <Option key="o">a</Option>,
+      "<Option> must be",
+    ],
     [
       "an <Explanation> outside a <Question>",
       <Explanation key="e">a</Explanation>,

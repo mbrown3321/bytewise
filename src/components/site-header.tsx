@@ -20,7 +20,10 @@ export function SiteHeader() {
           </span>
           bytewise
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-3 text-sm sm:gap-5">
+        <nav
+          aria-label="Main"
+          className="flex items-center gap-3 text-sm sm:gap-5"
+        >
           <Link href={LEARN_PATH} className={navLinkClass}>
             Tracks
           </Link>

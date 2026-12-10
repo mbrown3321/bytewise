@@ -93,7 +93,9 @@ export async function getPublicActivity(
 export type EarnedBadge = { achievement_id: string; earned_on: string };
 
 /** Anyone's earned badges; none for an unknown username. */
-export async function getPublicBadges(username: string): Promise<EarnedBadge[]> {
+export async function getPublicBadges(
+  username: string,
+): Promise<EarnedBadge[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_public_badges", {
     p_username: username,

@@ -157,39 +157,46 @@ describe("ExerciseClient", () => {
     ["edits", false, "x = 1"],
     ["a Reset of restored code", true, CODE.python.starter],
     ["a Reset of new code", false, CODE.python.starter],
-  ])("keeps %s when the reader navigates away and back", async (_, reset, text) => {
-    if (reset) fetchLatestCode.mockResolvedValue({ python: "saved = 1" });
-    script = () => ({ status: "ok" });
-    const page = (mode: "visible" | "hidden") => (
-      <Activity mode={mode}>
-        <ExerciseLessonProvider lesson={{ track: "t", module: "m", lesson: "l" }}>
-          <ExerciseClient id="ex" code={CODE} hints={[]} />
-        </ExerciseLessonProvider>
-      </Activity>
-    );
-    const { rerender } = render(page("visible"));
-    const box = () => screen.findByRole("textbox", { name: "Python code" });
-    if (reset) {
-      await waitFor(async () => expect(await box()).toHaveTextContent("saved = 1"));
-      await click("Reset");
-    } else {
-      const view = EditorView.findFromDOM(await box())!;
-      act(() =>
-        view.dispatch({
-          changes: { from: 0, to: view.state.doc.length, insert: "x = 1" },
-        }),
+  ])(
+    "keeps %s when the reader navigates away and back",
+    async (_, reset, text) => {
+      if (reset) fetchLatestCode.mockResolvedValue({ python: "saved = 1" });
+      script = () => ({ status: "ok" });
+      const page = (mode: "visible" | "hidden") => (
+        <Activity mode={mode}>
+          <ExerciseLessonProvider
+            lesson={{ track: "t", module: "m", lesson: "l" }}
+          >
+            <ExerciseClient id="ex" code={CODE} hints={[]} />
+          </ExerciseLessonProvider>
+        </Activity>
       );
-      if (text !== "x = 1") await click("Reset");
-    }
-    await act(async () => rerender(page("hidden")));
-    // Saved since the page first loaded, e.g. by a Check before the Reset.
-    fetchLatestCode.mockResolvedValue({ python: "newer = 1" });
-    await act(async () => rerender(page("visible")));
-    fetchLatestCode.mockResolvedValue({});
-    expect(await box()).toHaveTextContent(text);
-    await click("Run");
-    expect(run.mock.calls.at(-1)?.[0]).toBe(text);
-  });
+      const { rerender } = render(page("visible"));
+      const box = () => screen.findByRole("textbox", { name: "Python code" });
+      if (reset) {
+        await waitFor(async () =>
+          expect(await box()).toHaveTextContent("saved = 1"),
+        );
+        await click("Reset");
+      } else {
+        const view = EditorView.findFromDOM(await box())!;
+        act(() =>
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: "x = 1" },
+          }),
+        );
+        if (text !== "x = 1") await click("Reset");
+      }
+      await act(async () => rerender(page("hidden")));
+      // Saved since the page first loaded, e.g. by a Check before the Reset.
+      fetchLatestCode.mockResolvedValue({ python: "newer = 1" });
+      await act(async () => rerender(page("visible")));
+      fetchLatestCode.mockResolvedValue({});
+      expect(await box()).toHaveTextContent(text);
+      await click("Run");
+      expect(run.mock.calls.at(-1)?.[0]).toBe(text);
+    },
+  );
 
   it("announces when every test passes", async () => {
     const onAllPassed = vi.fn();

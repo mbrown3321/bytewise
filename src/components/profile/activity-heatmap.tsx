@@ -1,6 +1,10 @@
 import { formatDay } from "@/lib/format-day";
 import { count } from "@/lib/count";
-import { buildHeatmap, HEATMAP_WEEKS, type XpByDay } from "@/lib/streaks/heatmap";
+import {
+  buildHeatmap,
+  HEATMAP_WEEKS,
+  type XpByDay,
+} from "@/lib/streaks/heatmap";
 
 const LEVEL_CLASSES = [
   "bg-border/60",
@@ -29,7 +33,11 @@ export function ActivityHeatmap({
       {/* Reversed, so narrow screens start scrolled to the latest week. The
           right padding fits a month label on that week. */}
       <div className="flex flex-row-reverse overflow-x-auto pb-2">
-        <div role="img" aria-label={summary} className="mr-auto flex gap-[3px] pr-4">
+        <div
+          role="img"
+          aria-label={summary}
+          className="mr-auto flex gap-[3px] pr-4"
+        >
           {weeks.map((week) => (
             <div key={week.days[0].date} className="w-3 shrink-0 space-y-[3px]">
               <div className="h-4 text-xs whitespace-nowrap text-muted">

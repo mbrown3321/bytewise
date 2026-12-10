@@ -20,7 +20,10 @@ export interface PyRunner extends Runner {
 export const LOAD_TIMEOUT_MS = 120_000;
 
 function createPyWorker(): PyWorkerLike {
-  return new Worker(new URL("./py.worker.ts", import.meta.url), { type: "module", name: "py-runner" });
+  return new Worker(new URL("./py.worker.ts", import.meta.url), {
+    type: "module",
+    name: "py-runner",
+  });
 }
 
 type Warm = {
@@ -75,14 +78,17 @@ export function createPyRunner(
         resolve(error);
         discard(w);
       };
-      worker.addEventListener("message", (event: MessageEvent<PyWorkerMessage>) => {
-        const message = event.data;
-        if (message.type === "ready") {
-          w.loaded = true;
-          resolve(undefined);
-        } else if (message.type === "load-error") fail(message.error);
-        else w.handle?.(message);
-      });
+      worker.addEventListener(
+        "message",
+        (event: MessageEvent<PyWorkerMessage>) => {
+          const message = event.data;
+          if (message.type === "ready") {
+            w.loaded = true;
+            resolve(undefined);
+          } else if (message.type === "load-error") fail(message.error);
+          else w.handle?.(message);
+        },
+      );
       worker.addEventListener("error", (event: ErrorEvent) => {
         event.preventDefault?.();
         const error = event.message || "The Python runner failed to start";
@@ -93,7 +99,10 @@ export function createPyRunner(
     return (warm = w);
   }
 
-  function run(code: string, { onOutput, onInput, onStatus, timeoutMs, signal }: RunOptions): Promise<RunResult> {
+  function run(
+    code: string,
+    { onOutput, onInput, onStatus, timeoutMs, signal }: RunOptions,
+  ): Promise<RunResult> {
     if (signal?.aborted) return Promise.resolve(CANCELLED);
     // One program at a time: a new run stops the one before it.
     cancelActive?.();
@@ -142,7 +151,10 @@ export function createPyRunner(
           writeInput(input, text);
         } catch (err) {
           // The worker would wait forever otherwise.
-          settle({ status: "error", error: `Couldn't pass the input to Python: ${String(err)}` });
+          settle({
+            status: "error",
+            error: `Couldn't pass the input to Python: ${String(err)}`,
+          });
           return;
         }
         startTimer();
@@ -151,7 +163,12 @@ export function createPyRunner(
       if (!w.loaded) {
         onStatus?.("loading");
         timer = setTimeout(
-          () => settle({ status: "error", error: "Python took too long to load. Check your connection and try again." }),
+          () =>
+            settle({
+              status: "error",
+              error:
+                "Python took too long to load. Check your connection and try again.",
+            }),
           LOAD_TIMEOUT_MS,
         );
       }
@@ -160,20 +177,33 @@ export function createPyRunner(
         if (settled) return;
         clearTimeout(timer);
         if (loadError !== undefined) {
-          settle({ status: "error", error: `Python failed to load: ${loadError}` });
+          settle({
+            status: "error",
+            error: `Python failed to load: ${loadError}`,
+          });
           return;
         }
         const input = isIsolated() ? createInputBuffer() : undefined;
         w.handle = (message) => {
           if (message.type === "output") onOutput(message.line);
           else if (message.type === "done") {
-            settle(message.error === undefined ? { status: "ok" } : { status: "error", error: message.error }, true);
-          } else if (message.type === "input" && input) void answer(input, message.prompt);
+            settle(
+              message.error === undefined
+                ? { status: "ok" }
+                : { status: "error", error: message.error },
+              true,
+            );
+          } else if (message.type === "input" && input)
+            void answer(input, message.prompt);
         };
         onStatus?.("running");
         startTimer();
         posted = true;
-        w.worker.postMessage({ type: "run", code, input } satisfies PyRunRequest);
+        w.worker.postMessage({
+          type: "run",
+          code,
+          input,
+        } satisfies PyRunRequest);
       });
     });
   }

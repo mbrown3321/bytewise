@@ -35,7 +35,12 @@ describe("profileSchema", () => {
         preferred_language: "",
         timezone: "",
       }),
-    ).toEqual({ username: "abc", display_name: null, preferred_language: null, timezone: null });
+    ).toEqual({
+      username: "abc",
+      display_name: null,
+      preferred_language: null,
+      timezone: null,
+    });
   });
 
   it("trims the display name and keeps the language", () => {

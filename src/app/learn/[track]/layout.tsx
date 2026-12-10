@@ -4,6 +4,8 @@
 // pages reads request data outside Suspense, so keep such reads inside it.
 export const instant = false;
 
-export default function TrackLayout({ children }: LayoutProps<"/learn/[track]">) {
+export default function TrackLayout({
+  children,
+}: LayoutProps<"/learn/[track]">) {
   return children;
 }

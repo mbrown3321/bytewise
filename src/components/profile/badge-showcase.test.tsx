@@ -9,7 +9,9 @@ it("shows when an earned badge was earned", () => {
       earned={[{ achievement_id: "first-steps", earned_on: "2026-12-08" }]}
     />,
   );
-  const badge = screen.getByRole("heading", { name: "First Steps" }).closest("li")!;
+  const badge = screen
+    .getByRole("heading", { name: "First Steps" })
+    .closest("li")!;
   expect(badge).toHaveTextContent("Earned Dec 8, 2026");
 });
 

@@ -81,7 +81,11 @@ RuntimeError: bad`;
     expect(text.match(/Traceback/g)).toHaveLength(2);
     expect(summary).toBe("RuntimeError: bad (line 4)");
 
-    expect(trimTraceback(`Traceback (most recent call last):\n${PYODIDE_FRAMES}\nMemoryError`)).toEqual({
+    expect(
+      trimTraceback(
+        `Traceback (most recent call last):\n${PYODIDE_FRAMES}\nMemoryError`,
+      ),
+    ).toEqual({
       text: "MemoryError",
       summary: "MemoryError",
     });

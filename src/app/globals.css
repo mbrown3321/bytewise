@@ -88,7 +88,11 @@ body {
   --tw-prose-code: var(--foreground);
   --tw-prose-pre-code: var(--foreground);
   --tw-prose-kbd: var(--foreground);
-  --tw-prose-kbd-shadows: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --tw-prose-kbd-shadows: color-mix(
+    in srgb,
+    var(--foreground) 10%,
+    transparent
+  );
   --tw-prose-th-borders: var(--border);
   --tw-prose-td-borders: var(--border);
 }

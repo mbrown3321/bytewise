@@ -70,7 +70,7 @@ describe("CodeTabs", () => {
 
   it("renders both panels in the server HTML, with the default shown", () => {
     const html = renderToString(example("a"));
-    expect(html).toContain('print(&quot;a&quot;)');
+    expect(html).toContain("print(&quot;a&quot;)");
     expect(html).toContain("console.log(&quot;a&quot;);");
     expect(html).toMatch(/role="tabpanel"[^>]*hidden/);
   });
@@ -126,7 +126,10 @@ describe("CodeTabs", () => {
     act(() => {
       localStorage.setItem(STORAGE_KEY, "javascript");
       window.dispatchEvent(
-        new StorageEvent("storage", { key: STORAGE_KEY, newValue: "javascript" }),
+        new StorageEvent("storage", {
+          key: STORAGE_KEY,
+          newValue: "javascript",
+        }),
       );
     });
     expect(visiblePanel()[0]).toHaveTextContent('console.log("a");');
@@ -227,7 +230,9 @@ describe("CodeTabs for signed-in readers", () => {
 
   it("retries a failed save instead of loading the older profile value", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(savePreferredLanguage).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(savePreferredLanguage).mockRejectedValueOnce(
+      new Error("offline"),
+    );
     vi.mocked(fetchPreferredLanguage).mockResolvedValue("python");
     const first = render(example("a"));
     fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
@@ -255,7 +260,9 @@ describe("CodeTabs for signed-in readers", () => {
   });
 
   it("still switches when saving to the profile fails", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     vi.mocked(savePreferredLanguage).mockRejectedValue(new Error("offline"));
     render(example("a"));
     fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));

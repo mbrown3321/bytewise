@@ -5,14 +5,17 @@ export type RunRequest = { type: "run"; code: string };
 
 /** Worker -> main thread. */
 export type WorkerMessage =
-  | { type: "output"; line: OutputLine }
-  | { type: "done"; error?: string };
+  { type: "output"; line: OutputLine } | { type: "done"; error?: string };
 
 /**
  * Main thread -> Python worker. `input` is the SharedArrayBuffer that input()
  * blocks on, absent when the page isn't cross-origin isolated.
  */
-export type PyRunRequest = { type: "run"; code: string; input?: SharedArrayBuffer };
+export type PyRunRequest = {
+  type: "run";
+  code: string;
+  input?: SharedArrayBuffer;
+};
 
 /** Python worker -> main thread. */
 export type PyWorkerMessage =
@@ -28,14 +31,20 @@ export type PyWorkerMessage =
 export interface WorkerLike<Request = RunRequest, Message = WorkerMessage> {
   postMessage(message: Request): void;
   terminate(): void;
-  addEventListener(type: "message", listener: (event: MessageEvent<Message>) => void): void;
+  addEventListener(
+    type: "message",
+    listener: (event: MessageEvent<Message>) => void,
+  ): void;
   addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
 }
 
 export const CANCELLED: RunResult = { status: "error", error: "Run cancelled" };
 
 export function timedOut(timeoutMs: number): RunResult {
-  return { status: "timeout", error: `Stopped after ${timeoutMs / 1000}s: the code took too long (is there an infinite loop?)` };
+  return {
+    status: "timeout",
+    error: `Stopped after ${timeoutMs / 1000}s: the code took too long (is there an infinite loop?)`,
+  };
 }
 
 export function failedToStart(runner: string, err: unknown): RunResult {

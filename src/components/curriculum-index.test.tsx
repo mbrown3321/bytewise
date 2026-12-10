@@ -80,7 +80,9 @@ describe("TrackIndex", () => {
 
   it("links back to all tracks", () => {
     render(<TrackIndex track={foundations} />);
-    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
     expect(crumbs.getByRole("link", { name: "Tracks" })).toHaveAttribute(
       "href",
       "/learn",
@@ -111,7 +113,9 @@ describe("ModuleIndex", () => {
 
   it("links back to the track and all tracks", () => {
     render(<ModuleIndex track={foundations} mod={basics} />);
-    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
     expect(
       crumbs.getAllByRole("link").map((a) => a.getAttribute("href")),
     ).toEqual(["/learn", "/learn/foundations"]);
@@ -133,7 +137,9 @@ describe("ModuleIndex", () => {
   });
 
   it("says when the module has no lessons yet", () => {
-    render(<ModuleIndex track={foundations} mod={{ ...basics, lessons: [] }} />);
+    render(
+      <ModuleIndex track={foundations} mod={{ ...basics, lessons: [] }} />,
+    );
     expect(screen.getByText(/Lessons .* are on the way/)).toBeInTheDocument();
   });
 });

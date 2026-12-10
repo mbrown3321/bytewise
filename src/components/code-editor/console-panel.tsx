@@ -53,7 +53,10 @@ export function ConsolePanel({ lines, onClear, children }: ConsolePanelProps) {
             key={index}
             data-stream={line.stream}
             // min-h keeps blank lines (print()) visible.
-            className={clsx("min-h-lh", line.stream === "stderr" && "text-danger")}
+            className={clsx(
+              "min-h-lh",
+              line.stream === "stderr" && "text-danger",
+            )}
           >
             {line.text}
           </div>

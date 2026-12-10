@@ -22,11 +22,19 @@ it("shows the display name, username, and join date", () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/@ada-1815 · Joined December 2026/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/@ada-1815 · Joined December 2026/),
+  ).toBeInTheDocument();
 });
 
 it("falls back to the username without a display name", () => {
-  render(<ProfileCard profile={{ ...profile, display_name: null }} activity={activity} badges={[]} />);
+  render(
+    <ProfileCard
+      profile={{ ...profile, display_name: null }}
+      activity={activity}
+      badges={[]}
+    />,
+  );
   expect(
     screen.getByRole("heading", { level: 1, name: "ada-1815" }),
   ).toBeInTheDocument();
@@ -50,8 +58,12 @@ it("shows total XP and streaks", () => {
   render(<ProfileCard profile={profile} activity={activity} badges={[]} />);
   expect(screen.getByRole("heading", { name: "Stats" })).toBeInTheDocument();
   expect(screen.getByText("XP").nextElementSibling).toHaveTextContent("1,250");
-  expect(screen.getByText("Current streak").nextElementSibling).toHaveTextContent(/^1 day$/);
-  expect(screen.getByText("Longest streak").nextElementSibling).toHaveTextContent("12 days");
+  expect(
+    screen.getByText("Current streak").nextElementSibling,
+  ).toHaveTextContent(/^1 day$/);
+  expect(
+    screen.getByText("Longest streak").nextElementSibling,
+  ).toHaveTextContent("12 days");
 });
 
 it("shows the activity heatmap", () => {

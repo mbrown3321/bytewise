@@ -49,7 +49,9 @@ export function InputPrompt({ prompt, onSubmit }: InputPromptProps) {
 export function usePendingInput() {
   const [pending, setPending] = useState<InputPromptProps>();
   /** The unanswered request; a stale prompt's submit must not answer a newer one. */
-  const current = useRef<{ reject: (reason: Error) => void } | undefined>(undefined);
+  const current = useRef<{ reject: (reason: Error) => void } | undefined>(
+    undefined,
+  );
 
   /** Drops an unanswered prompt, e.g. when the run times out or is cancelled. */
   const clear = useCallback(() => {

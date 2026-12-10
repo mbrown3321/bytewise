@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { INPUT_BUFFER_BYTES, createInputBuffer, waitForInput, writeInput } from "./input-channel";
+import {
+  INPUT_BUFFER_BYTES,
+  createInputBuffer,
+  waitForInput,
+  writeInput,
+} from "./input-channel";
 
 describe("input channel", () => {
   it("passes an answer through and resets for the next one", () => {

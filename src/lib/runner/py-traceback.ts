@@ -39,10 +39,13 @@ export function trimTraceback(traceback: string): TrimmedTraceback {
   }
 
   // A header with none of the reader's frames under it says nothing.
-  const text = kept.filter((line, i) => line !== HEADER || FRAME.test(kept[i + 1] ?? "")).join("\n");
+  const text = kept
+    .filter((line, i) => line !== HEADER || FRAME.test(kept[i + 1] ?? ""))
+    .join("\n");
   const last = kept.findLast((line) => line.trim() !== "") ?? "Error";
   return {
     text,
-    summary: lastUserLine === undefined ? last : `${last} (line ${lastUserLine})`,
+    summary:
+      lastUserLine === undefined ? last : `${last} (line ${lastUserLine})`,
   };
 }

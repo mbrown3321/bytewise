@@ -126,9 +126,7 @@ function IndexPage({
   return (
     <div className="container-page py-12 sm:py-16">
       {crumbs && <Breadcrumbs crumbs={crumbs} />}
-      {eyebrow && (
-        <p className={eyebrowClass}>{eyebrow}</p>
-      )}
+      {eyebrow && <p className={eyebrowClass}>{eyebrow}</p>}
       <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
         {title}
       </h1>
@@ -148,16 +146,12 @@ function IndexPage({
                 href={item.href}
                 className="group block rounded-xl border border-border bg-surface p-6 transition-colors hover:border-accent"
               >
-                {item.eyebrow && (
-                  <p className={eyebrowClass}>{item.eyebrow}</p>
-                )}
+                {item.eyebrow && <p className={eyebrowClass}>{item.eyebrow}</p>}
                 <h2 className="text-xl font-semibold group-hover:text-accent">
                   {item.title}
                 </h2>
                 <p className="mt-2 text-muted">{item.description}</p>
-                <p className="mt-3 font-mono text-xs text-muted">
-                  {item.meta}
-                </p>
+                <p className="mt-3 font-mono text-xs text-muted">{item.meta}</p>
                 {/* Per-user data: streams in after the static shell. */}
                 <Suspense fallback={null}>{item.progress}</Suspense>
               </Link>

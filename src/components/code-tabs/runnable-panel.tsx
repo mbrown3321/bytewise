@@ -9,7 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/button";
-import { ConsolePanel, InputPrompt, type RunResult } from "@/components/code-editor";
+import {
+  ConsolePanel,
+  InputPrompt,
+  type RunResult,
+} from "@/components/code-editor";
 import {
   useCodeRun,
   type RunStatus,
@@ -28,13 +32,19 @@ const CodeEditor = lazy(() =>
   })),
 );
 const TypeAlongEditor = lazy(() =>
-  import("./type-along-editor").then((mod) => ({ default: mod.TypeAlongEditor })),
+  import("./type-along-editor").then((mod) => ({
+    default: mod.TypeAlongEditor,
+  })),
 );
 
 const noop = () => () => {};
 /** False during server rendering and hydration, true after. */
 const useHydrated = () =>
-  useSyncExternalStore(noop, () => true, () => false);
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
 type RunnablePanelProps = {
   language: CodeLanguage;

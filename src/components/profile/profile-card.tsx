@@ -1,5 +1,9 @@
 import { count } from "@/lib/count";
-import type { EarnedBadge, PublicActivity, PublicProfile } from "@/lib/profile/queries";
+import type {
+  EarnedBadge,
+  PublicActivity,
+  PublicProfile,
+} from "@/lib/profile/queries";
 import { ActivityHeatmap } from "./activity-heatmap";
 import { BadgeShowcase } from "./badge-showcase";
 

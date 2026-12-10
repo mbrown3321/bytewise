@@ -57,9 +57,13 @@ describe("LessonPage", () => {
 
   it("links up to the module, track, and all tracks", () => {
     renderLesson({});
-    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
     expect(
-      crumbs.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]),
+      crumbs
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
     ).toEqual([
       ["Tracks", "/learn"],
       ["Foundations", "/learn/foundations"],

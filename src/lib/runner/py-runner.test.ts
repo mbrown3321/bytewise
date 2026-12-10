@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForInput } from "./input-channel";
 import type { PyRunRequest, PyWorkerMessage } from "./protocol";
-import { LOAD_TIMEOUT_MS, createPyRunner, type PyWorkerLike } from "./py-runner";
+import {
+  LOAD_TIMEOUT_MS,
+  createPyRunner,
+  type PyWorkerLike,
+} from "./py-runner";
 import type { OutputLine, RunOptions } from "./types";
 
 /** A fake worker the test drives by hand. */
@@ -40,7 +44,11 @@ function setup(isolated = true) {
   );
 }
 
-const options = (extra: Partial<RunOptions> = {}): RunOptions => ({ onOutput: () => {}, timeoutMs: 1000, ...extra });
+const options = (extra: Partial<RunOptions> = {}): RunOptions => ({
+  onOutput: () => {},
+  timeoutMs: 1000,
+  ...extra,
+});
 /** Lets promise callbacks (the runner waiting on `ready`) run. */
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -52,7 +60,10 @@ describe("createPyRunner", () => {
     const runner = setup();
     const output: OutputLine[] = [];
     const onStatus = vi.fn();
-    const result = runner.run("print(1)", options({ onOutput: (l) => output.push(l), onStatus }));
+    const result = runner.run(
+      "print(1)",
+      options({ onOutput: (l) => output.push(l), onStatus }),
+    );
 
     expect(onStatus).toHaveBeenLastCalledWith("loading");
     await flush();
@@ -61,7 +72,9 @@ describe("createPyRunner", () => {
     workers[0].send({ type: "ready" });
     await flush();
     expect(onStatus).toHaveBeenLastCalledWith("running");
-    expect(workers[0].posted).toMatchObject([{ type: "run", code: "print(1)" }]);
+    expect(workers[0].posted).toMatchObject([
+      { type: "run", code: "print(1)" },
+    ]);
     workers[0].send({ type: "output", line: { stream: "stdout", text: "1" } });
     workers[0].send({ type: "done" });
 
@@ -83,8 +96,14 @@ describe("createPyRunner", () => {
     await flush();
     expect(onStatus.mock.calls).toEqual([["running"]]);
     expect(workers).toHaveLength(1);
-    workers[0].send({ type: "done", error: "NameError: name 'x' is not defined (line 1)" });
-    await expect(second).resolves.toEqual({ status: "error", error: "NameError: name 'x' is not defined (line 1)" });
+    workers[0].send({
+      type: "done",
+      error: "NameError: name 'x' is not defined (line 1)",
+    });
+    await expect(second).resolves.toEqual({
+      status: "error",
+      error: "NameError: name 'x' is not defined (line 1)",
+    });
   });
 
   it("doesn't start the timeout until Pyodide has loaded", async () => {
@@ -100,7 +119,10 @@ describe("createPyRunner", () => {
   it("terminates a runaway worker after the timeout and starts a new one next run", async () => {
     const runner = setup();
     const onOutput = vi.fn();
-    const result = runner.run("while True: pass", options({ onOutput, timeoutMs: 2000 }));
+    const result = runner.run(
+      "while True: pass",
+      options({ onOutput, timeoutMs: 2000 }),
+    );
     workers[0].send({ type: "ready" });
     await flush();
 
@@ -110,7 +132,10 @@ describe("createPyRunner", () => {
     await expect(result).resolves.toMatchObject({ status: "timeout" });
     expect(workers[0].terminated).toBe(true);
 
-    workers[0].send({ type: "output", line: { stream: "stdout", text: "late" } });
+    workers[0].send({
+      type: "output",
+      line: { stream: "stdout", text: "late" },
+    });
     expect(onOutput).not.toHaveBeenCalled();
 
     const next = runner.run("pass", options());
@@ -124,8 +149,13 @@ describe("createPyRunner", () => {
   it("answers input() through the shared buffer without counting the wait toward the timeout", async () => {
     const runner = setup();
     let answer!: (text: string) => void;
-    const onInput = vi.fn(() => new Promise<string>((resolve) => (answer = resolve)));
-    const result = runner.run("input('Name: ')", options({ onInput, timeoutMs: 1000 }));
+    const onInput = vi.fn(
+      () => new Promise<string>((resolve) => (answer = resolve)),
+    );
+    const result = runner.run(
+      "input('Name: ')",
+      options({ onInput, timeoutMs: 1000 }),
+    );
     workers[0].send({ type: "ready" });
     await flush();
 
@@ -143,7 +173,10 @@ describe("createPyRunner", () => {
 
     // The 400ms left before the wait still apply.
     await vi.advanceTimersByTimeAsync(399);
-    workers[0].send({ type: "output", line: { stream: "stdout", text: "Name: Ada" } });
+    workers[0].send({
+      type: "output",
+      line: { stream: "stdout", text: "Name: Ada" },
+    });
     await vi.advanceTimersByTimeAsync(1);
     await expect(result).resolves.toMatchObject({ status: "timeout" });
   });
@@ -159,7 +192,10 @@ describe("createPyRunner", () => {
     workers[0].send({ type: "done", error: "RuntimeError: no input (line 1)" });
     await expect(result).resolves.toMatchObject({ status: "error" });
 
-    const failing = runner.run("input()", options({ onInput: () => Promise.reject(new Error("gone")) }));
+    const failing = runner.run(
+      "input()",
+      options({ onInput: () => Promise.reject(new Error("gone")) }),
+    );
     await flush();
     workers[0].send({ type: "input", prompt: "" });
     await flush();
@@ -180,7 +216,10 @@ describe("createPyRunner", () => {
     const runner = setup();
     const result = runner.run("pass", options());
     workers[0].send({ type: "load-error", error: "network down" });
-    await expect(result).resolves.toEqual({ status: "error", error: "Python failed to load: network down" });
+    await expect(result).resolves.toEqual({
+      status: "error",
+      error: "Python failed to load: network down",
+    });
     expect(workers[0].terminated).toBe(true);
 
     void runner.run("pass", options());
@@ -201,7 +240,10 @@ describe("createPyRunner", () => {
     workers[0].send({ type: "ready" });
     await flush();
     workers[0].fail("out of memory");
-    await expect(result).resolves.toEqual({ status: "error", error: "out of memory" });
+    await expect(result).resolves.toEqual({
+      status: "error",
+      error: "out of memory",
+    });
     expect(workers[0].terminated).toBe(true);
   });
 
@@ -212,22 +254,33 @@ describe("createPyRunner", () => {
     workers[0].send({ type: "ready" });
     await flush();
     controller.abort();
-    await expect(aborted).resolves.toEqual({ status: "error", error: "Run cancelled" });
+    await expect(aborted).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
     expect(workers[0].terminated).toBe(true);
 
     const replaced = runner.run("pass", options());
     workers[1].send({ type: "ready" });
     await flush();
     void runner.run("pass", options());
-    await expect(replaced).resolves.toEqual({ status: "error", error: "Run cancelled" });
+    await expect(replaced).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
     expect(workers[1].terminated).toBe(true);
 
     const disposed = runner.run("pass", options());
     runner.dispose();
-    await expect(disposed).resolves.toEqual({ status: "error", error: "Run cancelled" });
+    await expect(disposed).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
     expect(workers.every((w) => w.terminated)).toBe(true);
 
-    await expect(runner.run("pass", options({ signal: AbortSignal.abort() }))).resolves.toEqual({
+    await expect(
+      runner.run("pass", options({ signal: AbortSignal.abort() })),
+    ).resolves.toEqual({
       status: "error",
       error: "Run cancelled",
     });
@@ -238,7 +291,10 @@ describe("createPyRunner", () => {
     const controller = new AbortController();
     const aborted = runner.run("pass", options({ signal: controller.signal }));
     controller.abort();
-    await expect(aborted).resolves.toEqual({ status: "error", error: "Run cancelled" });
+    await expect(aborted).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
     expect(workers[0].terminated).toBe(false);
 
     const next = runner.run("print(1)", options());

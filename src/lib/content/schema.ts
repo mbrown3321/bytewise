@@ -12,10 +12,7 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const slugSchema = z
   .string()
-  .regex(
-    SLUG_PATTERN,
-    "use lowercase letters, numbers, and single hyphens",
-  );
+  .regex(SLUG_PATTERN, "use lowercase letters, numbers, and single hyphens");
 
 const lessonFile = z
   .string()

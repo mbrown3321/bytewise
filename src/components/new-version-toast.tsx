@@ -56,9 +56,7 @@ export function NewVersionToast() {
             Refresh the page to get it. Copy any code you want to keep first.
           </p>
           <div className="mt-3 flex gap-2">
-            <Button onClick={() => window.location.reload()}>
-              Refresh
-            </Button>
+            <Button onClick={() => window.location.reload()}>Refresh</Button>
             <Button variant="quiet" onClick={() => setDismissed(liveVersion)}>
               Dismiss
             </Button>

@@ -37,7 +37,8 @@ export function createOutput(emit: (line: OutputLine) => void) {
     /** Emits any unfinished lines at the end of a run. */
     flush() {
       for (const stream of ["stdout", "stderr"] as const) {
-        if (partial[stream] && !cap.full()) cap.push({ stream, text: partial[stream] });
+        if (partial[stream] && !cap.full())
+          cap.push({ stream, text: partial[stream] });
         partial[stream] = "";
       }
     },

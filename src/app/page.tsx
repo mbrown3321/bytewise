@@ -73,7 +73,10 @@ export default function Home() {
                 </h3>
                 <p className="mt-3 text-muted">{track.description}</p>
                 {track.modules.length > 0 && (
-                  <ul className="mt-5 flex flex-wrap gap-2" aria-label="Modules">
+                  <ul
+                    className="mt-5 flex flex-wrap gap-2"
+                    aria-label="Modules"
+                  >
                     {track.modules.map((mod) => (
                       <li
                         key={mod.slug}

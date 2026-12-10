@@ -10,14 +10,20 @@ import { blockGlobal, lockDown } from "./sandbox";
 // Pyodide is self-hosted: scripts/copy-pyodide.mjs copies it from the `pyodide`
 // package into public/ under a versioned path. Same-origin files need no CORS
 // or CORP to load under COEP, and the version always matches the types.
-const INDEX_URL = new URL(`/pyodide/${pyodidePackage.version}/`, self.location.origin).href;
+const INDEX_URL = new URL(
+  `/pyodide/${pyodidePackage.version}/`,
+  self.location.origin,
+).href;
 
 // The worker stays warm between runs (Pyodide is ~10 MB); the runner
 // terminates it on timeout or cancel and starts a new one.
 const scope = self as unknown as DedicatedWorkerGlobalScope;
-const post = scope.postMessage.bind(scope) as (message: PyWorkerMessage) => void;
+const post = scope.postMessage.bind(scope) as (
+  message: PyWorkerMessage,
+) => void;
 
-const NO_INPUT = "input() isn't available here: this page can't pause the program to wait for typing.";
+const NO_INPUT =
+  "input() isn't available here: this page can't pause the program to wait for typing.";
 
 // Runs once after loading, with `read_input` bound to readInput below. Each
 // run gets fresh globals, pristine builtins, the original standard streams and
@@ -82,7 +88,9 @@ async function load(): Promise<{ pyodide: PyodideAPI; harness: Harness }> {
   // importScripts). Dynamic import() works in either kind, so hide
   // importScripts, which the worker has no other use for.
   blockGlobal(scope, "importScripts");
-  const { loadPyodide } = (await import(/* webpackIgnore: true */ `${INDEX_URL}pyodide.mjs`)) as typeof import("pyodide");
+  const { loadPyodide } = (await import(
+    /* webpackIgnore: true */ `${INDEX_URL}pyodide.mjs`
+  )) as typeof import("pyodide");
   const pyodide = await loadPyodide({ indexURL: INDEX_URL });
   pyodide.setStdout(writer("stdout"));
   pyodide.setStderr(writer("stderr"));
@@ -104,7 +112,10 @@ const loaded = load().then(
     return value;
   },
   (err: unknown) => {
-    post({ type: "load-error", error: err instanceof Error ? err.message : String(err) });
+    post({
+      type: "load-error",
+      error: err instanceof Error ? err.message : String(err),
+    });
     return undefined;
   },
 );
@@ -115,7 +126,8 @@ function readInput(prompt: string): [boolean, string] {
   const shown = output.takePartial() + prompt;
   post({ type: "input", prompt: shown });
   const answer = waitForInput(buffer);
-  if (answer === null) return [false, "input() was cancelled: there was nothing to read."];
+  if (answer === null)
+    return [false, "input() was cancelled: there was nothing to read."];
   // Echo the exchange so the console reads like a terminal session.
   output.write("stdout", `${shown}${answer}\n`);
   return [true, answer];
@@ -163,7 +175,11 @@ function describeError(err: unknown): string | undefined {
   const type = (err as Error & { type?: string }).type;
   if (type === undefined) return err.message;
   // exit() and sys.exit(0) end the program normally.
-  if (type === "SystemExit" && /SystemExit(: (0|None|False))?\s*$/.test(err.message)) return undefined;
+  if (
+    type === "SystemExit" &&
+    /SystemExit(: (0|None|False))?\s*$/.test(err.message)
+  )
+    return undefined;
   const { text, summary } = trimTraceback(err.message);
   output.write("stderr", `${text}\n`);
   return summary;

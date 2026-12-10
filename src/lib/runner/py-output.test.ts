@@ -45,7 +45,10 @@ describe("createOutput", () => {
     const { lines, output } = setup();
     output.write("stdout", "x\n".repeat(MAX_OUTPUT_LINES + 5));
     expect(lines).toHaveLength(MAX_OUTPUT_LINES + 1);
-    expect(lines.at(-1)).toEqual({ stream: "stderr", text: `Output stopped after ${MAX_OUTPUT_LINES} lines.` });
+    expect(lines.at(-1)).toEqual({
+      stream: "stderr",
+      text: `Output stopped after ${MAX_OUTPUT_LINES} lines.`,
+    });
     output.reset();
     output.write("stdout", "y\n");
     expect(lines.at(-1)).toEqual({ stream: "stdout", text: "y" });

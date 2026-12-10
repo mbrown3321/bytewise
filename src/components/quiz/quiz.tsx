@@ -113,7 +113,7 @@ export function Question({
         const { correct, children: content } = child.props as OptionProps;
         if (correct !== undefined && typeof correct !== "boolean") {
           throw new Error(
-            "<Option correct> takes no value. Write `correct`, not `correct=\"true\"`.",
+            '<Option correct> takes no value. Write `correct`, not `correct="true"`.',
           );
         }
         if (isBlank(content)) {

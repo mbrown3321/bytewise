@@ -123,7 +123,10 @@ it("says when the check fails", async () => {
 
 it("remembers the saved username after a later failed submit", async () => {
   vi.mocked(updateProfile)
-    .mockResolvedValueOnce({ values: { ...initial, username: "grace" }, saved: true })
+    .mockResolvedValueOnce({
+      values: { ...initial, username: "grace" },
+      saved: true,
+    })
     .mockResolvedValueOnce({
       values: { ...initial, username: "grace", display_name: "x".repeat(51) },
       fieldErrors: { display_name: "Use at most 50 characters." },
@@ -133,6 +136,8 @@ it("remembers the saved username after a later failed submit", async () => {
   const form = usernameInput().closest("form")!;
   await act(async () => fireEvent.submit(form));
   await act(async () => fireEvent.submit(form));
-  expect(screen.getByText(/Your profile is at \/u\/grace\./)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Your profile is at \/u\/grace\./),
+  ).toBeInTheDocument();
   expect(screen.queryByText("Checking…")).not.toBeInTheDocument();
 });

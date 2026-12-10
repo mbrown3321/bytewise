@@ -47,7 +47,10 @@ export function createLineCap(emit: Emit) {
       lines++;
       if (lines <= MAX_OUTPUT_LINES) emit(line);
       else if (lines === MAX_OUTPUT_LINES + 1) {
-        emit({ stream: "stderr", text: `Output stopped after ${MAX_OUTPUT_LINES} lines.` });
+        emit({
+          stream: "stderr",
+          text: `Output stopped after ${MAX_OUTPUT_LINES} lines.`,
+        });
       }
     },
     full: () => lines > MAX_OUTPUT_LINES,
@@ -56,9 +59,11 @@ export function createLineCap(emit: Emit) {
 
 export function createConsole(emit: Emit) {
   const cap = createLineCap(emit);
-  const to = (stream: OutputLine["stream"]) => (...args: unknown[]) => {
-    if (!cap.full()) cap.push({ stream, text: formatArgs(args) });
-  };
+  const to =
+    (stream: OutputLine["stream"]) =>
+    (...args: unknown[]) => {
+      if (!cap.full()) cap.push({ stream, text: formatArgs(args) });
+    };
   return {
     log: to("stdout"),
     info: to("stdout"),
@@ -69,7 +74,9 @@ export function createConsole(emit: Emit) {
 }
 
 /** Runs `code` against the global console; resolves with an error message, or undefined on success. */
-export async function executeUserCode(code: string): Promise<string | undefined> {
+export async function executeUserCode(
+  code: string,
+): Promise<string | undefined> {
   let fn;
   try {
     fn = compile(code);
@@ -95,14 +102,23 @@ type TimerScope = {
  * once none are left (an interval that's never cleared runs until the timeout).
  */
 export function trackTimers(scope: TimerScope) {
-  const { setTimeout: set, clearTimeout: clear, setInterval: setEvery, clearInterval: clearEvery } = scope;
+  const {
+    setTimeout: set,
+    clearTimeout: clear,
+    setInterval: setEvery,
+    clearInterval: clearEvery,
+  } = scope;
   const pending = new Set<unknown>();
   let notify: (() => void) | undefined;
   const changed = () => {
     if (pending.size === 0) notify?.();
   };
 
-  scope.setTimeout = ((handler: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+  scope.setTimeout = ((
+    handler: (...a: unknown[]) => void,
+    ms?: number,
+    ...args: unknown[]
+  ) => {
     const id = set(() => {
       pending.delete(id);
       try {
@@ -145,7 +161,9 @@ export function trackTimers(scope: TimerScope) {
 export function formatError(err: unknown, code?: string): string {
   if (!(err instanceof Error)) return `Uncaught ${formatValue(err)}`;
   const line =
-    err instanceof SyntaxError && code !== undefined ? syntaxErrorLine(err, code) : runtimeErrorLine(err);
+    err instanceof SyntaxError && code !== undefined
+      ? syntaxErrorLine(err, code)
+      : runtimeErrorLine(err);
   return `${err.name}: ${err.message}${line ? ` (line ${line})` : ""}`;
 }
 
@@ -157,7 +175,8 @@ function getHeaderLines(): number {
     // The spec makes a dynamic function's toString() the exact source the engine compiled.
     const marker = "/*body*/";
     const source = compile(marker).toString();
-    headerLines = source.slice(0, source.indexOf(marker)).split("\n").length - 1;
+    headerLines =
+      source.slice(0, source.indexOf(marker)).split("\n").length - 1;
   }
   return headerLines;
 }
@@ -179,11 +198,15 @@ export function runtimeErrorLine(err: Error): number | undefined {
  * Engines don't report where a syntax error in `new Function` is, so find the
  * shortest prefix of lines that fails with the same message.
  */
-export function syntaxErrorLine(err: SyntaxError, code: string): number | undefined {
+export function syntaxErrorLine(
+  err: SyntaxError,
+  code: string,
+): number | undefined {
   const lines = code.split("\n");
   // A missing "}" makes every prefix fail the same way (the engine reports the
   // end of input or its own wrapper's ")"), so the best answer is the last line.
-  if (/end of (input|script)/i.test(err.message) || closesWithBraces(code)) return lines.length;
+  if (/end of (input|script)/i.test(err.message) || closesWithBraces(code))
+    return lines.length;
   const limit = Math.min(lines.length, MAX_SYNTAX_SCAN_LINES);
   for (let n = 1; n <= limit; n++) {
     try {

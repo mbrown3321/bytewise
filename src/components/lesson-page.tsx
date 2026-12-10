@@ -74,7 +74,12 @@ export function LessonPage({
 
 const PAGER = {
   prev: { label: "Previous", before: "← ", after: "", align: "" },
-  next: { label: "Next", before: "", after: " →", align: "text-right sm:col-start-2" },
+  next: {
+    label: "Next",
+    before: "",
+    after: " →",
+    align: "text-right sm:col-start-2",
+  },
 };
 
 function PagerLink({

@@ -106,18 +106,29 @@ export function remarkCodeTabs({
       for (const attribute of tabs.attributes) {
         if (attribute.type !== "mdxJsxAttribute" || attribute.name !== "type") {
           const name =
-            attribute.type === "mdxJsxAttribute" ? `\`${attribute.name}\`` : "spread";
-          fail(tabs, `<CodeTabs> takes only the \`type\` attribute, not ${name}.`);
+            attribute.type === "mdxJsxAttribute"
+              ? `\`${attribute.name}\``
+              : "spread";
+          fail(
+            tabs,
+            `<CodeTabs> takes only the \`type\` attribute, not ${name}.`,
+          );
         }
         if (attribute.value !== null && attribute.value !== undefined) {
-          fail(tabs, "Write the type-along attribute without a value: <CodeTabs type>.");
+          fail(
+            tabs,
+            "Write the type-along attribute without a value: <CodeTabs type>.",
+          );
         }
       }
     }
 
     function groupIntoPanels(tabs: MdxJsxFlowElement) {
       checkAttributes(tabs);
-      const panels: Record<CodeLanguage, Code[]> = { python: [], javascript: [] };
+      const panels: Record<CodeLanguage, Code[]> = {
+        python: [],
+        javascript: [],
+      };
       const seen = new Set<CodeLanguage>();
 
       for (const child of tabs.children) {
@@ -160,30 +171,39 @@ export function remarkCodeTabs({
 
       for (const lang of CODE_LANGUAGES) {
         if (!seen.has(lang)) {
-          fail(tabs, `<CodeTabs> needs a ${CODE_LANGUAGE_LABELS[lang]} code block.`);
+          fail(
+            tabs,
+            `<CodeTabs> needs a ${CODE_LANGUAGE_LABELS[lang]} code block.`,
+          );
         }
       }
 
-      tabs.children = CODE_LANGUAGES.map(
-        (lang): MdxJsxFlowElement => ({
-          type: "mdxJsxFlowElement",
-          name: "CodePanel",
-          attributes: [
-            { type: "mdxJsxAttribute", name: "language", value: lang },
-            // The program fence comes first in its panel.
-            { type: "mdxJsxAttribute", name: "code", value: panels[lang][0].value },
-          ],
-          children: panels[lang],
-        }),
-      );
+      tabs.children = CODE_LANGUAGES.map((lang): MdxJsxFlowElement => ({
+        type: "mdxJsxFlowElement",
+        name: "CodePanel",
+        attributes: [
+          { type: "mdxJsxAttribute", name: "language", value: lang },
+          // The program fence comes first in its panel.
+          {
+            type: "mdxJsxAttribute",
+            name: "code",
+            value: panels[lang][0].value,
+          },
+        ],
+        children: panels[lang],
+      }));
     }
 
     function walk(parent: Parent) {
       for (const node of parent.children) {
         const isJsx =
-          node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement";
+          node.type === "mdxJsxFlowElement" ||
+          node.type === "mdxJsxTextElement";
         if (isJsx && node.name === "CodePanel") {
-          fail(node, "<CodePanel> is internal. Put fences directly in <CodeTabs>.");
+          fail(
+            node,
+            "<CodePanel> is internal. Put fences directly in <CodeTabs>.",
+          );
         }
         if (node.type === "mdxJsxTextElement" && node.name === "CodeTabs") {
           fail(node, "Put <CodeTabs> and its closing tag on their own lines.");

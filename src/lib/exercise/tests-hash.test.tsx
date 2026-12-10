@@ -32,7 +32,8 @@ describe("testsHash", () => {
     ].join("\n\n");
     let page: Record<CodeLanguage, Code> | undefined;
     const Probe = (props: { id: string; children: ReactNode }) => {
-      page = (Exercise(props) as ReactElement<{ code: typeof page }>).props.code;
+      page = (Exercise(props) as ReactElement<{ code: typeof page }>).props
+        .code;
       return null;
     };
     const Content = await compileLesson(source, "lesson");

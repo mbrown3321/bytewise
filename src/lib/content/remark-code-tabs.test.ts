@@ -1,10 +1,7 @@
 import { compile } from "@mdx-js/mdx";
 import { describe, expect, it } from "vitest";
 import { getTracks, readLessonSource } from "./loader";
-import {
-  remarkCodeTabs,
-  SINGLE_LANGUAGE_LESSONS,
-} from "./remark-code-tabs";
+import { remarkCodeTabs, SINGLE_LANGUAGE_LESSONS } from "./remark-code-tabs";
 
 const fence = (lang: string, body = "x") => ["```" + lang, body, "```"];
 
@@ -49,7 +46,15 @@ describe("remarkCodeTabs", () => {
   });
 
   it("accepts language-neutral blocks outside <CodeTabs>", async () => {
-    for (const lang of ["", "text", "bash", "shell", "console", "json", "sql"]) {
+    for (const lang of [
+      "",
+      "text",
+      "bash",
+      "shell",
+      "console",
+      "json",
+      "sql",
+    ]) {
       await expect(check(fence(lang).join("\n"))).resolves.toBeDefined();
     }
   });
@@ -64,8 +69,20 @@ describe("remarkCodeTabs", () => {
   );
 
   it("rejects bare program code nested in other elements", async () => {
-    const source = ["<Quiz>", "", "- item", "", "  " + "```js", "  x", "  ```", "", "</Quiz>"];
-    await expect(check(source.join("\n"))).rejects.toThrow(/must be in a <CodeTabs>/);
+    const source = [
+      "<Quiz>",
+      "",
+      "- item",
+      "",
+      "  " + "```js",
+      "  x",
+      "  ```",
+      "",
+      "</Quiz>",
+    ];
+    await expect(check(source.join("\n"))).rejects.toThrow(
+      /must be in a <CodeTabs>/,
+    );
   });
 
   it("rejects <CodeTabs> missing a language", async () => {
@@ -111,7 +128,15 @@ describe("remarkCodeTabs", () => {
   });
 
   it("rejects anything but fences inside <CodeTabs>", async () => {
-    const source = ["<CodeTabs>", "", "Some prose.", "", ...PYTHON, ...JS, "</CodeTabs>"];
+    const source = [
+      "<CodeTabs>",
+      "",
+      "Some prose.",
+      "",
+      ...PYTHON,
+      ...JS,
+      "</CodeTabs>",
+    ];
     await expect(check(source.join("\n"))).rejects.toThrow(
       "content/test.mdx:3: <CodeTabs> can hold only fenced code blocks.",
     );
@@ -142,7 +167,8 @@ describe("remarkCodeTabs", () => {
   });
 
   it("rejects other attributes, and `type` with a value", async () => {
-    const withTag = (tag: string) => tabs(PYTHON, JS).replace("<CodeTabs>", tag);
+    const withTag = (tag: string) =>
+      tabs(PYTHON, JS).replace("<CodeTabs>", tag);
     await expect(check(withTag('<CodeTabs lang="py">'))).rejects.toThrow(
       "content/test.mdx:1: <CodeTabs> takes only the `type` attribute, not `lang`.",
     );
@@ -172,7 +198,11 @@ describe("remarkCodeTabs", () => {
       const lesson = lessons.find((l) => `content/${l.file}` === path);
       expect(lesson, path).toBeDefined();
       await expect(
-        check(readLessonSource(lesson!), { allowSingleLanguage: new Set() }, path),
+        check(
+          readLessonSource(lesson!),
+          { allowSingleLanguage: new Set() },
+          path,
+        ),
       ).rejects.toThrow(/must be in a <CodeTabs>/);
     }
   });

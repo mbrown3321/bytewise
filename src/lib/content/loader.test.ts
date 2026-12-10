@@ -155,7 +155,10 @@ describe("lookups", () => {
 });
 
 describe("validation errors", () => {
-  function expectError(files: Record<string, string | object>, message: RegExp) {
+  function expectError(
+    files: Record<string, string | object>,
+    message: RegExp,
+  ) {
     const root = contentTree(files);
     expect(() => getTracks(root)).toThrow(ContentError);
     expect(() => getTracks(root)).toThrow(message);
@@ -222,36 +225,21 @@ describe("validation errors", () => {
 
   it("allows the same slug under different parents", () => {
     const root = contentTree(
-      curriculum(
-        track("a", [mod("intro")]),
-        track("b", [mod("intro")]),
-      ),
+      curriculum(track("a", [mod("intro")]), track("b", [mod("intro")])),
     );
     expect(() => getTracks(root)).not.toThrow();
   });
 
   it("rejects lesson files outside content/ or that aren't .mdx", () => {
-    expectError(
-      oneLesson("../secret.mdx"),
-      /must be a path inside content\//,
-    );
-    expectError(
-      oneLesson("notes.md"),
-      /must be an \.mdx file/,
-    );
+    expectError(oneLesson("../secret.mdx"), /must be a path inside content\//);
+    expectError(oneLesson("notes.md"), /must be an \.mdx file/);
   });
 
   it("rejects absolute and Windows-style lesson paths", () => {
     for (const file of ["/etc/l.mdx", "C:/l.mdx", "c:l.mdx"]) {
-      expectError(
-        oneLesson(file),
-        /must be a path inside content\//,
-      );
+      expectError(oneLesson(file), /must be a path inside content\//);
     }
-    expectError(
-      oneLesson("..\\secret.mdx"),
-      /use forward slashes/,
-    );
+    expectError(oneLesson("..\\secret.mdx"), /use forward slashes/);
   });
 
   it("rejects lesson files that don't exist", () => {
@@ -392,7 +380,10 @@ describe("validation errors", () => {
   });
 
   it("rejects frontmatter after a byte-order mark or blank lines", () => {
-    for (const body of ["\uFEFF---\ntitle: x\n---\n", "\n\n---\ntitle: x\n---\n"]) {
+    for (const body of [
+      "\uFEFF---\ntitle: x\n---\n",
+      "\n\n---\ntitle: x\n---\n",
+    ]) {
       expectError(
         {
           ...oneLesson("l.mdx"),

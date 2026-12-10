@@ -38,7 +38,9 @@ const saveLessonStatus = vi.fn<(...args: unknown[]) => Promise<object>>(
   async () => ({}),
 );
 const refresh = vi.fn();
-const awardBadges = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
+const awardBadges = vi.fn<(...args: unknown[]) => Promise<void>>(
+  async () => {},
+);
 
 vi.mock("next/cache", () => ({ refresh: () => refresh() }));
 vi.mock("@/achievements/award", () => ({

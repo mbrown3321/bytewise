@@ -14,27 +14,23 @@ export async function createClient() {
   await connection();
 
   const { url, publishableKey } = getSupabaseEnv();
-  return createServerClient<Database>(
-    url,
-    publishableKey,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          } catch {
-            // Server Components can't set cookies. The proxy refreshes the
-            // session instead, so this is safe to ignore.
-          }
-        },
+  return createServerClient<Database>(url, publishableKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options),
+          );
+        } catch {
+          // Server Components can't set cookies. The proxy refreshes the
+          // session instead, so this is safe to ignore.
+        }
       },
     },
-  );
+  });
 }
 
 export type SupabaseClient = Awaited<ReturnType<typeof createClient>>;

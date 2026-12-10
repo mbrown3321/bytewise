@@ -170,7 +170,10 @@ function assertUnique(
   const seen = new Set<string>();
   for (const { slug } of items) {
     if (seen.has(slug)) {
-      throw new ContentError(file, `duplicate ${kind} slug "${slug}" in ${where}`);
+      throw new ContentError(
+        file,
+        `duplicate ${kind} slug "${slug}" in ${where}`,
+      );
     }
     seen.add(slug);
   }
@@ -206,7 +209,9 @@ function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
           throw new ContentError(
             file,
             `lesson "${where}" points to ${lesson.file}, which doesn't exist` +
-              (match ? ` (did you mean ${match}? names are case-sensitive)` : ""),
+              (match
+                ? ` (did you mean ${match}? names are case-sensitive)`
+                : ""),
           );
         }
         const full = path.join(root, lesson.file);
@@ -261,6 +266,9 @@ function linkTarget(root: string, rel: string) {
   try {
     return fs.statSync(full, { throwIfNoEntry: false });
   } catch (error) {
-    throw new ContentError(full, `can't follow symlink (${(error as Error).message})`);
+    throw new ContentError(
+      full,
+      `can't follow symlink (${(error as Error).message})`,
+    );
   }
 }

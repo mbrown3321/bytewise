@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSharedRunners } from "@/components/code-editor/use-code-run";
@@ -59,7 +65,9 @@ function panel(props: { typeAlong?: boolean; code?: string } = {}) {
 }
 
 async function editor() {
-  const content = await screen.findByRole("textbox", { name: "JavaScript code" });
+  const content = await screen.findByRole("textbox", {
+    name: "JavaScript code",
+  });
   return EditorView.findFromDOM(content as HTMLElement)!;
 }
 
@@ -78,7 +86,9 @@ describe("RunnablePanel", () => {
     render(panel());
     const view = await editor();
     fireEvent.click(runButton());
-    expect(await screen.findByText('ran console.log("hi");')).toBeInTheDocument();
+    expect(
+      await screen.findByText('ran console.log("hi");'),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Finished.");
     expect(screen.getByText("Expected output")).toBeInTheDocument();
 
@@ -86,7 +96,9 @@ describe("RunnablePanel", () => {
     await waitFor(() => expect(runButton()).toBeEnabled());
     act(() => view.dispatch({ changes: { from: 0, insert: "// x\n" } }));
     fireEvent.click(runButton());
-    await waitFor(() => expect(runs.at(-1)?.code).toBe('// x\nconsole.log("hi");'));
+    await waitFor(() =>
+      expect(runs.at(-1)?.code).toBe('// x\nconsole.log("hi");'),
+    );
   });
 
   it("stops a run with Stop and allows one run at a time", async () => {
@@ -147,7 +159,9 @@ describe("RunnablePanel", () => {
 
       act(() => view.dispatch({ changes: { from: 0, insert: "a\nb  " } }));
       expect(runButton()).toBeEnabled();
-      expect(screen.getByRole("status")).toHaveTextContent("Your code matches.");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Your code matches.",
+      );
       fireEvent.click(runButton());
       await waitFor(() => expect(runs.at(-1)?.code).toBe("a\nb  "));
       // Once matched, the reader may change the code and still run it.
@@ -159,8 +173,10 @@ describe("RunnablePanel", () => {
     it("types literally: no auto-closed brackets", async () => {
       render(panel({ typeAlong: true, code: "f(1)" }));
       const view = await editor();
-      const handled = view.state
-        .languageDataAt<{ brackets: string[] }>("closeBrackets", 0)[0];
+      const handled = view.state.languageDataAt<{ brackets: string[] }>(
+        "closeBrackets",
+        0,
+      )[0];
       expect(handled?.brackets).toEqual([]);
     });
 
@@ -191,7 +207,10 @@ describe("RunnablePanel", () => {
       expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
       // Pasting works again once the code is revealed.
       act(() =>
-        view.dispatch({ changes: { from: 0, insert: "x" }, userEvent: "input.paste" }),
+        view.dispatch({
+          changes: { from: 0, insert: "x" },
+          userEvent: "input.paste",
+        }),
       );
       expect(view.state.doc.toString()).toBe('xconsole.log("hi");');
     });

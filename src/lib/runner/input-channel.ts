@@ -30,12 +30,17 @@ function header(buffer: SharedArrayBuffer) {
 }
 
 /** Main thread: delivers the answer (or null to refuse) and wakes the worker. */
-export function writeInput(buffer: SharedArrayBuffer, text: string | null): void {
+export function writeInput(
+  buffer: SharedArrayBuffer,
+  text: string | null,
+): void {
   const view = header(buffer);
   if (text !== null) {
     // Browsers' encodeInto rejects shared views, so encode into a scratch
     // buffer (UTF-8 takes at most 3 bytes per UTF-16 unit) and copy.
-    const scratch = new Uint8Array(Math.min(text.length * 3, INPUT_BUFFER_BYTES));
+    const scratch = new Uint8Array(
+      Math.min(text.length * 3, INPUT_BUFFER_BYTES),
+    );
     const { written } = encoder.encodeInto(text, scratch);
     new Uint8Array(buffer, HEADER_BYTES).set(scratch.subarray(0, written));
     Atomics.store(view, LENGTH, written);

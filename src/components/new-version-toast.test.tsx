@@ -21,11 +21,13 @@ afterEach(() => {
 });
 
 async function setup() {
-  const { NewVersionToast, VERSION_CHECK_MS } = await import("./new-version-toast");
+  const { NewVersionToast, VERSION_CHECK_MS } =
+    await import("./new-version-toast");
   render(<NewVersionToast />);
   return () => act(() => vi.advanceTimersByTimeAsync(VERSION_CHECK_MS));
 }
-const toast = () => screen.queryByText("A new version of Bytewise is available.");
+const toast = () =>
+  screen.queryByText("A new version of Bytewise is available.");
 const trigger = (target: EventTarget, type: string) =>
   act(async () => {
     target.dispatchEvent(new Event(type));

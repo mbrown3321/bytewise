@@ -1,5 +1,10 @@
 /// <reference lib="webworker" />
-import { createConsole, executeUserCode, formatError, trackTimers } from "./execute";
+import {
+  createConsole,
+  executeUserCode,
+  formatError,
+  trackTimers,
+} from "./execute";
 import type { RunRequest, WorkerMessage } from "./protocol";
 import { lockDown } from "./sandbox";
 
@@ -29,8 +34,14 @@ scope.addEventListener("unhandledrejection", (event) => {
 scope.addEventListener("message", async (event: MessageEvent<RunRequest>) => {
   if (event.data?.type !== "run") return;
   const console = createConsole((line) => post({ type: "output", line }));
-  Object.defineProperty(scope, "console", { value: console, configurable: true, writable: true });
-  const timers = trackTimers(scope as unknown as Parameters<typeof trackTimers>[0]);
+  Object.defineProperty(scope, "console", {
+    value: console,
+    configurable: true,
+    writable: true,
+  });
+  const timers = trackTimers(
+    scope as unknown as Parameters<typeof trackTimers>[0],
+  );
   const error = await executeUserCode(event.data.code);
   // Let pending setTimeout callbacks run; the runner's timeout still applies.
   if (error === undefined) await timers.idle();
