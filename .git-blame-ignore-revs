@@ -1,0 +1,6 @@
+# Bulk formatting commits, skipped by git blame.
+# GitHub reads this file automatically; locally, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# MAT-204: format the repo with Prettier
+915bef813d335fd1c4d57bbafc899aafee989b06
