@@ -1,7 +1,10 @@
+import type { RunOptions } from "./types";
+
 /**
- * A one-slot mailbox in a SharedArrayBuffer that lets the Python worker block
- * on `input()` (Atomics.wait) until the main thread writes the answer. Needs
- * cross-origin isolation, without which SharedArrayBuffer isn't available.
+ * A one-slot mailbox in a SharedArrayBuffer that lets a runner worker block
+ * on Python's `input()` or JavaScript's `prompt()` (Atomics.wait) until the
+ * main thread writes the answer. Needs cross-origin isolation, without which
+ * SharedArrayBuffer isn't available.
  *
  * Layout: Int32 [0] = state, Int32 [1] = byte length, then the UTF-8 answer.
  */
@@ -49,9 +52,56 @@ export function writeInput(
   Atomics.notify(view, STATE);
 }
 
+/** The least time a run gets back after an answer, so it can't time out the moment it resumes. */
+export const MIN_RESUME_MS = 100;
+
+/**
+ * Main thread: a run's time limit, which stops while the program waits for
+ * the reader. `relay` stops the clock, asks `onInput` for the answer to
+ * `prompt` (refusing when there's no `onInput` or it fails), delivers it, and
+ * restarts the clock. It resolves with an error message if the answer
+ * couldn't be delivered, since the worker would otherwise wait forever.
+ * Nothing is delivered once `isDone()`, as the run has already ended.
+ */
+export function createRunClock(
+  timeoutMs: number,
+  onTimeout: () => void,
+  isDone: () => boolean,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let remaining = timeoutMs;
+  let startedAt = 0;
+
+  const start = () => {
+    startedAt = Date.now();
+    timer = setTimeout(onTimeout, Math.max(remaining, MIN_RESUME_MS));
+  };
+  const stop = () => clearTimeout(timer);
+
+  async function relay(
+    buffer: SharedArrayBuffer,
+    prompt: string,
+    onInput: RunOptions["onInput"],
+  ) {
+    stop();
+    remaining -= Date.now() - startedAt;
+    const text = (await onInput?.(prompt).catch(() => null)) ?? null;
+    if (isDone()) return undefined;
+    try {
+      writeInput(buffer, text);
+    } catch (err) {
+      return `Couldn't pass the input to the program: ${String(err)}`;
+    }
+    start();
+    return undefined;
+  }
+
+  return { start, stop, relay };
+}
+
 /**
  * Worker: blocks until the main thread answers, then resets the slot for the
- * next `input()`. Returns null if the answer was refused.
+ * next `input()` or `prompt()`. Returns null if the answer was refused.
  */
 export function waitForInput(buffer: SharedArrayBuffer): string | null {
   const view = header(buffer);

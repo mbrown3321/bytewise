@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForInput } from "./input-channel";
-import type { PyRunRequest, PyWorkerMessage } from "./protocol";
+import type { PyWorkerMessage, RunRequest } from "./protocol";
 import {
   LOAD_TIMEOUT_MS,
   createPyRunner,
@@ -10,14 +10,14 @@ import type { OutputLine, RunOptions } from "./types";
 
 /** A fake worker the test drives by hand. */
 class FakeWorker implements PyWorkerLike {
-  posted: PyRunRequest[] = [];
+  posted: RunRequest[] = [];
   terminated = false;
   private listeners: Record<string, ((event: unknown) => void)[]> = {};
 
   addEventListener(type: string, listener: (event: never) => void): void {
     (this.listeners[type] ??= []).push(listener as (event: unknown) => void);
   }
-  postMessage(message: PyRunRequest) {
+  postMessage(message: RunRequest) {
     this.posted.push(message);
   }
   terminate() {

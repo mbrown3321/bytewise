@@ -1,4 +1,5 @@
 import { formatArgs, formatValue } from "./format";
+import { waitForInput } from "./input-channel";
 import type { OutputLine } from "./types";
 
 /**
@@ -70,6 +71,37 @@ export function createConsole(emit: Emit) {
     debug: to("stdout"),
     warn: to("stderr"),
     error: to("stderr"),
+  };
+}
+
+export const NO_PROMPT =
+  "prompt() isn't available here: this page can't pause the program to wait for typing.";
+
+/**
+ * The worker's `prompt(message)`: shows `message` through `ask`, blocks until
+ * the reader answers through `buffer`, echoes the exchange like a terminal,
+ * and returns the answer. Throws when there's no buffer (the page isn't
+ * cross-origin isolated) or the answer was refused.
+ */
+export function createPrompt(
+  buffer: SharedArrayBuffer | undefined,
+  ask: (prompt: string) => void,
+  echo: (text: string) => void,
+) {
+  return function prompt(message: unknown = ""): string {
+    if (!buffer) throw new Error(NO_PROMPT);
+    const shown = String(message);
+    ask(shown);
+    const answer = waitForInput(buffer);
+    // The browser's prompt() returns null when cancelled, but here no answer
+    // means the run can't go on (input is off, as in exercise checks), so
+    // stop with an error instead.
+    if (answer === null)
+      throw new Error(
+        "prompt() got no answer: typing isn't available for this run.",
+      );
+    echo(shown + answer);
+    return answer;
   };
 }
 

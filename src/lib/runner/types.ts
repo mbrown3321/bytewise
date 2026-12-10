@@ -16,9 +16,10 @@ export type RunOptions = {
   /** Aborting stops the run; it resolves as `error` with "Run cancelled". */
   signal?: AbortSignal;
   /**
-   * Answers the program's request for a line of input (Python's `input()`).
+   * Answers the program's request for a line of input (Python's `input()` or
+   * JavaScript's `prompt()`).
    * Time spent waiting for the answer doesn't count toward `timeoutMs`.
-   * Without it, `input()` raises an error explaining that input isn't available.
+   * Without it, `input()` and `prompt()` stop the program with an error.
    */
   onInput?(prompt: string): Promise<string>;
   /**

@@ -8,7 +8,7 @@ type InputPromptProps = {
   onSubmit: (value: string) => void;
 };
 
-/** The inline line for Python's input(): the prompt, then a field the reader types the answer into. */
+/** The inline line for Python's input() and JavaScript's prompt(): the prompt, then a field the reader types the answer into. */
 export function InputPrompt({ prompt, onSubmit }: InputPromptProps) {
   const [value, setValue] = useState("");
   // Unique, so a page with several editors keeps each label on its own field.

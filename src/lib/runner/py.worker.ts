@@ -2,7 +2,7 @@
 import type { PyodideAPI } from "pyodide";
 import pyodidePackage from "pyodide/package.json";
 import { waitForInput } from "./input-channel";
-import type { PyRunRequest, PyWorkerMessage } from "./protocol";
+import type { PyWorkerMessage, RunRequest } from "./protocol";
 import { createOutput } from "./py-output";
 import { USER_FILE, trimTraceback } from "./py-traceback";
 import { blockGlobal, lockDown } from "./sandbox";
@@ -133,7 +133,7 @@ function readInput(prompt: string): [boolean, string] {
   return [true, answer];
 }
 
-scope.addEventListener("message", async (event: MessageEvent<PyRunRequest>) => {
+scope.addEventListener("message", async (event: MessageEvent<RunRequest>) => {
   if (event.data?.type !== "run") return;
   const ready = await loaded;
   if (!ready) return;

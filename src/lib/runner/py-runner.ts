@@ -1,15 +1,15 @@
-import { createInputBuffer, writeInput } from "./input-channel";
+import { createInputBuffer, createRunClock } from "./input-channel";
 import {
   CANCELLED,
   failedToStart,
   timedOut,
-  type PyRunRequest,
   type PyWorkerMessage,
+  type RunRequest,
   type WorkerLike,
 } from "./protocol";
 import type { RunOptions, RunResult, Runner } from "./types";
 
-export type PyWorkerLike = WorkerLike<PyRunRequest, PyWorkerMessage>;
+export type PyWorkerLike = WorkerLike<RunRequest, PyWorkerMessage>;
 
 export interface PyRunner extends Runner {
   /** Starts downloading Pyodide ahead of the first run; resolves once it's loaded (or failed to). */
@@ -112,15 +112,20 @@ export function createPyRunner(
 
     return new Promise<RunResult>((resolve) => {
       let settled = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let remaining = timeoutMs;
-      let startedAt = 0;
+      /** Pyodide's load timeout; the run's own clock starts once the code is posted. */
+      let loadTimer: ReturnType<typeof setTimeout> | undefined;
       let posted = false;
 
+      const clock = createRunClock(
+        timeoutMs,
+        () => settle(timedOut(timeoutMs)),
+        () => settled,
+      );
       const settle = (result: RunResult, keepWorker = false) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
+        clearTimeout(loadTimer);
+        clock.stop();
         signal?.removeEventListener("abort", cancel);
         if (cancelActive === cancel) cancelActive = undefined;
         w.handle = undefined;
@@ -133,36 +138,9 @@ export function createPyRunner(
       signal?.addEventListener("abort", cancel);
       cancelActive = cancel;
 
-      const startTimer = () => {
-        startedAt = Date.now();
-        timer = setTimeout(() => settle(timedOut(timeoutMs)), remaining);
-      };
-      const pauseTimer = () => {
-        clearTimeout(timer);
-        remaining -= Date.now() - startedAt;
-      };
-
-      /** Gets the reader's answer (null refuses it) with the clock stopped. */
-      const answer = async (input: SharedArrayBuffer, prompt: string) => {
-        pauseTimer();
-        const text = (await onInput?.(prompt).catch(() => null)) ?? null;
-        if (settled) return;
-        try {
-          writeInput(input, text);
-        } catch (err) {
-          // The worker would wait forever otherwise.
-          settle({
-            status: "error",
-            error: `Couldn't pass the input to Python: ${String(err)}`,
-          });
-          return;
-        }
-        startTimer();
-      };
-
       if (!w.loaded) {
         onStatus?.("loading");
-        timer = setTimeout(
+        loadTimer = setTimeout(
           () =>
             settle({
               status: "error",
@@ -175,7 +153,7 @@ export function createPyRunner(
 
       void w.ready.then((loadError) => {
         if (settled) return;
-        clearTimeout(timer);
+        clearTimeout(loadTimer);
         if (loadError !== undefined) {
           settle({
             status: "error",
@@ -193,17 +171,16 @@ export function createPyRunner(
                 : { status: "error", error: message.error },
               true,
             );
-          } else if (message.type === "input" && input)
-            void answer(input, message.prompt);
+          } else if (message.type === "input" && input) {
+            void clock
+              .relay(input, message.prompt, onInput)
+              .then((error) => error && settle({ status: "error", error }));
+          }
         };
         onStatus?.("running");
-        startTimer();
+        clock.start();
         posted = true;
-        w.worker.postMessage({
-          type: "run",
-          code,
-          input,
-        } satisfies PyRunRequest);
+        w.worker.postMessage({ type: "run", code, input } satisfies RunRequest);
       });
     });
   }

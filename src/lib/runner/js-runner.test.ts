@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MIN_RESUME_MS, waitForInput } from "./input-channel";
 import { createJsRunner, type WorkerLike } from "./js-runner";
 import type { RunRequest, WorkerMessage } from "./protocol";
 import type { OutputLine } from "./types";
@@ -27,14 +28,19 @@ class FakeWorker implements WorkerLike {
 }
 
 let workers: FakeWorker[];
-function setup() {
+function setup(isolated = false) {
   workers = [];
-  return createJsRunner(() => {
-    const w = new FakeWorker();
-    workers.push(w);
-    return w;
-  });
+  return createJsRunner(
+    () => {
+      const w = new FakeWorker();
+      workers.push(w);
+      return w;
+    },
+    () => isolated,
+  );
 }
+
+const flush = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -94,6 +100,99 @@ describe("createJsRunner", () => {
     expect(workers).toHaveLength(2);
     workers[1].send({ type: "done" });
     await expect(next).resolves.toEqual({ status: "ok" });
+  });
+
+  it("answers prompt() through the shared buffer without counting the wait toward the timeout", async () => {
+    const runner = setup(true);
+    let answer!: (text: string) => void;
+    const onInput = vi.fn(
+      () => new Promise<string>((resolve) => (answer = resolve)),
+    );
+    const result = runner.run("prompt('Name: ')", {
+      onOutput: () => {},
+      onInput,
+      timeoutMs: 1000,
+    });
+
+    const buffer = workers[0].posted[0].input!;
+    expect(buffer).toBeInstanceOf(SharedArrayBuffer);
+    await vi.advanceTimersByTimeAsync(600);
+    workers[0].send({ type: "input", prompt: "Name: " });
+    expect(onInput).toHaveBeenCalledWith("Name: ");
+
+    // A long wait for the reader doesn't time the run out.
+    await vi.advanceTimersByTimeAsync(10_000);
+    answer("Ada");
+    await flush();
+    expect(waitForInput(buffer)).toBe("Ada");
+
+    // The 400ms left before the wait still apply.
+    await vi.advanceTimersByTimeAsync(399);
+    expect(workers[0].terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toMatchObject({ status: "timeout" });
+  });
+
+  it("gives a run time to go on when the answer arrives right at its limit", async () => {
+    const runner = setup(true);
+    const result = runner.run("prompt()", {
+      onOutput: () => {},
+      onInput: async () => "y",
+      timeoutMs: 1000,
+    });
+    await vi.advanceTimersByTimeAsync(999);
+    workers[0].send({ type: "input", prompt: "" });
+    await vi.advanceTimersByTimeAsync(MIN_RESUME_MS - 1);
+    expect(workers[0].terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toMatchObject({ status: "timeout" });
+  });
+
+  it("doesn't deliver an answer to a run that has already ended", async () => {
+    const runner = setup(true);
+    const controller = new AbortController();
+    let answer!: (text: string) => void;
+    const onInput = () => new Promise<string>((resolve) => (answer = resolve));
+    const result = runner.run("prompt()", {
+      onOutput: () => {},
+      onInput,
+      timeoutMs: 1000,
+      signal: controller.signal,
+    });
+    workers[0].send({ type: "input", prompt: "" });
+    controller.abort();
+    await expect(result).resolves.toEqual({
+      status: "error",
+      error: "Run cancelled",
+    });
+    answer("late");
+    await flush();
+    // Still waiting: nothing was written to the buffer.
+    expect(
+      Atomics.load(new Int32Array(workers[0].posted[0].input!, 0, 1), 0),
+    ).toBe(0);
+  });
+
+  it("refuses prompt() when there's no onInput", async () => {
+    const runner = setup(true);
+    const result = runner.run("prompt()", {
+      onOutput: () => {},
+      timeoutMs: 1000,
+    });
+    workers[0].send({ type: "input", prompt: "" });
+    await flush();
+    expect(waitForInput(workers[0].posted[0].input!)).toBeNull();
+    workers[0].send({
+      type: "done",
+      error: "Error: prompt() was cancelled (line 1)",
+    });
+    await expect(result).resolves.toMatchObject({ status: "error" });
+  });
+
+  it("sends no input buffer when the page isn't cross-origin isolated", () => {
+    const runner = setup(false);
+    void runner.run("prompt()", { onOutput: () => {}, timeoutMs: 1000 });
+    expect(workers[0].posted[0].input).toBeUndefined();
   });
 
   it("cancels on abort", async () => {

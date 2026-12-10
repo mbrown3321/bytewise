@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import {
   createConsole,
+  createPrompt,
   executeUserCode,
   formatError,
   trackTimers,
@@ -36,6 +37,16 @@ scope.addEventListener("message", async (event: MessageEvent<RunRequest>) => {
   const console = createConsole((line) => post({ type: "output", line }));
   Object.defineProperty(scope, "console", {
     value: console,
+    configurable: true,
+    writable: true,
+  });
+  const prompt = createPrompt(
+    event.data.input,
+    (shown) => post({ type: "input", prompt: shown }),
+    console.log,
+  );
+  Object.defineProperty(scope, "prompt", {
+    value: prompt,
     configurable: true,
     writable: true,
   });

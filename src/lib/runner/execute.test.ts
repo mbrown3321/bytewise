@@ -1,10 +1,62 @@
 import { describe, expect, it } from "vitest";
 import {
   createConsole,
+  createPrompt,
   executeUserCode,
   MAX_OUTPUT_LINES,
+  NO_PROMPT,
   trackTimers,
 } from "./execute";
+import { createInputBuffer, writeInput } from "./input-channel";
+
+describe("createPrompt", () => {
+  it("shows the message, returns the answer and echoes the exchange", () => {
+    const buffer = createInputBuffer();
+    const asked: string[] = [];
+    const echoed: string[] = [];
+    // The answer is already waiting, so prompt() doesn't block.
+    writeInput(buffer, "Ada");
+    const prompt = createPrompt(
+      buffer,
+      (shown) => asked.push(shown),
+      (text) => echoed.push(text),
+    );
+    expect(prompt("Name: ")).toBe("Ada");
+    expect(asked).toEqual(["Name: "]);
+    expect(echoed).toEqual(["Name: Ada"]);
+  });
+
+  it("shows an empty prompt when called with no message", () => {
+    const buffer = createInputBuffer();
+    writeInput(buffer, "x");
+    const asked: string[] = [];
+    createPrompt(
+      buffer,
+      (shown) => asked.push(shown),
+      () => {},
+    )();
+    expect(asked).toEqual([""]);
+  });
+
+  it("throws when the answer is refused or input isn't available", () => {
+    const buffer = createInputBuffer();
+    writeInput(buffer, null);
+    expect(() =>
+      createPrompt(
+        buffer,
+        () => {},
+        () => {},
+      )(),
+    ).toThrow("prompt() got no answer");
+    expect(() =>
+      createPrompt(
+        undefined,
+        () => {},
+        () => {},
+      )("Name: "),
+    ).toThrow(NO_PROMPT);
+  });
+});
 
 describe("trackTimers", () => {
   function scope() {

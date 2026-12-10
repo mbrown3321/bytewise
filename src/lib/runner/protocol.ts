@@ -1,21 +1,22 @@
 import type { OutputLine, RunResult } from "./types";
 
-/** Main thread -> worker. */
-export type RunRequest = { type: "run"; code: string };
-
-/** Worker -> main thread. */
-export type WorkerMessage =
-  { type: "output"; line: OutputLine } | { type: "done"; error?: string };
-
 /**
- * Main thread -> Python worker. `input` is the SharedArrayBuffer that input()
- * blocks on, absent when the page isn't cross-origin isolated.
+ * Main thread -> worker. `input` is the SharedArrayBuffer that Python's
+ * input() and JavaScript's prompt() block on, absent when the page isn't
+ * cross-origin isolated.
  */
-export type PyRunRequest = {
+export type RunRequest = {
   type: "run";
   code: string;
   input?: SharedArrayBuffer;
 };
+
+/** Worker -> main thread. */
+export type WorkerMessage =
+  | { type: "output"; line: OutputLine }
+  | { type: "done"; error?: string }
+  /** The program is waiting for a line of input; answer through the input buffer. */
+  | { type: "input"; prompt: string };
 
 /** Python worker -> main thread. */
 export type PyWorkerMessage =
@@ -23,9 +24,7 @@ export type PyWorkerMessage =
   /** Pyodide finished loading; runs can start. */
   | { type: "ready" }
   /** Pyodide failed to load; the worker is unusable. */
-  | { type: "load-error"; error: string }
-  /** input() is waiting; answer through the input buffer. */
-  | { type: "input"; prompt: string };
+  | { type: "load-error"; error: string };
 
 /** The slice of the Worker API the runners use, so tests can pass a fake. */
 export interface WorkerLike<Request = RunRequest, Message = WorkerMessage> {

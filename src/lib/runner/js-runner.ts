@@ -1,3 +1,4 @@
+import { createInputBuffer, createRunClock } from "./input-channel";
 import {
   CANCELLED,
   failedToStart,
@@ -20,16 +21,21 @@ function createJsWorker(): WorkerLike {
 /**
  * Runs JavaScript in a dedicated Web Worker. Every run gets a fresh worker that
  * is terminated afterwards, so runs can't share state and an infinite loop is
- * stopped by the timeout without freezing the page. Browser-only.
+ * stopped by the timeout without freezing the page.
+ *
+ * `prompt()` blocks the worker on a SharedArrayBuffer until `onInput` answers,
+ * which needs a cross-origin isolated page. Waiting for an answer doesn't count
+ * toward the timeout. Browser-only.
  */
 export function createJsRunner(
   createWorker: () => WorkerLike = createJsWorker,
+  isIsolated: () => boolean = () => globalThis.crossOriginIsolated === true,
 ): Runner {
   const active = new Set<() => void>();
 
   function run(
     code: string,
-    { onOutput, onStatus, timeoutMs, signal }: RunOptions,
+    { onOutput, onInput, onStatus, timeoutMs, signal }: RunOptions,
   ): Promise<RunResult> {
     if (signal?.aborted) return Promise.resolve(CANCELLED);
 
@@ -42,15 +48,21 @@ export function createJsRunner(
         return;
       }
 
+      const clock = createRunClock(
+        timeoutMs,
+        () => settle(timedOut(timeoutMs)),
+        () => !active.has(cancel),
+      );
       const settle = (result: RunResult) => {
-        clearTimeout(timer);
+        clock.stop();
         signal?.removeEventListener("abort", cancel);
         active.delete(cancel);
         worker.terminate();
         resolve(result);
       };
       const cancel = () => settle(CANCELLED);
-      const timer = setTimeout(() => settle(timedOut(timeoutMs)), timeoutMs);
+      const input = isIsolated() ? createInputBuffer() : undefined;
+      clock.start();
       signal?.addEventListener("abort", cancel);
       active.add(cancel);
 
@@ -60,7 +72,11 @@ export function createJsRunner(
           const message = event.data;
           if (!active.has(cancel)) return;
           if (message.type === "output") onOutput(message.line);
-          else if (message.type === "done") {
+          else if (message.type === "input" && input) {
+            void clock
+              .relay(input, message.prompt, onInput)
+              .then((error) => error && settle({ status: "error", error }));
+          } else if (message.type === "done") {
             settle(
               message.error === undefined
                 ? { status: "ok" }
@@ -78,7 +94,7 @@ export function createJsRunner(
       });
 
       onStatus?.("running");
-      worker.postMessage({ type: "run", code } satisfies RunRequest);
+      worker.postMessage({ type: "run", code, input } satisfies RunRequest);
     });
   }
 
