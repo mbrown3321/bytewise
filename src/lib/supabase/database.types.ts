@@ -136,6 +136,11 @@ export type Database = {
               "avatar_url": string,"created_at": string,"display_name": string,"username": string,"xp": number
             }[]
                            },
+"get_weekly_leaderboard":
+{ Args: { "p_limit"?: number }; Returns: {
+              "display_name": string,"rank": number,"username": string,"weekly_xp": number
+            }[]
+                           },
 "is_timezone":
 { Args: { "p_name": string }; Returns: boolean
                            },
