@@ -1,0 +1,400 @@
+So far, each variable has held one value. But programs often deal with many values of the same kind: the items in a shopping basket, the scores in a game, the names in a class. In this lesson you'll store them together in a **list**, and look up, change and add items.
+
+## Creating a list
+
+A **list** holds several values in order. Write the values between square brackets, separated by commas. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+fruits = ["apple", "banana", "cherry"]
+print(fruits)
+```
+```text python
+['apple', 'banana', 'cherry']
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits);
+```
+```text js
+["apple", "banana", "cherry"]
+```
+</CodeTabs>
+
+JavaScript calls a list an **array**. They work the same way for everything in this lesson, so we'll say "list" for both.
+
+Each value in a list is called an **item** (or an **element**). A list can hold any type of value, and the items don't have to be the same type, though they usually are. A list can also be empty:
+
+<CodeTabs>
+```python
+scores = [72, 95, 88]
+mixed = ["Ada", 36, True]
+empty = []
+print(scores)
+print(mixed)
+print(empty)
+```
+```text python
+[72, 95, 88]
+['Ada', 36, True]
+[]
+```
+```js
+let scores = [72, 95, 88];
+let mixed = ["Ada", 36, true];
+let empty = [];
+console.log(scores);
+console.log(mixed);
+console.log(empty);
+```
+```text js
+[72, 95, 88]
+["Ada", 36, true]
+[]
+```
+</CodeTabs>
+
+## Getting an item by its index
+
+Like the characters in a string, each item in a list has an **index**: its position, counting from 0. Put the index in square brackets to get that item:
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+print(fruits[0])
+print(fruits[1])
+print(fruits[2])
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits[0]);
+console.log(fruits[1]);
+console.log(fruits[2]);
+```
+</CodeTabs>
+
+```text
+apple
+banana
+cherry
+```
+
+The first item is at index 0, so the last one is at an index one less than the number of items.
+
+## Counting from the end
+
+To get items from the end of a list, use a negative index: -1 is the last item, -2 the one before it, and so on. Python puts it in square brackets. JavaScript uses `.at(...)` instead: `fruits[-1]` there gives `undefined`, not the last item.
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+print(fruits[-1])
+print(fruits[-2])
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits.at(-1));
+console.log(fruits.at(-2));
+```
+</CodeTabs>
+
+```text
+cherry
+banana
+```
+
+So you don't need to know how long the list is: -1 is always the last item, however many there are.
+
+## Indexes that don't exist
+
+Asking for an index past the end is a mistake. The two languages react differently:
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+print(fruits[3])
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(fruits[3])
+          ~~~~~~^^^
+IndexError: list index out of range
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits[3]);
+```
+```text js
+undefined
+```
+</CodeTabs>
+
+- **Python** stops with an **index error**: there's no item at index 3, because the last one is at 2.
+- **JavaScript** gives `undefined`, the "no value" you met with functions, and carries on.
+
+## How many items?
+
+Get the length of a list the same way as the length of a string: `len(...)` in Python, or `.length` in JavaScript:
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+print(len(fruits))
+print(len([]))
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits.length);
+console.log([].length);
+```
+</CodeTabs>
+
+```text
+3
+0
+```
+
+## Changing an item
+
+You can also change a list after creating it. To replace an item, assign to its index:
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+fruits[1] = "blueberry"
+print(fruits)
+```
+```text python
+['apple', 'blueberry', 'cherry']
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+fruits[1] = "blueberry";
+console.log(fruits);
+```
+```text js
+["apple", "blueberry", "cherry"]
+```
+</CodeTabs>
+
+The item at index 1 is replaced, and the others stay where they are.
+
+## Adding to the end
+
+To add an item to the end of a list, use the `append` method in Python, or `push` in JavaScript. Type this out:
+
+<CodeTabs type>
+```python
+basket = []
+basket.append("bread")
+basket.append("milk")
+print(basket)
+print(len(basket))
+```
+```text python
+['bread', 'milk']
+2
+```
+```js
+let basket = [];
+basket.push("bread");
+basket.push("milk");
+console.log(basket);
+console.log(basket.length);
+```
+```text js
+["bread", "milk"]
+2
+```
+</CodeTabs>
+
+Building a list up from empty, one item at a time, is very common. Notice that `append` and `push` change the list itself, unlike string methods such as `upper` or `toUpperCase`, which give you a new string.
+
+## Is it in the list?
+
+To check whether a list holds a value, use `in` in Python, or the `includes` method in JavaScript. Both give a boolean:
+
+<CodeTabs>
+```python
+fruits = ["apple", "banana", "cherry"]
+print("banana" in fruits)
+print("mango" in fruits)
+print("mango" not in fruits)
+```
+```text python
+True
+False
+True
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+console.log(fruits.includes("banana"));
+console.log(fruits.includes("mango"));
+console.log(!fruits.includes("mango"));
+```
+```text js
+true
+false
+true
+```
+</CodeTabs>
+
+Because the answer is a boolean, it fits straight into an if statement:
+
+<CodeTabs>
+```python
+guests = ["Ada", "Grace", "Alan"]
+name = "Grace"
+if name in guests:
+    print(f"Welcome, {name}!")
+else:
+    print("Sorry, you're not on the list.")
+```
+```js
+let guests = ["Ada", "Grace", "Alan"];
+let name = "Grace";
+if (guests.includes(name)) {
+  console.log(`Welcome, ${name}!`);
+} else {
+  console.log("Sorry, you're not on the list.");
+}
+```
+</CodeTabs>
+
+```text
+Welcome, Grace!
+```
+
+Like comparing strings, this checks for an exact match: `"grace"` isn't in the list, because of the capital letter.
+
+## Check your understanding
+
+<Quiz title="Lists">
+  <Question id="index-of-item">
+    A list holds `"red"`, `"green"` and `"blue"`, in that order. Which index gets `"green"`?
+    <Option>`0`</Option>
+    <Option correct>`1`</Option>
+    <Option>`2`</Option>
+    <Explanation>Indexes count from 0: `"red"` is at 0, `"green"` at 1, and `"blue"` at 2.</Explanation>
+  </Question>
+
+  <Question id="last-item">
+    A list has 5 items. Which of these gets the last one?
+    <Option>Index `5`</Option>
+    <Option correct>Index `-1`</Option>
+    <Option>Index `0`</Option>
+    <Explanation>The last of 5 items is at index 4, and -1 counts from the end: `items[-1]` in Python, or `items.at(-1)` in JavaScript (`items[-1]` gives `undefined` there). Index 5 is past the end.</Explanation>
+  </Question>
+
+  <Question id="index-past-end">
+    A list has 3 items. What happens when you ask for index `3`?
+    <Option>You get the last item</Option>
+    <Option correct>An error in Python, and `undefined` in JavaScript</Option>
+    <Option>You get the first item</Option>
+    <Explanation>The 3 items are at indexes 0 to 2, so index 3 is past the end.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="list-helpers">
+
+Write three functions that work with lists:
+
+- `last_item(items)` in Python, or `lastItem(items)` in JavaScript, returns the last item in the list. You can assume the list isn't empty.
+- `add_if_missing(items, item)` in Python, or `addIfMissing(items, item)` in JavaScript, adds `item` to the end of the list only if it isn't already in it, then returns the list.
+- `replace_first(items, item)` in Python, or `replaceFirst(items, item)` in JavaScript, replaces the first item in the list with `item`, then returns the list. You can assume the list isn't empty.
+
+`add_if_missing` and `replace_first` should change the list they're given, not make a new one.
+
+```python starter
+def last_item(items):
+    pass
+
+def add_if_missing(items, item):
+    pass
+
+def replace_first(items, item):
+    pass
+```
+```python test last_item returns the last item
+assert_equal(last_item(["a", "b", "c"]), "c")
+assert_equal(last_item([7]), 7)
+assert_equal(last_item([1, 2, 3, 4, 5]), 5)
+```
+```python test add_if_missing adds a new item
+assert_equal(add_if_missing(["tea"], "milk"), ["tea", "milk"])
+assert_equal(add_if_missing([], "milk"), ["milk"])
+```
+```python test add_if_missing skips an item already there
+assert_equal(add_if_missing(["tea", "milk"], "tea"), ["tea", "milk"])
+assert_equal(add_if_missing(["tea", "milk"], "milk"), ["tea", "milk"])
+```
+```python test add_if_missing changes the list it's given
+basket = ["tea"]
+add_if_missing(basket, "milk")
+assert_equal(basket, ["tea", "milk"])
+```
+```python test replace_first replaces the first item
+assert_equal(replace_first(["a", "b", "c"], "z"), ["z", "b", "c"])
+assert_equal(replace_first([1], 2), [2])
+letters = ["x", "y"]
+replace_first(letters, "w")
+assert_equal(letters, ["w", "y"])
+```
+```js starter
+function lastItem(items) {
+}
+
+function addIfMissing(items, item) {
+}
+
+function replaceFirst(items, item) {
+}
+```
+```js test lastItem returns the last item
+assertEqual(lastItem(["a", "b", "c"]), "c");
+assertEqual(lastItem([7]), 7);
+assertEqual(lastItem([1, 2, 3, 4, 5]), 5);
+```
+```js test addIfMissing adds a new item
+assertEqual(addIfMissing(["tea"], "milk"), ["tea", "milk"]);
+assertEqual(addIfMissing([], "milk"), ["milk"]);
+```
+```js test addIfMissing skips an item already there
+assertEqual(addIfMissing(["tea", "milk"], "tea"), ["tea", "milk"]);
+assertEqual(addIfMissing(["tea", "milk"], "milk"), ["tea", "milk"]);
+```
+```js test addIfMissing changes the list it's given
+const basket = ["tea"];
+addIfMissing(basket, "milk");
+assertEqual(basket, ["tea", "milk"]);
+```
+```js test replaceFirst replaces the first item
+assertEqual(replaceFirst(["a", "b", "c"], "z"), ["z", "b", "c"]);
+assertEqual(replaceFirst([1], 2), [2]);
+const letters = ["x", "y"];
+replaceFirst(letters, "w");
+assertEqual(letters, ["w", "y"]);
+```
+
+<Hint>For the last item, use index -1: `items[-1]` in Python, or `items.at(-1)` in JavaScript.</Hint>
+
+<Hint>In `add_if_missing`, check with `not in` in Python, or `!items.includes(item)` in JavaScript. Return the list after the if statement, so it's returned either way.</Hint>
+
+<Hint>To replace the first item, assign to index 0: `items[0] = item`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **list** holds several values in order: `["a", "b", "c"]`. JavaScript calls it an **array**.
+- Get an item by its **index**, counting from 0: `items[0]`. Count from the end with -1: `items[-1]` in Python, or `items.at(-1)` in JavaScript.
+- An index past the end is an index error in Python, and `undefined` in JavaScript.
+- Get the length with `len(items)` in Python, or `items.length` in JavaScript.
+- Change an item by assigning to its index: `items[1] = "new"`.
+- Add to the end with `append` in Python, or `push` in JavaScript. These change the list itself.
+- Check whether a value is in a list with `in` in Python, or `includes` in JavaScript.
+
+In the next lesson, you'll use loops to go through every item in a list.

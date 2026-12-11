@@ -138,6 +138,20 @@
               "file": "foundations/functions/breaking-a-problem-into-functions.mdx"
             }
           ]
+        },
+        {
+          "slug": "collections",
+          "title": "Collections",
+          "description": "Store and work with many values at once using lists and dictionaries.",
+          "lessons": [
+            {
+              "slug": "lists",
+              "title": "Lists",
+              "summary": "Store many values in order in a list, look items up by index, change them, and add new ones.",
+              "minutes": 12,
+              "file": "foundations/collections/lists.mdx"
+            }
+          ]
         }
       ]
     },
