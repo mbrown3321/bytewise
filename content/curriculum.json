@@ -115,6 +115,13 @@
               "summary": "Write your own functions to name a group of steps, and call them whenever you need them.",
               "minutes": 11,
               "file": "foundations/functions/defining-and-calling-functions.mdx"
+            },
+            {
+              "slug": "parameters-and-return-values",
+              "title": "Parameters and return values",
+              "summary": "Pass values into your functions, return results from them, and give parameters default values.",
+              "minutes": 13,
+              "file": "foundations/functions/parameters-and-return-values.mdx"
             }
           ]
         }

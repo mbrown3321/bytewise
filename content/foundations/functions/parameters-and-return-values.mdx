@@ -1,0 +1,368 @@
+The functions in the last lesson did the same thing every time. Most useful functions are more like `int` or `Number`: you hand them a value, they work something out from it, and they hand you back a result. In this lesson you'll write functions that take information in and give answers back.
+
+## Parameters
+
+A **parameter** is a variable in a function's definition that receives a value when the function is called. You list parameters inside the parentheses. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def greet(name):
+    print(f"Hello, {name}!")
+
+greet("Ada")
+greet("Grace")
+```
+```js
+function greet(name) {
+  console.log(`Hello, ${name}!`);
+}
+
+greet("Ada");
+greet("Grace");
+```
+</CodeTabs>
+
+```text
+Hello, Ada!
+Hello, Grace!
+```
+
+`name` is the parameter. Each call puts a value in it: `"Ada"` the first time, and `"Grace"` the second. The value you pass in a call is called an **argument**. So `name` is a parameter, and `"Ada"` is an argument.
+
+A function can have several parameters, separated by commas. The arguments are matched to them in order:
+
+<CodeTabs>
+```python
+def describe_pet(animal, name):
+    print(f"{name} is a {animal}.")
+
+describe_pet("cat", "Tom")
+describe_pet("dog", "Rex")
+```
+```js
+function describePet(animal, name) {
+  console.log(`${name} is a ${animal}.`);
+}
+
+describePet("cat", "Tom");
+describePet("dog", "Rex");
+```
+</CodeTabs>
+
+```text
+Tom is a cat.
+Rex is a dog.
+```
+
+Swap the arguments, and you get `cat is a Tom.`: the computer goes by position, not by what makes sense.
+
+## Returning a value
+
+The functions so far print their result. Often you want to use the result instead: store it, do maths with it, or pass it to something else. For that, a function **returns** a value with `return`:
+
+<CodeTabs type>
+```python
+def square(number):
+    return number * number
+
+result = square(4)
+print(result)
+print(square(3) + square(4))
+```
+```js
+function square(number) {
+  return number * number;
+}
+
+let result = square(4);
+console.log(result);
+console.log(square(3) + square(4));
+```
+</CodeTabs>
+
+```text
+16
+25
+```
+
+When the function reaches `return`, it stops, and the call is replaced by the value it returned. So `square(4)` becomes `16`, and `square(3) + square(4)` becomes `9 + 16`. That's how `int("5")` or `Number("5")` work too: the call becomes the answer.
+
+Nothing after a `return` runs, so you can return early from inside an if statement:
+
+<CodeTabs>
+```python
+def describe_temperature(degrees):
+    if degrees >= 30:
+        return "hot"
+    if degrees >= 15:
+        return "warm"
+    return "cold"
+
+print(describe_temperature(32))
+print(describe_temperature(20))
+print(describe_temperature(5))
+```
+```js
+function describeTemperature(degrees) {
+  if (degrees >= 30) {
+    return "hot";
+  }
+  if (degrees >= 15) {
+    return "warm";
+  }
+  return "cold";
+}
+
+console.log(describeTemperature(32));
+console.log(describeTemperature(20));
+console.log(describeTemperature(5));
+```
+</CodeTabs>
+
+```text
+hot
+warm
+cold
+```
+
+At 32 degrees, the first `return` ends the function, so the other checks never happen. There's no need for an else: if the function gets past the first if, the temperature must be under 30.
+
+## Returning is not printing
+
+Printing and returning can look alike, because either way you see the answer when you run the program. But they do different jobs:
+
+- **Printing** shows a value to the person running the program. The program itself can't use it afterwards.
+- **Returning** hands a value back to the code that called the function, which can store it, calculate with it, or print it.
+
+Here's the difference. Both functions show the same thing on screen, but only one gives back a value you can use:
+
+<CodeTabs>
+```python
+def double_and_print(number):
+    print(number * 2)
+
+def double_and_return(number):
+    return number * 2
+
+a = double_and_print(5)
+b = double_and_return(5)
+print(a)
+print(b)
+```
+```text python
+10
+None
+10
+```
+```js
+function doubleAndPrint(number) {
+  console.log(number * 2);
+}
+
+function doubleAndReturn(number) {
+  return number * 2;
+}
+
+let a = doubleAndPrint(5);
+let b = doubleAndReturn(5);
+console.log(a);
+console.log(b);
+```
+```text js
+10
+undefined
+10
+```
+</CodeTabs>
+
+The first `10` is printed inside `double_and_print`, during the call. But that function has no `return`, so it gives back nothing, and `a` holds a special value that means "no value":
+
+- **Python** calls it `None`, with a capital N.
+- **JavaScript** calls it `undefined`.
+
+Every function gives back something, even without a `return`. If you see `None` or `undefined` where you expected a result, check that your function returns its answer instead of printing it.
+
+A good rule: functions that work something out should return it. Leave the printing to the code that calls them.
+
+## Default values
+
+A parameter can have a **default value**, which it uses when the call doesn't give one. Write it with `=` after the parameter's name:
+
+<CodeTabs>
+```python
+def make_greeting(name, greeting="Hello"):
+    return f"{greeting}, {name}!"
+
+print(make_greeting("Ada"))
+print(make_greeting("Ada", "Welcome back"))
+```
+```js
+function makeGreeting(name, greeting = "Hello") {
+  return `${greeting}, ${name}!`;
+}
+
+console.log(makeGreeting("Ada"));
+console.log(makeGreeting("Ada", "Welcome back"));
+```
+</CodeTabs>
+
+```text
+Hello, Ada!
+Welcome back, Ada!
+```
+
+The first call gives only one argument, so `greeting` uses its default. The second call gives two, so the default is replaced. In Python, parameters with defaults must come after the ones without, or you get a syntax error. JavaScript allows any order, but put them last there too, so the default can actually be left out.
+
+## Missing arguments
+
+If you leave out an argument for a parameter with no default, the two languages react differently:
+
+<CodeTabs>
+```python
+def make_greeting(name, greeting="Hello"):
+    return f"{greeting}, {name}!"
+
+print(make_greeting())
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 4, in <module>
+    print(make_greeting())
+          ~~~~~~~~~~~~~^^
+TypeError: make_greeting() missing 1 required positional argument: 'name'
+```
+```js
+function makeGreeting(name, greeting = "Hello") {
+  return `${greeting}, ${name}!`;
+}
+
+console.log(makeGreeting());
+```
+```text js
+Hello, undefined!
+```
+</CodeTabs>
+
+- **Python** stops with an error that names the missing parameter.
+- **JavaScript** carries on, with `undefined` in the parameter. That's quieter, and so easier to miss: when `undefined` shows up in your output, check that every call passes all its arguments.
+
+## Check your understanding
+
+<Quiz title="Parameters and return values">
+  <Question id="parameter-or-argument">
+    A function is defined with `name` in its parentheses, and called with `"Sam"` in the call's parentheses. Which is the argument?
+    <Option>`name`</Option>
+    <Option correct>`"Sam"`</Option>
+    <Option>Both</Option>
+    <Explanation>The parameter is the variable in the definition, `name`. The argument is the value passed in the call, `"Sam"`, which goes into the parameter.</Explanation>
+  </Question>
+
+  <Question id="code-after-return">
+    A function has a line that prints "Done" after its `return` line. When the function is called and reaches the `return`, what happens to the print line?
+    <Option>It runs after the value is returned</Option>
+    <Option correct>It never runs</Option>
+    <Option>It runs before the return</Option>
+    <Explanation>`return` ends the function straight away. Lines after it in the same block never run.</Explanation>
+  </Question>
+
+  <Question id="print-instead-of-return">
+    A function prints its answer but has no `return`. You store the result of calling it in a variable. What does the variable hold?
+    <Option>The printed answer</Option>
+    <Option correct>`None` in Python, or `undefined` in JavaScript</Option>
+    <Option>An error</Option>
+    <Explanation>A function without a `return` gives back `None` or `undefined`. The answer was only shown on screen, not handed back.</Explanation>
+  </Question>
+
+  <Question id="default-used">
+    A function's second parameter has a default value of `10`. It's called with only one argument. What value does the second parameter get?
+    <Option correct>`10`</Option>
+    <Option>The same value as the first parameter</Option>
+    <Option>An error stops the program</Option>
+    <Explanation>When an argument is missing, a parameter with a default value uses its default.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="price-functions">
+
+Remember the cinema prices from the decisions lesson? This time, turn them into a function. Write two functions that return their answers. Don't print inside them.
+
+- `ticket_price(age)` in Python, or `ticketPrice(age)` in JavaScript, returns a cinema ticket price: `0` for under 5, `6` for under 18, `7` for 65 or over, and `10` for everyone else.
+- `total_cost(price, quantity=1)` in Python, or `totalCost(price, quantity = 1)` in JavaScript, returns the price multiplied by the quantity. The quantity is 1 when it isn't given.
+
+The tests try many different arguments, so your functions need to work for any input. They should work together too: `total_cost(ticket_price(10), 3)` is the price of three child tickets.
+
+```python starter
+def ticket_price(age):
+    pass
+
+def total_cost(price, quantity=1):
+    pass
+```
+```python test ticket_price for a toddler and a child
+assert_equal(ticket_price(3), 0)
+assert_equal(ticket_price(4), 0)
+assert_equal(ticket_price(5), 6)
+assert_equal(ticket_price(17), 6)
+```
+```python test ticket_price for adults and seniors
+assert_equal(ticket_price(18), 10)
+assert_equal(ticket_price(64), 10)
+assert_equal(ticket_price(65), 7)
+assert_equal(ticket_price(80), 7)
+```
+```python test total_cost multiplies by the quantity
+assert_equal(total_cost(6, 3), 18)
+assert_equal(total_cost(10, 0), 0)
+assert_equal(total_cost(ticket_price(10), 3), 18)
+```
+```python test total_cost uses a quantity of 1 by default
+assert_equal(total_cost(7), 7)
+```
+```js starter
+function ticketPrice(age) {
+}
+
+function totalCost(price, quantity = 1) {
+}
+```
+```js test ticketPrice for a toddler and a child
+assertEqual(ticketPrice(3), 0);
+assertEqual(ticketPrice(4), 0);
+assertEqual(ticketPrice(5), 6);
+assertEqual(ticketPrice(17), 6);
+```
+```js test ticketPrice for adults and seniors
+assertEqual(ticketPrice(18), 10);
+assertEqual(ticketPrice(64), 10);
+assertEqual(ticketPrice(65), 7);
+assertEqual(ticketPrice(80), 7);
+```
+```js test totalCost multiplies by the quantity
+assertEqual(totalCost(6, 3), 18);
+assertEqual(totalCost(10, 0), 0);
+assertEqual(totalCost(ticketPrice(10), 3), 18);
+```
+```js test totalCost uses a quantity of 1 by default
+assertEqual(totalCost(7), 7);
+```
+
+<Hint>In Python, `pass` is a placeholder that does nothing. Replace it with your code.</Hint>
+
+<Hint>Return as soon as you know the answer, like `describe_temperature` does: check whether the age is under 5 and return `0`, then the next rule, and so on, with `return 10` at the end.</Hint>
+
+<Hint>`total_cost` (or `totalCost`) needs only one line: return the price multiplied by the quantity.</Hint>
+
+</Exercise>
+
+## Recap
+
+- **Parameters** are variables in a function's definition. **Arguments** are the values you pass in a call, matched to the parameters in order.
+- `return` ends the function and hands a value back. The call becomes that value.
+- Printing shows a value to a person. Returning gives it to your code, so it can be stored or used.
+- A function with no `return` returns `None` in Python, or `undefined` in JavaScript.
+- A **default value** (`greeting="Hello"`) is used when the call leaves that argument out.
+- A missing argument with no default is an error in Python, and `undefined` in JavaScript.
+
+In the next lesson, you'll learn where a function's variables live, and why a variable created inside a function can't be seen outside it.
