@@ -1,0 +1,346 @@
+Every programmer's code goes wrong, all the time. What makes someone good at it isn't writing code that never fails, but finding out quickly why it failed. When a program crashes, the error message is your best clue. In this lesson you'll learn to read one from top to bottom, and meet the errors you'll see most often.
+
+## An error message, piece by piece
+
+Here's a small program with three functions, and a typo in one of them. Run it:
+
+<CodeTabs>
+```python
+def total(numbers):
+    result = 0
+    for number in numbers:
+        result += number
+    return result
+
+def average(numbers):
+    return totl(numbers) / len(numbers)
+
+def report(scores):
+    print(f"Average: {average(scores)}")
+
+report([70, 80, 90])
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 13, in <module>
+    report([70, 80, 90])
+    ~~~~~~^^^^^^^^^^^^^^
+  File "/home/you/hello.py", line 11, in report
+    print(f"Average: {average(scores)}")
+                      ~~~~~~~^^^^^^^^
+  File "/home/you/hello.py", line 8, in average
+    return totl(numbers) / len(numbers)
+           ^^^^
+NameError: name 'totl' is not defined. Did you mean: 'total'?
+```
+```js
+function total(numbers) {
+  let result = 0;
+  for (const number of numbers) {
+    result += number;
+  }
+  return result;
+}
+
+function average(numbers) {
+  return totl(numbers) / numbers.length;
+}
+
+function report(scores) {
+  console.log(`Average: ${average(scores)}`);
+}
+
+report([70, 80, 90]);
+```
+```text js
+/home/you/hello.js:10
+  return totl(numbers) / numbers.length;
+  ^
+
+ReferenceError: totl is not defined
+    at average (/home/you/hello.js:10:3)
+    at report (/home/you/hello.js:14:27)
+    at Object.<anonymous> (/home/you/hello.js:17:1)
+```
+</CodeTabs>
+
+That's what you'd see running the file on your own computer, minus some extra lines Node adds about its own internals. The console on this site shows a version trimmed to your own code: Python's traceback names the file `main.py`, then repeats the error with its line number, and JavaScript shows just the error and its line, like `ReferenceError: totl is not defined (line 10)`. Read them all the same way.
+
+That's a lot of text for one typo, but each part answers a question. Python calls the whole message a **traceback**, and JavaScript calls the list of `at` lines a **stack trace**. Both show the trail of function calls that led to the error.
+
+**What went wrong?** Find the line that starts with the error's name. In Python, that's the last line. In JavaScript, it's the line just before the `at` lines. It gives the kind of error, then a description: here, the name `totl` doesn't exist. Python even suggests what you meant.
+
+**Where did it happen?** The line that failed is in Python's last `File` entry, and at the very top of JavaScript's message: the line in `average` that uses `totl`. Python underlines the exact name. Node's `^` marks where the failing statement starts, so read the whole line.
+
+**How did the program get there?** The other entries show the calls that led to that line, each with its line number. Reading Python's from the top down, or JavaScript's `at` lines from the bottom up:
+
+1. The main part of the program (`<module>` in Python, `Object.<anonymous>` in JavaScript) called `report`.
+2. `report` called `average`.
+3. `average` used `totl`, and that failed.
+
+Each entry is called a **frame**: one function call that was still running when the error happened. Python lists them oldest first, ending with the line that failed, which is why its traceback says "most recent call last". JavaScript lists them newest first.
+
+## The error isn't always where the bug is
+
+The error's line is where the program noticed something was wrong. Usually that's where the bug is too, as with the typo above. But sometimes the line that fails is fine, and it's the value it was given that's wrong:
+
+<CodeTabs>
+```python
+def first_letter(word):
+    return word[0]
+
+names = ["Ada", "", "Grace"]
+for name in names:
+    print(first_letter(name))
+```
+```text python
+A
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 6, in <module>
+    print(first_letter(name))
+          ~~~~~~~~~~~~^^^^^^
+  File "/home/you/hello.py", line 2, in first_letter
+    return word[0]
+           ~~~~^^^
+IndexError: string index out of range
+```
+```js
+function firstLetter(word) {
+  return word[0];
+}
+
+let names = ["Ada", "", "Grace"];
+for (const name of names) {
+  console.log(firstLetter(name));
+}
+```
+```text js
+A
+undefined
+G
+```
+</CodeTabs>
+
+`word[0]` is fine for any word with at least one letter. The problem is the empty string in the list. The traceback tells you where to start looking. Then the frames above it tell you where the value came from, so you can work back to the bug.
+
+Notice that JavaScript didn't stop. As you saw with lists, an index that doesn't exist gives `undefined`, for strings too. That's often harder to track down than an error, because the program carries on with a wrong value instead of stopping.
+
+## Common errors
+
+These are the errors you'll meet most often. Python and JavaScript name some of them differently, and in some cases JavaScript doesn't stop at all.
+
+### Syntax errors
+
+You met syntax errors in your first program: code that breaks the language's grammar. What you might not have noticed is that none of the program runs, not even the lines before the mistake. Often it's a missing bracket, quote or colon:
+
+<CodeTabs>
+```python
+print("Start")
+if 5 > 3
+    print("Five is bigger")
+```
+```text python
+  File "/home/you/hello.py", line 2
+    if 5 > 3
+            ^
+SyntaxError: expected ':'
+```
+```js
+console.log("Start");
+if (5 > 3 {
+  console.log("Five is bigger");
+}
+```
+```text js
+/home/you/hello.js:2
+if (5 > 3 {
+          ^
+
+SyntaxError: Unexpected token '{'
+```
+</CodeTabs>
+
+There's no traceback here, because nothing ran: "Start" was never printed. The `^` shows where the language gave up, which is at or just after the mistake.
+
+Python has a special kind of syntax error for indentation, the **indentation error**, which you saw with if statements. It usually means a block isn't indented, or its lines are indented by different amounts. JavaScript doesn't use indentation to find blocks, so it has no indentation errors.
+
+### Name errors
+
+A **name error** (a **reference error** in JavaScript) means you used a name that doesn't exist: usually a typo, a different capital letter, or a variable used before it's created or outside the function it belongs to. You saw one at the start of this lesson.
+
+### Type errors
+
+A **type error** means a value is the wrong type for what you're doing with it. You met one when you added a number to the text from `input`. Another common one is a misspelled method name. JavaScript gives a type error, because the value isn't a function. Python gives an **attribute error**, because the value has no method by that name:
+
+<CodeTabs>
+```python
+word = "hello"
+print(word.uper())
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(word.uper())
+          ^^^^^^^^^
+AttributeError: 'str' object has no attribute 'uper'. Did you mean: 'upper'?
+```
+```js
+let word = "hello";
+console.log(word.toUppercase());
+```
+```text js
+/home/you/hello.js:2
+console.log(word.toUppercase());
+                 ^
+
+TypeError: word.toUppercase is not a function
+    at Object.<anonymous> (/home/you/hello.js:2:18)
+```
+</CodeTabs>
+
+### Value errors
+
+A **value error** is Python's error for a value of the right type that still makes no sense, like turning `"ten"` into a number. JavaScript gives `NaN`, "not a number", instead:
+
+<CodeTabs>
+```python
+count = int("ten")
+print(count)
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 1, in <module>
+    count = int("ten")
+ValueError: invalid literal for int() with base 10: 'ten'
+```
+```js
+let count = Number("ten");
+console.log(count);
+```
+```text js
+NaN
+```
+</CodeTabs>
+
+Here they are side by side, with the index and key errors from the collections lessons:
+
+| Python | JavaScript | Usually means |
+| --- | --- | --- |
+| `SyntaxError` | `SyntaxError` | A missing bracket, quote, colon or comma |
+| `IndentationError` | (none) | A block's lines aren't indented correctly |
+| `AttributeError` | `TypeError` | A misspelled method name |
+| `NameError` | `ReferenceError` | A misspelled name, or one used outside where it exists |
+| `TypeError` | `TypeError` | The wrong type of value, or calling something that isn't a function |
+| `ValueError` | (gives `NaN`) | A value that can't be converted, like `"ten"` to a number |
+| `IndexError` | (gives `undefined`) | A list index past the end |
+| `KeyError` | (gives `undefined`) | A missing dictionary key |
+
+## Check your understanding
+
+<Quiz title="Reading tracebacks">
+  <Question id="read-first">
+    A Python traceback has five frames. Which line tells you what kind of error happened?
+    <Option>The first line</Option>
+    <Option>The first `File` line</Option>
+    <Option correct>The last line</Option>
+    <Explanation>The error's name and description come last. The `File` lines above it show the calls that led there.</Explanation>
+  </Question>
+
+  <Question id="failing-frame">
+    A JavaScript stack trace has three `at` lines: `parse`, then `load`, then `main`. Which function was running when the error happened?
+    <Option>`main`</Option>
+    <Option>`load`</Option>
+    <Option correct>`parse`</Option>
+    <Explanation>JavaScript lists the newest call first, so the error happened in `parse`. `main` called `load`, which called `parse`. (Python lists the same frames the other way round, with `parse` last.)</Explanation>
+  </Question>
+
+  <Question id="check-the-value">
+    An error points at `return word[0]`, but that line looks right. What should you check next?
+    <Option correct>Where the value of `word` came from, using the frames above it</Option>
+    <Option>Whether `return` is spelled correctly</Option>
+    <Option>Nothing: the bug is always on the line the error names</Option>
+    <Explanation>The failing line is where the problem was noticed. If it looks right, the bug is often in the value it was given, and the frames show where that value came from.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="fix-the-errors">
+
+Each of these three functions has a bug. Run the code, read the error's last line and the line it points to, fix that bug, and run it again until all three lines print the right answer: `92`, `AL` and `41`.
+
+In JavaScript, two of the bugs don't raise an error. Look for `undefined` in the output instead.
+
+```python starter
+def last_score(scores):
+    return scores[len(scores)]
+
+def initials(first, last):
+    return frist[0] + last[0]
+
+def age_of(ages, name):
+    return ages["name"]
+
+print(last_score([70, 85, 92]))
+print(initials("Ada", "Lovelace"))
+print(age_of({"Ada": 36, "Alan": 41}, "Alan"))
+```
+```python test last_score returns the last score
+assert_equal(last_score([70, 85, 92]), 92)
+assert_equal(last_score([5]), 5)
+```
+```python test initials joins the first letters
+assert_equal(initials("Ada", "Lovelace"), "AL")
+assert_equal(initials("grace", "hopper"), "gh")
+```
+```python test age_of looks up the person's age
+assert_equal(age_of({"Ada": 36, "Alan": 41}, "Alan"), 41)
+assert_equal(age_of({"Ada": 36}, "Ada"), 36)
+```
+```js starter
+function lastScore(scores) {
+  return scores[scores.length];
+}
+
+function initials(first, last) {
+  return frist[0] + last[0];
+}
+
+function ageOf(ages, name) {
+  return ages["name"];
+}
+
+console.log(lastScore([70, 85, 92]));
+console.log(initials("Ada", "Lovelace"));
+console.log(ageOf({ Ada: 36, Alan: 41 }, "Alan"));
+```
+```js test lastScore returns the last score
+assertEqual(lastScore([70, 85, 92]), 92);
+assertEqual(lastScore([5]), 5);
+```
+```js test initials joins the first letters
+assertEqual(initials("Ada", "Lovelace"), "AL");
+assertEqual(initials("grace", "hopper"), "gh");
+```
+```js test ageOf looks up the person's age
+assertEqual(ageOf({ Ada: 36, Alan: 41 }, "Alan"), 41);
+assertEqual(ageOf({ Ada: 36 }, "Ada"), 36);
+```
+
+<Hint>A list of 3 items has indexes 0, 1 and 2. What index is the last item at?</Hint>
+
+<Hint>Compare the name in the error with the function's parameters, letter by letter.</Hint>
+
+<Hint>In the third function, `"name"` in quotes is the text "name", not the parameter called `name`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- An error message answers three questions: what went wrong (the error's name and description), where (the line that failed), and how the program got there (the frames).
+- In Python, read the last line first, then the `File` lines above it. In JavaScript, read the error line and the top `at` line first.
+- The line that fails isn't always where the bug is. If the line looks right, check where its values came from.
+- Syntax and indentation errors stop the program before it runs. Name, type, value, index and key errors happen while it runs.
+- JavaScript often carries on with `undefined` or `NaN` where Python stops with an error.
+
+In the next lesson, you'll track down bugs that don't cause any error at all.

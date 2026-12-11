@@ -173,6 +173,20 @@
               "file": "foundations/collections/choosing-a-collection.mdx"
             }
           ]
+        },
+        {
+          "slug": "debugging",
+          "title": "Debugging",
+          "description": "Read error messages, track down bugs, and check that your code does what you expect.",
+          "lessons": [
+            {
+              "slug": "reading-tracebacks",
+              "title": "Reading tracebacks",
+              "summary": "Read an error message from top to bottom, and recognize the errors you'll meet most often.",
+              "minutes": 13,
+              "file": "foundations/debugging/reading-tracebacks.mdx"
+            }
+          ]
         }
       ]
     },
