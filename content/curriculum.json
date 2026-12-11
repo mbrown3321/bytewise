@@ -150,6 +150,13 @@
               "summary": "Store many values in order in a list, look items up by index, change them, and add new ones.",
               "minutes": 12,
               "file": "foundations/collections/lists.mdx"
+            },
+            {
+              "slug": "looping-over-lists",
+              "title": "Looping over lists",
+              "summary": "Go through every item in a list to add up, count, find the biggest, and build new lists.",
+              "minutes": 12,
+              "file": "foundations/collections/looping-over-lists.mdx"
             }
           ]
         }

@@ -1,0 +1,347 @@
+A list is most useful when you do something with every item in it: add up the prices, count the passing scores, find the long words. In this lesson you'll loop over lists, and use a few patterns that come up again and again.
+
+## A loop for every item
+
+You've used a for loop to go through the characters in a string. The same loop goes through the items in a list, one at a time. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+fruits = ["apple", "banana", "cherry"]
+for fruit in fruits:
+    print(f"Next up: {fruit}")
+```
+```js
+let fruits = ["apple", "banana", "cherry"];
+for (const fruit of fruits) {
+  console.log(`Next up: ${fruit}`);
+}
+```
+</CodeTabs>
+
+```text
+Next up: apple
+Next up: banana
+Next up: cherry
+```
+
+On each iteration, the loop variable holds the next item: `"apple"`, then `"banana"`, then `"cherry"`. The block runs once per item, so a list of 3 items means 3 iterations, and an empty list means none. In JavaScript, it's `of`, not `in`, just as it was for strings: `for...in` would give you the indexes instead.
+
+A good habit is to name the list with a plural, and the loop variable with the singular: `for fruit in fruits`, `for score in scores`. Then the loop reads like a sentence.
+
+## Adding things up
+
+To total the numbers in a list, start a variable at 0 before the loop, and add each item to it inside:
+
+<CodeTabs>
+```python
+prices = [4.5, 12, 3.25]
+total = 0
+for price in prices:
+    total += price
+print(total)
+```
+```js
+let prices = [4.5, 12, 3.25];
+let total = 0;
+for (const price of prices) {
+  total += price;
+}
+console.log(total);
+```
+</CodeTabs>
+
+```text
+19.75
+```
+
+This is the running total from the while loop lesson, without a counter to manage. The loop works for a list of any length, so the same code totals 3 prices or 3,000.
+
+## Counting
+
+Counting is almost the same: start at 0, and add 1 each time an item matches what you're looking for:
+
+<CodeTabs>
+```python
+scores = [72, 45, 88, 91, 50, 38]
+passed = 0
+for score in scores:
+    if score >= 50:
+        passed += 1
+print(f"{passed} of {len(scores)} passed")
+```
+```js
+let scores = [72, 45, 88, 91, 50, 38];
+let passed = 0;
+for (const score of scores) {
+  if (score >= 50) {
+    passed += 1;
+  }
+}
+console.log(`${passed} of ${scores.length} passed`);
+```
+</CodeTabs>
+
+```text
+4 of 6 passed
+```
+
+## Finding the biggest
+
+To find the largest number in a list, keep track of the biggest so far. Start with the first item, then replace it whenever a bigger one comes along:
+
+<CodeTabs>
+```python
+temperatures = [18, 23, 21, 26, 19]
+highest = temperatures[0]
+for temperature in temperatures:
+    if temperature > highest:
+        highest = temperature
+print(highest)
+```
+```js
+let temperatures = [18, 23, 21, 26, 19];
+let highest = temperatures[0];
+for (const temperature of temperatures) {
+  if (temperature > highest) {
+    highest = temperature;
+  }
+}
+console.log(highest);
+```
+</CodeTabs>
+
+```text
+26
+```
+
+Starting with the first item, rather than 0, means it works even if every temperature is below zero. (It does need the list to have at least one item.)
+
+## Building a new list
+
+Often you want a new list made from an old one: only some of the items, or every item changed in some way. Start with an empty list, and add to it in the loop. Type this out:
+
+<CodeTabs type>
+```python
+words = ["cat", "elephant", "dog", "giraffe"]
+long_words = []
+for word in words:
+    if len(word) > 3:
+        long_words.append(word)
+print(long_words)
+```
+```text python
+['elephant', 'giraffe']
+```
+```js
+let words = ["cat", "elephant", "dog", "giraffe"];
+let longWords = [];
+for (const word of words) {
+  if (word.length > 3) {
+    longWords.push(word);
+  }
+}
+console.log(longWords);
+```
+```text js
+["elephant", "giraffe"]
+```
+</CodeTabs>
+
+The original list isn't changed. This builds a separate list holding just the words longer than 3 letters. Changing every item works the same way, by adding a changed version of each. Here, each price gets 20% tax added, by multiplying it by 1.2:
+
+<CodeTabs>
+```python
+prices = [10, 25, 4]
+with_tax = []
+for price in prices:
+    with_tax.append(price * 1.2)
+print(with_tax)
+```
+```text python
+[12.0, 30.0, 4.8]
+```
+```js
+let prices = [10, 25, 4];
+let withTax = [];
+for (const price of prices) {
+  withTax.push(price * 1.2);
+}
+console.log(withTax);
+```
+```text js
+[12, 30, 4.8]
+```
+</CodeTabs>
+
+## Knowing the position too
+
+Sometimes you need each item's index as well as the item, for example to number a list. Python's `enumerate(...)` gives you both. In JavaScript, the `entries()` method does the same job:
+
+<CodeTabs>
+```python
+tasks = ["Wake up", "Make coffee", "Write code"]
+for index, task in enumerate(tasks):
+    print(f"{index + 1}. {task}")
+```
+```js
+let tasks = ["Wake up", "Make coffee", "Write code"];
+for (const [index, task] of tasks.entries()) {
+  console.log(`${index + 1}. ${task}`);
+}
+```
+</CodeTabs>
+
+```text
+1. Wake up
+2. Make coffee
+3. Write code
+```
+
+On each iteration, you get a pair: the index and the item. Writing two loop variables splits the pair into two names: Python separates them with a comma, and JavaScript puts them in square brackets, `[index, task]`, because `entries()` gives each pair as a two-item list. The index still starts at 0, so the code adds 1 to number the list from 1.
+
+You could also loop over the indexes and look each item up, as you did with `range` and the counting for loop:
+
+<CodeTabs>
+```python
+tasks = ["Wake up", "Make coffee", "Write code"]
+for index in range(len(tasks)):
+    print(f"{index + 1}. {tasks[index]}")
+```
+```js
+let tasks = ["Wake up", "Make coffee", "Write code"];
+for (let index = 0; index < tasks.length; index++) {
+  console.log(`${index + 1}. ${tasks[index]}`);
+}
+```
+</CodeTabs>
+
+```text
+1. Wake up
+2. Make coffee
+3. Write code
+```
+
+That works, but there's more to get wrong: the loop has to stop at exactly the right place, and you have to look each item up yourself. When you only need the items, loop over the items. When you need the positions as well, use `enumerate` or `entries()`.
+
+## Check your understanding
+
+<Quiz title="Looping over lists">
+  <Question id="biggest-start">
+    To find the biggest number in a list, what should `highest` start as, before the loop?
+    <Option>0</Option>
+    <Option correct>The first item in the list</Option>
+    <Option>-1</Option>
+    <Explanation>Starting with an item from the list means the answer is always one of its numbers. Starting at 0 or -1 gives the wrong answer when every number is smaller than that.</Explanation>
+  </Question>
+
+  <Question id="enumerate-first-index">
+    A loop uses `enumerate(tasks)` in Python, or `tasks.entries()` in JavaScript. What's the index on the first iteration?
+    <Option correct>0</Option>
+    <Option>1</Option>
+    <Option>The first task</Option>
+    <Explanation>Indexes start at 0, so the first pair is index 0 with the first task. Add 1 if you want to number from 1.</Explanation>
+  </Question>
+
+  <Question id="new-list-original">
+    A loop builds a new list of the short words from a list called `words`. What happens to `words`?
+    <Option>The long words are removed from it</Option>
+    <Option correct>Nothing: it's unchanged</Option>
+    <Option>It becomes empty</Option>
+    <Explanation>The loop only reads from `words`, and adds to a separate new list. The original is left alone.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="list-loops">
+
+Write three functions, each with a for loop:
+
+- `highest(numbers)` returns the largest number in the list. The list always has at least one number.
+- `count_above(numbers, limit)` in Python, or `countAbove(numbers, limit)` in JavaScript, returns how many numbers are greater than `limit`.
+- `short_words(words, max_length)` in Python, or `shortWords(words, maxLength)` in JavaScript, returns a new list of the words that are at most `max_length` letters long (`maxLength` in JavaScript), in their original order.
+
+```python starter
+def highest(numbers):
+    pass
+
+def count_above(numbers, limit):
+    pass
+
+def short_words(words, max_length):
+    pass
+```
+```python test highest finds the largest number
+assert_equal(highest([3, 9, 4]), 9)
+assert_equal(highest([7]), 7)
+assert_equal(highest([1, 2, 3, 10]), 10)
+assert_equal(highest([10, 2, 3]), 10)
+```
+```python test highest works when every number is negative
+assert_equal(highest([-5, -2, -9]), -2)
+```
+```python test count_above counts numbers over the limit
+assert_equal(count_above([5, 10, 15, 20], 10), 2)
+assert_equal(count_above([1, 2, 3], 5), 0)
+assert_equal(count_above([], 0), 0)
+```
+```python test short_words keeps words up to the maximum length
+assert_equal(short_words(["hi", "hello", "hey", "greetings"], 3), ["hi", "hey"])
+assert_equal(short_words(["one", "three"], 5), ["one", "three"])
+assert_equal(short_words(["elephant"], 2), [])
+```
+```python test short_words doesn't change the original list
+words = ["a", "bbbb", "cc"]
+short_words(words, 2)
+assert_equal(words, ["a", "bbbb", "cc"])
+```
+```js starter
+function highest(numbers) {
+}
+
+function countAbove(numbers, limit) {
+}
+
+function shortWords(words, maxLength) {
+}
+```
+```js test highest finds the largest number
+assertEqual(highest([3, 9, 4]), 9);
+assertEqual(highest([7]), 7);
+assertEqual(highest([1, 2, 3, 10]), 10);
+assertEqual(highest([10, 2, 3]), 10);
+```
+```js test highest works when every number is negative
+assertEqual(highest([-5, -2, -9]), -2);
+```
+```js test countAbove counts numbers over the limit
+assertEqual(countAbove([5, 10, 15, 20], 10), 2);
+assertEqual(countAbove([1, 2, 3], 5), 0);
+assertEqual(countAbove([], 0), 0);
+```
+```js test shortWords keeps words up to the maximum length
+assertEqual(shortWords(["hi", "hello", "hey", "greetings"], 3), ["hi", "hey"]);
+assertEqual(shortWords(["one", "three"], 5), ["one", "three"]);
+assertEqual(shortWords(["elephant"], 2), []);
+```
+```js test shortWords doesn't change the original list
+const words = ["a", "bbbb", "cc"];
+shortWords(words, 2);
+assertEqual(words, ["a", "bbbb", "cc"]);
+```
+
+<Hint>Each function sets something up before the loop: the first number for `highest`, 0 for the count, and an empty list for the short words. Return it after the loop, not inside it.</Hint>
+
+<Hint>"Greater than" the limit means `>`, so a number equal to the limit doesn't count. "At most" the maximum length means `<=`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- Loop over a list's items with `for item in items` in Python, or `for (const item of items)` in JavaScript.
+- To total a list, start at 0 and add each item. To count, start at 0 and add 1 for each match.
+- To find the biggest, start with the first item and replace it whenever you find a bigger one.
+- To build a new list, start with an empty one and add to it in the loop. The original list isn't changed.
+- When you need positions too, use `enumerate(items)` in Python, or `items.entries()` in JavaScript.
+
+In the next lesson, you'll meet dictionaries, which look values up by name instead of by position.
