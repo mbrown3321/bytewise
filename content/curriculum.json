@@ -122,6 +122,13 @@
               "summary": "Pass values into your functions, return results from them, and give parameters default values.",
               "minutes": 13,
               "file": "foundations/functions/parameters-and-return-values.mdx"
+            },
+            {
+              "slug": "scope",
+              "title": "Scope: where variables live",
+              "summary": "Learn where variables can be used, why a function's variables disappear when it returns, and why passing values beats sharing globals.",
+              "minutes": 12,
+              "file": "foundations/functions/scope.mdx"
             }
           ]
         }

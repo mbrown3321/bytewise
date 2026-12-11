@@ -1,0 +1,336 @@
+Every variable lives somewhere, and it can only be used from certain parts of the program. In this lesson you'll learn where variables can be used, which is called their **scope**, and why passing values in and out of functions beats sharing variables between them.
+
+## Local variables
+
+A variable created inside a function is **local** to it. It only exists while the function runs, and only code inside the function can use it:
+
+<CodeTabs>
+```python
+def make_total():
+    total = 10 + 5
+    print(f"Inside: {total}")
+
+make_total()
+print(total)
+```
+```text python
+Inside: 15
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 6, in <module>
+    print(total)
+          ^^^^^
+NameError: name 'total' is not defined
+```
+```js
+function makeTotal() {
+  let total = 10 + 5;
+  console.log(`Inside: ${total}`);
+}
+
+makeTotal();
+console.log(total);
+```
+```text js
+Inside: 15
+/home/you/hello.js:7
+console.log(total);
+            ^
+
+ReferenceError: total is not defined
+```
+</CodeTabs>
+
+Inside the function, `total` works fine. Outside, it's as if it never existed. When a function returns, its local variables are thrown away, so each call starts fresh.
+
+Parameters are local variables too: they're created when the function is called and filled with the arguments.
+
+To get a value out of a function, don't reach for its variables. Return the value instead:
+
+<CodeTabs>
+```python
+def make_total():
+    total = 10 + 5
+    return total
+
+result = make_total()
+print(result)
+```
+```js
+function makeTotal() {
+  let total = 10 + 5;
+  return total;
+}
+
+let result = makeTotal();
+console.log(result);
+```
+</CodeTabs>
+
+```text
+15
+```
+
+## Global variables
+
+A variable created outside every function is **global**: the whole program can see it, including the code inside functions:
+
+<CodeTabs>
+```python
+site_name = "Bytewise"
+
+def show_header():
+    print(f"Welcome to {site_name}")
+
+show_header()
+```
+```js
+let siteName = "Bytewise";
+
+function showHeader() {
+  console.log(`Welcome to ${siteName}`);
+}
+
+showHeader();
+```
+</CodeTabs>
+
+```text
+Welcome to Bytewise
+```
+
+`site_name` isn't created in `show_header`, so the function looks outside and finds the global one. Reading a global from inside a function works in both languages.
+
+## The same name in two places
+
+A local variable can have the same name as a global one. They're still two separate variables, and inside the function, the local one wins:
+
+<CodeTabs>
+```python
+message = "global"
+
+def show():
+    message = "local"
+    print(message)
+
+show()
+print(message)
+```
+```js
+let message = "global";
+
+function show() {
+  let message = "local";
+  console.log(message);
+}
+
+show();
+console.log(message);
+```
+</CodeTabs>
+
+```text
+local
+global
+```
+
+Creating `message` inside `show` makes a new local variable. The global `message` isn't touched, so it still says `global` afterwards. The same goes for parameters: a parameter named `message` would be a local variable, separate from the global one.
+
+## Changing a global from a function
+
+Here the two languages part ways. Try to change a global variable from inside a function:
+
+<CodeTabs>
+```python
+score = 0
+
+def add_points(points):
+    score += points
+
+add_points(5)
+print(score)
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 6, in <module>
+    add_points(5)
+    ~~~~~~~~~~^^^
+  File "/home/you/hello.py", line 4, in add_points
+    score += points
+    ^^^^^
+UnboundLocalError: cannot access local variable 'score' where it is not associated with a value
+```
+```js
+let score = 0;
+
+function addPoints(points) {
+  score += points;
+}
+
+addPoints(5);
+console.log(score);
+```
+```text js
+5
+```
+</CodeTabs>
+
+- **Python** treats any variable you assign to anywhere in a function as local throughout that function, even on lines before the assignment. `score += points` assigns to `score`, so Python decides `score` is local, and then finds it has no value yet to add to. (Python has a `global` keyword to get around this, but you'll rarely want it.)
+- **JavaScript** finds the global `score` and changes it.
+
+But even where it works, a function that changes global variables is hard to follow. To know what `addPoints(5)` does, you'd need to know what `score` is right now, and which other functions might change it too. In a big program, globals that anything can change are a classic source of bugs.
+
+## Pass values in, return results
+
+The better way, in both languages, is to give the function everything it needs as arguments, and have it return the result. The caller decides what to do with it. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def add_points(score, points):
+    return score + points
+
+score = 0
+score = add_points(score, 5)
+score = add_points(score, 10)
+print(score)
+```
+```js
+function addPoints(score, points) {
+  return score + points;
+}
+
+let score = 0;
+score = addPoints(score, 5);
+score = addPoints(score, 10);
+console.log(score);
+```
+</CodeTabs>
+
+```text
+15
+```
+
+Now `add_points` doesn't depend on anything outside it. Everything it uses comes in through its parameters, and everything it produces goes out through `return`. You can understand it by reading just its own lines, and test it by calling it with any numbers you like.
+
+The `score` parameter and the global `score` are separate variables that share a name. The global one only changes when the result is assigned back to it.
+
+## Blocks in JavaScript
+
+There's one more difference to know about. In JavaScript, a variable created with `let` or `const` inside any block, such as an if statement or a loop, is local to that block. In Python, if statements and loops don't create a new scope, so a variable created in an if block can be used after it:
+
+<CodeTabs>
+```python
+if True:
+    note = "made in a block"
+print(note)
+```
+```text python
+made in a block
+```
+```js
+if (true) {
+  let note = "made in a block";
+}
+console.log(note);
+```
+```text js
+/home/you/hello.js:4
+console.log(note);
+            ^
+
+ReferenceError: note is not defined
+```
+</CodeTabs>
+
+That's why, in JavaScript, you create a variable before an if statement or loop when you need it afterwards.
+
+## Check your understanding
+
+<Quiz title="Scope">
+  <Question id="local-after-return">
+    A function creates a variable called `count`. After the function returns, the program tries to print `count`. What happens?
+    <Option>It prints the last value `count` had</Option>
+    <Option correct>An error: `count` isn't defined there</Option>
+    <Option>It prints `0`</Option>
+    <Explanation>`count` is local to the function. It's thrown away when the function returns, and code outside never could see it.</Explanation>
+  </Question>
+
+  <Question id="read-a-global">
+    A global variable holds a tax rate. Can a function read it without it being passed in?
+    <Option correct>Yes</Option>
+    <Option>No</Option>
+    <Explanation>Functions can read global variables. Passing the rate in as a parameter is often clearer, but reading a global works.</Explanation>
+  </Question>
+
+  <Question id="same-name">
+    A global `name` holds `"Ada"`. A function creates its own local `name` holding `"Grace"`. After calling the function, what does the global `name` hold?
+    <Option correct>`"Ada"`</Option>
+    <Option>`"Grace"`</Option>
+    <Explanation>The local `name` is a separate variable. Creating it inside the function doesn't touch the global one.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="no-more-globals">
+
+This shopping basket keeps its total in a global variable, and `add_item` changes it. In Python it doesn't even run.
+
+Rewrite `add_item` in Python, or `addItem` in JavaScript, so that it takes the current total and an item's price as parameters, and returns the new total. Don't use the global variable inside the function. Then update the calls below it to assign the result back to `total`.
+
+```python starter
+total = 0
+
+def add_item(price):
+    total += price
+
+add_item(4)
+add_item(6)
+print(total)
+```
+```python test add_item returns the new total
+assert_equal(add_item(0, 4), 4)
+assert_equal(add_item(10, 6), 16)
+```
+```python test add_item doesn't use or change the global total
+total = 1000
+assert_equal(add_item(2, 3), 5)
+assert total == 1000, "add_item shouldn't change the global total"
+```
+```js starter
+let total = 0;
+
+function addItem(price) {
+  total += price;
+}
+
+addItem(4);
+addItem(6);
+console.log(total);
+```
+```js test addItem returns the new total
+assertEqual(addItem(0, 4), 4);
+assertEqual(addItem(10, 6), 16);
+```
+```js test addItem doesn't change the global total
+const before = typeof total === "undefined" ? undefined : total;
+assertEqual(addItem(2, 3), 5);
+assert(typeof total === "undefined" || total === before, "addItem shouldn't change the global total");
+```
+
+<Hint>The function needs two parameters: the total so far, and the price. Return their sum.</Hint>
+
+<Hint>Each call becomes `total = add_item(total, 4)` (or `total = addItem(total, 4);`), so the global total is updated by the code that calls the function.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A variable's **scope** is where in the program it can be used.
+- Variables created inside a function, including its parameters, are **local**: they exist only while it runs, and code outside can't see them.
+- Variables created outside every function are **global**, and functions can read them.
+- A local variable with the same name as a global one is a separate variable.
+- Assigning to a name anywhere in a Python function makes it local throughout that function, so `score += points` fails. JavaScript changes the global. Either way, avoid it.
+- Instead, pass values in as arguments and return results.
+- In JavaScript, `let` and `const` inside any block are local to that block.
+
+In the next lesson, you'll use everything from this module to break a bigger problem into small functions that work together.
