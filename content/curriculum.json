@@ -129,6 +129,13 @@
               "summary": "Learn where variables can be used, why a function's variables disappear when it returns, and why passing values beats sharing globals.",
               "minutes": 12,
               "file": "foundations/functions/scope.mdx"
+            },
+            {
+              "slug": "breaking-a-problem-into-functions",
+              "title": "Breaking a problem into functions",
+              "summary": "Split a program into small functions that each do one job, and combine them by passing results along.",
+              "minutes": 12,
+              "file": "foundations/functions/breaking-a-problem-into-functions.mdx"
             }
           ]
         }

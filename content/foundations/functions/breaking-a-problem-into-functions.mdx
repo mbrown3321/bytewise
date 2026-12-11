@@ -1,0 +1,329 @@
+You now know how to write functions, pass values in, return results, and keep each function's variables to itself. In this lesson you'll put it all together, turning a program written as one block into a few short functions that each do one job.
+
+## A program in one piece
+
+Here's a program that splits a restaurant bill between friends, with a tip added. It works, but everything happens in one block:
+
+<CodeTabs>
+```python
+bill = float(input("Bill: "))
+people = int(input("How many people? "))
+total = bill + bill * 15 / 100
+share = total / people
+print(f"Each person pays {share:.2f}")
+```
+```js
+let bill = Number(prompt("Bill: "));
+let people = Number(prompt("How many people? "));
+let total = bill + bill * 15 / 100;
+let share = total / people;
+console.log(`Each person pays ${share.toFixed(2)}`);
+```
+</CodeTabs>
+
+```text
+Bill: 80
+How many people? 4
+Each person pays 23.00
+```
+
+Five lines is fine. But programs grow. Later, you might want a different tip for big groups, rounding up to the nearest whole amount, or a check that there's at least one person. Soon the block is long, and to understand any part of it, you have to read all of it.
+
+## Finding the steps
+
+Before writing functions, describe what the program does in a few short steps, in plain words:
+
+1. Ask for the bill and the number of people.
+2. Add the tip to the bill.
+3. Split the total between the people.
+4. Show each person's share.
+
+Steps 2 and 3 are calculations: they take numbers and give back a number. Those make good functions. Steps 1 and 4 talk to the person using the program, so they stay in the main part of the program. That keeps the calculations free of asking and printing, so you can check and reuse them.
+
+## One job per function
+
+Each calculation becomes a function with a name that says what it does:
+
+<CodeTabs type>
+```python
+def add_tip(bill, percent):
+    return bill + bill * percent / 100
+
+def split_bill(total, people):
+    return total / people
+
+bill = float(input("Bill: "))
+people = int(input("How many people? "))
+total = add_tip(bill, 15)
+share = split_bill(total, people)
+print(f"Each person pays {share:.2f}")
+```
+```js
+function addTip(bill, percent) {
+  return bill + bill * percent / 100;
+}
+
+function splitBill(total, people) {
+  return total / people;
+}
+
+let bill = Number(prompt("Bill: "));
+let people = Number(prompt("How many people? "));
+let total = addTip(bill, 15);
+let share = splitBill(total, people);
+console.log(`Each person pays ${share.toFixed(2)}`);
+```
+</CodeTabs>
+
+```text
+Bill: 80
+How many people? 4
+Each person pays 23.00
+```
+
+It's a few lines longer, but look at what you get:
+
+- The bottom of the program reads like the list of steps: ask, add the tip, split, show.
+- Each function does exactly one job, and its name says what. You can understand `add_tip` by reading its one line, without thinking about the rest.
+- The tip percentage is now a parameter, so a different tip means passing a different number, not editing the calculation.
+
+A handy test for "one job": try describing the function without the word "and". "Adds a tip to a bill" is one job. "Asks for the bill and adds a tip and prints the result" is three, and could be three functions.
+
+## Checking functions on their own
+
+A function that only calculates is easy to check: call it with numbers where you know the answer, and print the result:
+
+<CodeTabs>
+```python
+def add_tip(bill, percent):
+    return bill + bill * percent / 100
+
+print(add_tip(100, 15))
+print(add_tip(80, 0))
+print(add_tip(20, 50))
+```
+```text python
+115.0
+80.0
+30.0
+```
+```js
+function addTip(bill, percent) {
+  return bill + bill * percent / 100;
+}
+
+console.log(addTip(100, 15));
+console.log(addTip(80, 0));
+console.log(addTip(20, 50));
+```
+```text js
+115
+80
+30
+```
+</CodeTabs>
+
+(Python shows `.0` because dividing always gives a decimal, as you saw in the numbers lesson.) 100 with a 15% tip is 115, and no tip leaves the bill as it was. When each piece is known to work, a bug in the whole program has fewer places to hide.
+
+## Passing results along
+
+The program stores each result in a variable and passes it to the next function. You can also pass one call straight into another, because a call becomes its return value:
+
+<CodeTabs>
+```python
+def add_tip(bill, percent):
+    return bill + bill * percent / 100
+
+def split_bill(total, people):
+    return total / people
+
+def format_money(amount):
+    return f"{amount:.2f}"
+
+print(format_money(split_bill(add_tip(80, 15), 4)))
+```
+```js
+function addTip(bill, percent) {
+  return bill + bill * percent / 100;
+}
+
+function splitBill(total, people) {
+  return total / people;
+}
+
+function formatMoney(amount) {
+  return amount.toFixed(2);
+}
+
+console.log(formatMoney(splitBill(addTip(80, 15), 4)));
+```
+</CodeTabs>
+
+```text
+23.00
+```
+
+Read nested calls from the inside out: `add_tip(80, 15)` runs first and gives 92, which goes into `split_bill`, which gives 23, which goes into `format_money`. Combining small functions like this is called **composing** them.
+
+Two or three nested calls, like this one, are about the limit. Beyond that, storing each step in a well-named variable, like `total` and `share`, is easier to read.
+
+## Functions that use functions
+
+A function can call other functions, so you can build bigger steps from smaller ones:
+
+<CodeTabs>
+```python
+def add_tip(bill, percent):
+    return bill + bill * percent / 100
+
+def split_bill(total, people):
+    return total / people
+
+def share_with_tip(bill, people, percent=15):
+    total = add_tip(bill, percent)
+    return split_bill(total, people)
+
+print(share_with_tip(80, 4))
+print(share_with_tip(80, 4, 20))
+```
+```text python
+23.0
+24.0
+```
+```js
+function addTip(bill, percent) {
+  return bill + bill * percent / 100;
+}
+
+function splitBill(total, people) {
+  return total / people;
+}
+
+function shareWithTip(bill, people, percent = 15) {
+  let total = addTip(bill, percent);
+  return splitBill(total, people);
+}
+
+console.log(shareWithTip(80, 4));
+console.log(shareWithTip(80, 4, 20));
+```
+```text js
+23
+24
+```
+</CodeTabs>
+
+`share_with_tip` does one job too, "work out each person's share", by handing the smaller jobs to the functions that already do them. Each function's `total` is local, so there's no clash between them.
+
+## Check your understanding
+
+<Quiz title="Breaking a problem into functions">
+  <Question id="one-job">
+    Which of these functions does one job?
+    <Option>A function that asks for a name, checks its length, and prints a greeting</Option>
+    <Option correct>A function that returns the number of characters in a name</Option>
+    <Option>A function that adds a tip and prints the total</Option>
+    <Explanation>Counting characters is one job. The others need "and" to describe them: asking, checking and printing, or adding and printing. Each of those could be its own function.</Explanation>
+  </Question>
+
+  <Question id="inside-out">
+    A program has `double(add_one(3))` in Python, or `double(addOne(3))` in JavaScript. One function adds 1, and the other doubles. What's the result?
+    <Option correct>8</Option>
+    <Option>7</Option>
+    <Option>6</Option>
+    <Explanation>The inner call runs first: adding 1 to 3 gives 4. Then doubling 4 gives 8.</Explanation>
+  </Question>
+
+  <Question id="why-return">
+    Why is it useful for calculating functions to return their results instead of printing them?
+    <Option>Returning is faster than printing</Option>
+    <Option correct>The result can be passed to other functions, stored, or checked</Option>
+    <Option>Printing doesn't work inside functions</Option>
+    <Explanation>A returned value can be used by the rest of the program: passed along to the next step, stored, or compared with the answer you expect.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="grade-report">
+
+A teacher wants a short report for each student, from three test scores. Write three functions, each doing one job:
+
+- `average(a, b, c)` returns the average of three scores.
+- `letter_grade(score)` in Python, or `letterGrade(score)` in JavaScript, returns `"A"` for 90 or more, `"B"` for 70 or more, `"C"` for 50 or more, and `"F"` for anything lower.
+- `report(name, a, b, c)` returns a string like `Ada: B`. Use your other two functions to work out the grade.
+
+```python starter
+def average(a, b, c):
+    pass
+
+def letter_grade(score):
+    pass
+
+def report(name, a, b, c):
+    pass
+```
+```python test average of three scores
+assert_equal(average(70, 80, 90), 80)
+assert_equal(average(0, 0, 30), 10)
+assert_equal(average(0, 0, 1.5), 0.5)
+```
+```python test letter_grade boundaries
+assert_equal(letter_grade(90), "A")
+assert_equal(letter_grade(89), "B")
+assert_equal(letter_grade(70), "B")
+assert_equal(letter_grade(69), "C")
+assert_equal(letter_grade(50), "C")
+assert_equal(letter_grade(49), "F")
+```
+```python test report puts it together
+assert_equal(report("Ada", 70, 80, 90), "Ada: B")
+assert_equal(report("Sam", 95, 92, 98), "Sam: A")
+assert_equal(report("Kim", 40, 50, 45), "Kim: F")
+assert_equal(report("Lee", 89, 90, 90), "Lee: B")
+```
+```js starter
+function average(a, b, c) {
+}
+
+function letterGrade(score) {
+}
+
+function report(name, a, b, c) {
+}
+```
+```js test average of three scores
+assertEqual(average(70, 80, 90), 80);
+assertEqual(average(0, 0, 30), 10);
+assertEqual(average(0, 0, 1.5), 0.5);
+```
+```js test letterGrade boundaries
+assertEqual(letterGrade(90), "A");
+assertEqual(letterGrade(89), "B");
+assertEqual(letterGrade(70), "B");
+assertEqual(letterGrade(69), "C");
+assertEqual(letterGrade(50), "C");
+assertEqual(letterGrade(49), "F");
+```
+```js test report puts it together
+assertEqual(report("Ada", 70, 80, 90), "Ada: B");
+assertEqual(report("Sam", 95, 92, 98), "Sam: A");
+assertEqual(report("Kim", 40, 50, 45), "Kim: F");
+assertEqual(report("Lee", 89, 90, 90), "Lee: B");
+```
+
+<Hint>The average is the three scores added together, divided by 3. Use parentheses so the adding happens first.</Hint>
+
+<Hint>In `report`, pass the average straight into the grade function: `letter_grade(average(a, b, c))` in Python, or `letterGrade(average(a, b, c))` in JavaScript. Then build the string with an f-string or a template literal.</Hint>
+
+</Exercise>
+
+## Recap
+
+- To break up a problem, first describe it as a few steps in plain words.
+- Give each step its own function, with one job and a name that says what it does. If describing it needs "and", it may be more than one job.
+- Keep asking and printing in the main part of the program, and let functions calculate and return. Then you can check each function on its own.
+- Pass one function's return value into the next, either through a variable or by nesting calls, which run from the inside out.
+- A function can call other functions to build a bigger step from smaller ones.
+
+That's the end of the functions module. Next, you'll store many values together in lists and dictionaries.
