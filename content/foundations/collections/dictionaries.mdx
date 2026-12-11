@@ -1,0 +1,346 @@
+A list finds items by position: the first item, the third item. But often you want to look something up by name: the price of bread, the phone number for Ada, the score for each player. In this lesson you'll use a **dictionary**, which stores values under names you choose.
+
+## Keys and values
+
+A **dictionary** holds pairs: a **key**, which is the name you look up, and the **value** stored under it. Write the pairs inside curly brackets, with a colon between each key and its value. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+prices = {"bread": 1.2, "milk": 0.9, "eggs": 2.5}
+print(prices["milk"])
+print(prices)
+```
+```text python
+0.9
+{'bread': 1.2, 'milk': 0.9, 'eggs': 2.5}
+```
+```js
+let prices = { bread: 1.2, milk: 0.9, eggs: 2.5 };
+console.log(prices["milk"]);
+console.log(prices);
+```
+```text js
+0.9
+{ bread: 1.2, milk: 0.9, eggs: 2.5 }
+```
+</CodeTabs>
+
+To look a value up, put its key in square brackets, just as you'd put an index for a list. `prices["milk"]` finds the pair whose key is `"milk"`, and gives its value, `0.9`.
+
+- **Python** calls this a dictionary, or **dict** for short.
+- **JavaScript** uses an **object**. When a key is a simple name, you can leave out its quotes, as above. (You'll also see `prices.milk` in JavaScript code. This course uses square brackets, so the code matches Python.)
+
+Each key appears only once, but different keys can share a value. Keys are usually strings, and values can be anything: numbers, strings, booleans, even lists.
+
+## Adding and changing entries
+
+Assigning to a key adds a new pair if the key isn't there yet, and replaces the value if it is:
+
+<CodeTabs>
+```python
+stock = {"apples": 10}
+stock["pears"] = 4
+stock["apples"] = 7
+print(stock)
+print(len(stock))
+```
+```text python
+{'apples': 7, 'pears': 4}
+2
+```
+```js
+let stock = { apples: 10 };
+stock["pears"] = 4;
+stock["apples"] = 7;
+console.log(stock);
+console.log(Object.keys(stock).length);
+```
+```text js
+{ apples: 7, pears: 4 }
+2
+```
+</CodeTabs>
+
+The first assignment adds `pears`. The second changes `apples` from 10 to 7, without adding a second `apples`. To count the pairs, Python uses `len(...)`, as with lists. JavaScript objects don't have a length, so `Object.keys(...)` gets a list of the keys first, and that list has a `.length`.
+
+A dictionary can start empty, `{}`, and be filled in as the program runs, just like a list.
+
+## Missing keys
+
+Looking up a key that isn't there is a common mistake, and the languages react differently, just as they do with an index past the end of a list:
+
+<CodeTabs>
+```python
+prices = {"bread": 1.2, "milk": 0.9}
+print(prices["cheese"])
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(prices["cheese"])
+          ~~~~~~^^^^^^^^^^
+KeyError: 'cheese'
+```
+```js
+let prices = { bread: 1.2, milk: 0.9 };
+console.log(prices["cheese"]);
+```
+```text js
+undefined
+```
+</CodeTabs>
+
+- **Python** stops with a **key error**, naming the key it couldn't find.
+- **JavaScript** gives `undefined`.
+
+Keys must match exactly, so `"Bread"` with a capital B is a different key from `"bread"`.
+
+## Checking first, or using a default
+
+You can check whether a key is there before you look it up. Python uses `in`, as with lists, but on a dictionary it checks the keys, not the values. In JavaScript, `Object.hasOwn(object, key)` gives `true` if the object has that key:
+
+<CodeTabs>
+```python
+prices = {"bread": 1.2, "milk": 0.9}
+item = "cheese"
+if item in prices:
+    print(f"{item} costs {prices[item]}")
+else:
+    print(f"Sorry, no {item} today.")
+```
+```js
+let prices = { bread: 1.2, milk: 0.9 };
+let item = "cheese";
+if (Object.hasOwn(prices, item)) {
+  console.log(`${item} costs ${prices[item]}`);
+} else {
+  console.log(`Sorry, no ${item} today.`);
+}
+```
+</CodeTabs>
+
+```text
+Sorry, no cheese today.
+```
+
+Often you just want a fallback value when the key is missing. Python's `get` method takes the key and a **default** to give back instead. In JavaScript, `??` does the same job: it gives the value on its left, unless that's `undefined`, and then it gives the value on its right:
+
+<CodeTabs>
+```python
+prices = {"bread": 1.2, "milk": 0.9}
+print(prices.get("milk", 0))
+print(prices.get("cheese", 0))
+```
+```js
+let prices = { bread: 1.2, milk: 0.9 };
+console.log(prices["milk"] ?? 0);
+console.log(prices["cheese"] ?? 0);
+```
+</CodeTabs>
+
+```text
+0.9
+0
+```
+
+(`??` also steps in for `null`, the "no value" that `prompt` gives when someone clicks Cancel.)
+
+One catch in JavaScript: every object already has a few built-in keys, like `toString`, so `prices["toString"] ?? 0` gives a function, not 0. `Object.hasOwn` always tells those apart from your own keys, so use it if your keys could be any word.
+
+## Counting with a dictionary
+
+A dictionary is perfect for counting how many times each thing appears. Use each thing as a key, and its count as the value. The default makes the first sighting easy, because a missing key counts as 0:
+
+<CodeTabs>
+```python
+votes = ["tea", "coffee", "tea", "juice", "tea", "coffee"]
+counts = {}
+for vote in votes:
+    counts[vote] = counts.get(vote, 0) + 1
+print(counts)
+```
+```text python
+{'tea': 3, 'coffee': 2, 'juice': 1}
+```
+```js
+let votes = ["tea", "coffee", "tea", "juice", "tea", "coffee"];
+let counts = {};
+for (const vote of votes) {
+  counts[vote] = (counts[vote] ?? 0) + 1;
+}
+console.log(counts);
+```
+```text js
+{ tea: 3, coffee: 2, juice: 1 }
+```
+</CodeTabs>
+
+The first `"tea"` isn't in `counts` yet, so the default 0 is used, and it's stored as 1. The next `"tea"` finds 1 and stores 2, and so on. In JavaScript, the parentheses make sure `??` is worked out before the `+ 1`.
+
+## Looping over a dictionary
+
+To go through every pair, loop over the dictionary's items. Python's `items()` method and JavaScript's `Object.entries(...)` both give you each key with its value. Type this out:
+
+<CodeTabs type>
+```python
+ages = {"Ada": 36, "Alan": 41, "Grace": 85}
+for name, age in ages.items():
+    print(f"{name} is {age}")
+```
+```js
+let ages = { Ada: 36, Alan: 41, Grace: 85 };
+for (const [name, age] of Object.entries(ages)) {
+  console.log(`${name} is ${age}`);
+}
+```
+</CodeTabs>
+
+```text
+Ada is 36
+Alan is 41
+Grace is 85
+```
+
+This works like `enumerate` and `entries()` from the last lesson: each iteration gets a pair, here a key and its value, and puts them in two loop variables. Note that it's `Object.entries(ages)` in JavaScript, not `ages.entries()`: objects don't have an `entries` method of their own. The pairs come out in the order they were added (except that JavaScript puts keys that look like whole numbers, such as `"2"`, first).
+
+To loop over just the keys, loop over the dictionary itself in Python. In JavaScript, use `Object.keys(...)`:
+
+<CodeTabs>
+```python
+ages = {"Ada": 36, "Alan": 41, "Grace": 85}
+for name in ages:
+    print(name)
+```
+```js
+let ages = { Ada: 36, Alan: 41, Grace: 85 };
+for (const name of Object.keys(ages)) {
+  console.log(name);
+}
+```
+</CodeTabs>
+
+```text
+Ada
+Alan
+Grace
+```
+
+## Check your understanding
+
+<Quiz title="Dictionaries">
+  <Question id="lookup-by-key">
+    A dictionary maps `"red"` to `1`, `"green"` to `2` and `"blue"` to `3`. What does looking up the key `"green"` give?
+    <Option>`1`</Option>
+    <Option correct>`2`</Option>
+    <Option>`"green"`</Option>
+    <Explanation>Looking up a key gives the value stored under it. `"green"` is stored with the value `2`.</Explanation>
+  </Question>
+
+  <Question id="assign-existing-key">
+    A dictionary has the key `"apples"` with the value `10`. You assign `7` to the key `"apples"`. What happens?
+    <Option>The dictionary now has two `"apples"` keys</Option>
+    <Option correct>The value for `"apples"` becomes `7`</Option>
+    <Option>An error, because the key already exists</Option>
+    <Explanation>Each key appears only once. Assigning to a key that's already there replaces its value.</Explanation>
+  </Question>
+
+  <Question id="missing-key-default">
+    A dictionary has no key `"cheese"`. What does `prices.get("cheese", 0)` in Python, or `prices["cheese"] ?? 0` in JavaScript, give?
+    <Option correct>`0`</Option>
+    <Option>An error</Option>
+    <Option>`"cheese"`</Option>
+    <Explanation>The key is missing, so you get the default instead, `0`, with no error.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="dictionary-tools">
+
+Write three functions that work with dictionaries:
+
+- `price_of(menu, item)` in Python, or `priceOf(menu, item)` in JavaScript, returns the price of `item` from the `menu` dictionary, or `0` if the item isn't on the menu.
+- `count_words(words)` in Python, or `countWords(words)` in JavaScript, takes a list of words and returns a dictionary with each word as a key and the number of times it appears as the value.
+- `cheap_items(menu, limit)` in Python, or `cheapItems(menu, limit)` in JavaScript, returns a list of the names of the items on the menu that cost at most `limit`, in menu order.
+
+```python starter
+def price_of(menu, item):
+    pass
+
+def count_words(words):
+    pass
+
+def cheap_items(menu, limit):
+    pass
+```
+```python test price_of looks up an item
+menu = {"tea": 2, "cake": 3.5}
+assert_equal(price_of(menu, "tea"), 2)
+assert_equal(price_of(menu, "cake"), 3.5)
+```
+```python test price_of gives 0 for a missing item
+assert_equal(price_of({"tea": 2}, "soup"), 0)
+assert_equal(price_of({}, "tea"), 0)
+```
+```python test count_words counts each word
+assert_equal(count_words(["a", "b", "a", "c", "a"]), {"a": 3, "b": 1, "c": 1})
+assert_equal(count_words(["hi"]), {"hi": 1})
+assert_equal(count_words([]), {})
+```
+```python test cheap_items lists items up to the limit
+menu = {"tea": 2, "cake": 3.5, "toast": 1.5}
+assert_equal(cheap_items(menu, 2), ["tea", "toast"])
+assert_equal(cheap_items(menu, 5), ["tea", "cake", "toast"])
+assert_equal(cheap_items(menu, 1), [])
+assert_equal(cheap_items({}, 10), [])
+```
+```js starter
+function priceOf(menu, item) {
+}
+
+function countWords(words) {
+}
+
+function cheapItems(menu, limit) {
+}
+```
+```js test priceOf looks up an item
+const menu = { tea: 2, cake: 3.5 };
+assertEqual(priceOf(menu, "tea"), 2);
+assertEqual(priceOf(menu, "cake"), 3.5);
+```
+```js test priceOf gives 0 for a missing item
+assertEqual(priceOf({ tea: 2 }, "soup"), 0);
+assertEqual(priceOf({}, "tea"), 0);
+```
+```js test countWords counts each word
+assertEqual(countWords(["a", "b", "a", "c", "a"]), { a: 3, b: 1, c: 1 });
+assertEqual(countWords(["hi"]), { hi: 1 });
+assertEqual(countWords([]), {});
+```
+```js test cheapItems lists items up to the limit
+const menu = { tea: 2, cake: 3.5, toast: 1.5 };
+assertEqual(cheapItems(menu, 2), ["tea", "toast"]);
+assertEqual(cheapItems(menu, 5), ["tea", "cake", "toast"]);
+assertEqual(cheapItems(menu, 1), []);
+assertEqual(cheapItems({}, 10), []);
+```
+
+<Hint>`price_of` needs one line: use `get` with a default of 0 in Python, or `??` in JavaScript.</Hint>
+
+<Hint>`count_words` is the counting pattern from the lesson: start with an empty dictionary, and add 1 to each word's count in a loop.</Hint>
+
+<Hint>For `cheap_items`, loop over the menu's pairs with `items()` in Python, or `Object.entries(...)` in JavaScript, and build a new list of names, as in the last lesson.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **dictionary** stores **values** under **keys**: `{"bread": 1.2}`. JavaScript uses an **object**: `{ bread: 1.2 }`.
+- Look a value up with its key in square brackets: `prices["bread"]`. Assigning to a key adds the pair, or replaces the value if the key is already there.
+- A missing key is a key error in Python, and `undefined` in JavaScript.
+- Check for a key with `in` in Python, or `Object.hasOwn` in JavaScript. Give a default with `get(key, default)` in Python, or `?? default` in JavaScript.
+- To count things, use each thing as a key and add 1 to its value.
+- Loop over pairs with `items()` in Python, or `Object.entries(...)` in JavaScript.
+
+In the next lesson, you'll compare lists and dictionaries with two more kinds of collection, and learn which to pick for a job.

@@ -157,6 +157,13 @@
               "summary": "Go through every item in a list to add up, count, find the biggest, and build new lists.",
               "minutes": 12,
               "file": "foundations/collections/looping-over-lists.mdx"
+            },
+            {
+              "slug": "dictionaries",
+              "title": "Dictionaries",
+              "summary": "Store values under names you choose, look them up, handle missing keys, and loop over every pair.",
+              "minutes": 13,
+              "file": "foundations/collections/dictionaries.mdx"
             }
           ]
         }
