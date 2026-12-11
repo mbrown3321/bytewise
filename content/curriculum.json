@@ -164,6 +164,13 @@
               "summary": "Store values under names you choose, look them up, handle missing keys, and loop over every pair.",
               "minutes": 13,
               "file": "foundations/collections/dictionaries.mdx"
+            },
+            {
+              "slug": "choosing-a-collection",
+              "title": "Choosing a collection",
+              "summary": "Meet tuples and sets, and learn when to reach for a list, dictionary, tuple, or set.",
+              "minutes": 12,
+              "file": "foundations/collections/choosing-a-collection.mdx"
             }
           ]
         }

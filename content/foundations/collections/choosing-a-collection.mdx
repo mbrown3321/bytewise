@@ -1,0 +1,330 @@
+You've met lists, which keep values in order, and dictionaries, which store values under keys. There are two more kinds of collection worth knowing: **tuples** and **sets**. In this lesson you'll meet both, and learn how to pick the right collection for a job.
+
+## Tuples: a fixed group of values
+
+A **tuple** is like a list that can't be changed. It's for a small group of values that belong together, like the x and y of a point on a map, or a name with an age. In Python, write a tuple with round brackets instead of square ones. JavaScript has no tuples, so it uses a short list for the same job:
+
+<CodeTabs>
+```python
+point = (3, 4)
+print(point)
+print(point[0])
+print(len(point))
+```
+```text python
+(3, 4)
+3
+2
+```
+```js
+let point = [3, 4];
+console.log(point);
+console.log(point[0]);
+console.log(point.length);
+```
+```text js
+[3, 4]
+3
+2
+```
+</CodeTabs>
+
+You get items out by index, just like a list. The difference is that a tuple can't change once it's made, so you can't replace, add or remove items:
+
+<CodeTabs>
+```python
+point = (3, 4)
+point[0] = 5
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    point[0] = 5
+    ~~~~~^^^
+TypeError: 'tuple' object does not support item assignment
+```
+```js
+let point = [3, 4];
+point[0] = 5;
+console.log(point);
+```
+```text js
+[5, 4]
+```
+</CodeTabs>
+
+Python stops with a **type error** if you try to change a tuple. JavaScript's list changes without complaint, so it's up to you to leave it alone.
+
+That's the point of a tuple: when a group of values shouldn't change, a tuple makes sure it doesn't, and tells anyone reading the code that it won't.
+
+## Unpacking
+
+You can put the values in a tuple into separate variables in one step. This is called **unpacking**. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+point = (3, 4)
+x, y = point
+print(f"x is {x}, y is {y}")
+```
+```js
+let point = [3, 4];
+let [x, y] = point;
+console.log(`x is ${x}, y is ${y}`);
+```
+</CodeTabs>
+
+```text
+x is 3, y is 4
+```
+
+The first variable gets the first value, and the second gets the second. You've already done this in loops: `for index, task in enumerate(tasks)` in Python, or `for (const [index, task] of tasks.entries())` in JavaScript, unpacks each pair into two variables.
+
+Tuples are handy for returning more than one value from a function. Return them together, and unpack them where you call the function:
+
+<CodeTabs>
+```python
+def lowest_and_highest(numbers):
+    lowest = numbers[0]
+    highest = numbers[0]
+    for number in numbers:
+        if number < lowest:
+            lowest = number
+        if number > highest:
+            highest = number
+    return lowest, highest
+
+low, high = lowest_and_highest([7, 2, 9, 4])
+print(f"From {low} to {high}")
+```
+```js
+function lowestAndHighest(numbers) {
+  let lowest = numbers[0];
+  let highest = numbers[0];
+  for (const number of numbers) {
+    if (number < lowest) {
+      lowest = number;
+    }
+    if (number > highest) {
+      highest = number;
+    }
+  }
+  return [lowest, highest];
+}
+
+let [low, high] = lowestAndHighest([7, 2, 9, 4]);
+console.log(`From ${low} to ${high}`);
+```
+</CodeTabs>
+
+```text
+From 2 to 9
+```
+
+In Python, `return lowest, highest` returns a tuple: the round brackets are optional when it's clear what you mean. JavaScript returns a list of the two values.
+
+## Sets: no duplicates
+
+A **set** is a collection where each value appears only once. Adding a value that's already there does nothing. Python writes a set with curly brackets, like a dictionary with only keys and no values. JavaScript makes one with `new Set(...)`, from a list:
+
+<CodeTabs>
+```python
+visitors = {"Ada", "Alan", "Ada", "Grace", "Alan"}
+print(len(visitors))
+visitors.add("Ada")
+visitors.add("Linus")
+print(len(visitors))
+```
+```js
+let visitors = new Set(["Ada", "Alan", "Ada", "Grace", "Alan"]);
+console.log(visitors.size);
+visitors.add("Ada");
+visitors.add("Linus");
+console.log(visitors.size);
+```
+</CodeTabs>
+
+```text
+3
+4
+```
+
+The repeated names are dropped, so the set starts with 3. Adding `"Ada"` again changes nothing, and `"Linus"` makes 4. JavaScript counts a set's items with `.size`, not `.length`.
+
+A set doesn't keep its items at positions, so there are no indexes: you can't ask for the first item. What a set is good at is answering "is this in it?", with `in` in Python, or the `has` method in JavaScript:
+
+<CodeTabs>
+```python
+banned = {"spam", "scam", "junk"}
+word = "scam"
+if word in banned:
+    print(f"'{word}' isn't allowed.")
+```
+```js
+let banned = new Set(["spam", "scam", "junk"]);
+let word = "scam";
+if (banned.has(word)) {
+  console.log(`'${word}' isn't allowed.`);
+}
+```
+</CodeTabs>
+
+```text
+'scam' isn't allowed.
+```
+
+A list can answer that too, but it has to look through its items one by one. A set finds the answer straight away, however big it gets, which matters once you have thousands of values.
+
+Turning a list into a set is a quick way to count the different values in it. In Python, `set(...)` makes a set from a list:
+
+<CodeTabs>
+```python
+answers = ["yes", "no", "yes", "yes", "maybe", "no"]
+print(len(set(answers)))
+```
+```js
+let answers = ["yes", "no", "yes", "yes", "maybe", "no"];
+console.log(new Set(answers).size);
+```
+</CodeTabs>
+
+```text
+3
+```
+
+One catch in Python: `{}` makes an empty dictionary, not an empty set. Write `set()` for an empty set. In JavaScript, it's `new Set()`.
+
+## Choosing a collection
+
+Each collection is built for a different kind of question. Ask what you need to do with the values:
+
+| You need to… | Use | Example |
+| --- | --- | --- |
+| Keep values in order, and add or change them | A list | The songs in a playlist |
+| Look values up by a name or key | A dictionary | The price of each item on a menu |
+| Group a few values that belong together and won't change | A tuple (a short list in JavaScript) | The x and y of a point |
+| Keep each value only once, or check quickly whether you've seen it | A set | The usernames already taken |
+
+The same data can need different collections, depending on what you ask of it. Say you're planning a party:
+
+- **Who replied, in the order they replied**: a list.
+- **Has Ada replied yet?**: a set of names, checked with `in` or `has`.
+- **What each guest is bringing**: a dictionary, with names as keys.
+- **The party's date as a day, month and year**: a tuple.
+
+Collections can hold other collections too, like a dictionary that maps each class to a list of students.
+
+When you're not sure, start with a list. It's the most flexible, and you can switch once you know what the program needs.
+
+## Check your understanding
+
+<Quiz title="Choosing a collection">
+  <Question id="pick-dictionary">
+    You're storing each student's grade, and want to look a grade up by the student's name. Which collection fits best?
+    <Option>A list</Option>
+    <Option correct>A dictionary</Option>
+    <Option>A set</Option>
+    <Explanation>Looking something up by a name is what a dictionary does: the names are the keys, and the grades are the values.</Explanation>
+  </Question>
+
+  <Question id="set-duplicates">
+    You add `"red"`, `"blue"`, `"red"` and `"green"` to an empty set. How many items does it hold?
+    <Option>4</Option>
+    <Option correct>3</Option>
+    <Option>2</Option>
+    <Explanation>A set keeps each value only once, so the second `"red"` changes nothing. It holds `"red"`, `"blue"` and `"green"`.</Explanation>
+  </Question>
+
+  <Question id="pick-tuple">
+    A function returns a latitude and a longitude together, and they shouldn't change. In Python, which collection fits best?
+    <Option>A set</Option>
+    <Option>A dictionary</Option>
+    <Option correct>A tuple</Option>
+    <Explanation>A tuple groups a few values that belong together and can't be changed. A set would lose the order, so you couldn't tell which number was which.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="collection-picks">
+
+Write three functions, each using the collection that fits:
+
+- `count_unique(items)` in Python, or `countUnique(items)` in JavaScript, returns how many different values are in the list.
+- `first_repeat(items)` in Python, or `firstRepeat(items)` in JavaScript, returns the first value that appears for a second time in the list, or `None` (`null` in JavaScript) if no value repeats.
+- `first_and_last(items)` in Python, or `firstAndLast(items)` in JavaScript, returns the first and last items of a list together: as a tuple in Python, or a list of two in JavaScript. The list always has at least one item.
+
+```python starter
+def count_unique(items):
+    pass
+
+def first_repeat(items):
+    pass
+
+def first_and_last(items):
+    pass
+```
+```python test count_unique counts different values
+assert_equal(count_unique(["a", "b", "a", "c", "b"]), 3)
+assert_equal(count_unique([1, 1, 1]), 1)
+assert_equal(count_unique([]), 0)
+```
+```python test first_repeat finds the first value seen twice
+assert_equal(first_repeat(["a", "b", "c", "b", "a"]), "b")
+assert_equal(first_repeat([1, 2, 3, 4, 1]), 1)
+assert_equal(first_repeat([7, 7]), 7)
+```
+```python test first_repeat gives None when nothing repeats
+assert_equal(first_repeat([1, 2, 3]), None)
+assert_equal(first_repeat([]), None)
+```
+```python test first_and_last returns a tuple
+assert_equal(first_and_last([5, 6, 7]), (5, 7))
+assert_equal(first_and_last(["only"]), ("only", "only"))
+assert isinstance(first_and_last([1, 2]), tuple), "first_and_last should return a tuple"
+```
+```js starter
+function countUnique(items) {
+}
+
+function firstRepeat(items) {
+}
+
+function firstAndLast(items) {
+}
+```
+```js test countUnique counts different values
+assertEqual(countUnique(["a", "b", "a", "c", "b"]), 3);
+assertEqual(countUnique([1, 1, 1]), 1);
+assertEqual(countUnique([]), 0);
+```
+```js test firstRepeat finds the first value seen twice
+assertEqual(firstRepeat(["a", "b", "c", "b", "a"]), "b");
+assertEqual(firstRepeat([1, 2, 3, 4, 1]), 1);
+assertEqual(firstRepeat([7, 7]), 7);
+```
+```js test firstRepeat gives null when nothing repeats
+assertEqual(firstRepeat([1, 2, 3]), null);
+assertEqual(firstRepeat([]), null);
+```
+```js test firstAndLast returns both items
+assertEqual(firstAndLast([5, 6, 7]), [5, 7]);
+assertEqual(firstAndLast(["only"]), ["only", "only"]);
+```
+
+<Hint>A set drops duplicates, so the size of a set made from the list is the number of different values.</Hint>
+
+<Hint>For `first_repeat`, keep a set of the values you've seen so far, starting empty: `set()` in Python, or `new Set()` in JavaScript. In the loop, check the set before adding each value.</Hint>
+
+<Hint>For `first_and_last`, return the items at index 0 and -1 together, just like `lowest_and_highest` in the lesson. Remember that JavaScript needs `.at(-1)`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **tuple** is a fixed group of values: `(3, 4)`. It can't be changed. JavaScript has no tuples, and uses a short list instead.
+- **Unpacking** puts a group's values into separate variables: `x, y = point` in Python, or `let [x, y] = point;` in JavaScript. It's an easy way to return two values from a function.
+- A **set** keeps each value only once, has no indexes, and checks whether it holds a value quickly: `{"a", "b"}` in Python, or `new Set(["a", "b"])` in JavaScript.
+- Use a **list** for values in order, a **dictionary** to look values up by key, a **tuple** for a small fixed group, and a **set** for unique values.
+
+That's the end of the collections module. Next, you'll learn to read error messages and track down bugs.
