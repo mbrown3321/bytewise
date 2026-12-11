@@ -103,6 +103,20 @@
               "file": "foundations/control-flow/repeating-with-for.mdx"
             }
           ]
+        },
+        {
+          "slug": "functions",
+          "title": "Functions",
+          "description": "Package steps into reusable functions that take inputs and return results.",
+          "lessons": [
+            {
+              "slug": "defining-and-calling-functions",
+              "title": "Defining and calling functions",
+              "summary": "Write your own functions to name a group of steps, and call them whenever you need them.",
+              "minutes": 11,
+              "file": "foundations/functions/defining-and-calling-functions.mdx"
+            }
+          ]
         }
       ]
     },

@@ -1,0 +1,332 @@
+You've been using functions since your first program: `print` or `console.log` to show output, `input` or `prompt` to ask a question, `int` or `Number` to convert text. Someone else wrote those. In this lesson you'll write your own, so you can give a group of steps a name and run them whenever you need them.
+
+## Defining a function
+
+A **function** is a named block of code. Creating one is called **defining** it. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def say_hello():
+    print("Hello!")
+    print("Welcome to Bytewise.")
+
+say_hello()
+```
+```js
+function sayHello() {
+  console.log("Hello!");
+  console.log("Welcome to Bytewise.");
+}
+
+sayHello();
+```
+</CodeTabs>
+
+```text
+Hello!
+Welcome to Bytewise.
+```
+
+The first part defines the function:
+
+- **Python** starts with `def`, short for "define", then the function's name, empty parentheses `()` and a colon. The block is indented, just like an if statement's.
+- **JavaScript** starts with `function`, then the name and empty parentheses, with the block in curly brackets.
+
+Function names follow the same rules and style as variable names: snake case in Python (`say_hello`), and camel case in JavaScript (`sayHello`). A name that starts with a verb, like "say", "print" or "show", makes it clear that the function does something.
+
+## Defining is not calling
+
+Defining a function doesn't run it. It just tells the computer, "here are some steps called `say_hello`". The steps run when you **call** the function: write its name followed by parentheses, like the last line of the example. Calling a function you wrote works exactly like calling `print` or `console.log`.
+
+Try deleting the last line and running the program again. Nothing is printed: the function is defined, but nobody asks it to run.
+
+The parentheses are what make it a call. Without them, the line names the function but doesn't run it:
+
+<CodeTabs>
+```python
+def say_hello():
+    print("Hello!")
+
+say_hello
+print("Done")
+```
+```js
+function sayHello() {
+  console.log("Hello!");
+}
+
+sayHello;
+console.log("Done");
+```
+</CodeTabs>
+
+```text
+Done
+```
+
+There's no error, which makes this mistake easy to miss. If a function doesn't seem to run, check that you've called it with `()`.
+
+## What happens during a call
+
+When the program reaches a call, it jumps into the function, runs the whole block from top to bottom, and then comes back to the line after the call:
+
+<CodeTabs>
+```python
+def show_rules():
+    print("1. Be kind.")
+    print("2. Have fun.")
+
+print("Starting the game.")
+show_rules()
+print("Let's play!")
+```
+```js
+function showRules() {
+  console.log("1. Be kind.");
+  console.log("2. Have fun.");
+}
+
+console.log("Starting the game.");
+showRules();
+console.log("Let's play!");
+```
+</CodeTabs>
+
+```text
+Starting the game.
+1. Be kind.
+2. Have fun.
+Let's play!
+```
+
+The two rules are printed at the call, not where the function is defined, and then the program carries on where it left off.
+
+## Calling a function many times
+
+Once a function is defined, you can call it as often as you like. Each call runs the whole block again:
+
+<CodeTabs>
+```python
+def print_line():
+    print("-" * 20)
+
+print_line()
+print("Score: 120")
+print_line()
+print("Lives: 3")
+print_line()
+```
+```js
+function printLine() {
+  console.log("-".repeat(20));
+}
+
+printLine();
+console.log("Score: 120");
+printLine();
+console.log("Lives: 3");
+printLine();
+```
+</CodeTabs>
+
+```text
+--------------------
+Score: 120
+--------------------
+Lives: 3
+--------------------
+```
+
+This is the first reason to write functions: **reuse**. Without `print_line`, you'd repeat the same line three times. If you then wanted a line of 30 dashes, you'd have to change every copy, and it's easy to miss one. With a function, you change one place.
+
+A call can go anywhere a line of code can: inside a loop, an if statement, or even another function.
+
+## Naming a step
+
+The second reason is just as important: a function gives a step a **name**. Here's a short game intro built from three functions:
+
+<CodeTabs>
+```python
+def greet_player():
+    print("Welcome, player!")
+
+def explain_rules():
+    print("Guess the secret number.")
+    print("You have 3 tries.")
+
+def say_goodbye():
+    print("Thanks for playing!")
+
+greet_player()
+explain_rules()
+say_goodbye()
+```
+```js
+function greetPlayer() {
+  console.log("Welcome, player!");
+}
+
+function explainRules() {
+  console.log("Guess the secret number.");
+  console.log("You have 3 tries.");
+}
+
+function sayGoodbye() {
+  console.log("Thanks for playing!");
+}
+
+greetPlayer();
+explainRules();
+sayGoodbye();
+```
+</CodeTabs>
+
+```text
+Welcome, player!
+Guess the secret number.
+You have 3 tries.
+Thanks for playing!
+```
+
+The last three lines read almost like a to-do list: greet the player, explain the rules, say goodbye. In a long program, names like these let you see what happens at a glance, without reading every line. Each function is called only once, so this isn't about reuse: the names alone make the program easier to follow.
+
+## Define before you call
+
+In Python, a function must be defined before the line that calls it runs. Python reads your program from the top, so calling a function it hasn't seen yet is an error:
+
+<CodeTabs>
+```python
+cheer()
+
+def cheer():
+    print("Hooray!")
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 1, in <module>
+    cheer()
+    ^^^^^
+NameError: name 'cheer' is not defined
+```
+```js
+cheer();
+
+function cheer() {
+  console.log("Hooray!");
+}
+```
+```text js
+Hooray!
+```
+</CodeTabs>
+
+JavaScript finds every function written with the `function` keyword, like these, before it runs anything, so this works there. Even so, it's a good habit in both languages to define your functions first and call them below.
+
+## Check your understanding
+
+<Quiz title="Defining and calling functions">
+  <Question id="definition-alone">
+    A program defines a function that prints "Hi", and has no other code. What does it print when you run it?
+    <Option>`Hi`</Option>
+    <Option correct>Nothing</Option>
+    <Option>An error</Option>
+    <Explanation>Defining a function doesn't run it. Its code only runs when the function is called.</Explanation>
+  </Question>
+
+  <Question id="call-three-times">
+    A function prints two lines. The program calls it three times. How many lines are printed?
+    <Option>2</Option>
+    <Option>3</Option>
+    <Option correct>6</Option>
+    <Explanation>Each call runs the whole function again: 2 lines, 3 times.</Explanation>
+  </Question>
+
+  <Question id="call-syntax">
+    You've defined a function called `show_menu` in Python, or `showMenu` in JavaScript. How do you run it?
+    <Option>Write its name on its own line</Option>
+    <Option correct>Write its name followed by `()`</Option>
+    <Option>Define it a second time</Option>
+    <Explanation>The parentheses make it a call. The name on its own refers to the function without running it.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="cafe-banner">
+
+A café prints the same banner at the top and bottom of every receipt. Write two functions:
+
+- `print_banner` in Python, or `printBanner` in JavaScript, prints these three lines:
+
+  ```text
+  ==========
+  BYTE CAFE
+  ==========
+  ```
+
+- `print_receipt` in Python, or `printReceipt` in JavaScript, prints the banner, then the line `Coffee 3.50`, then the banner again. Call your banner function to print the banners, rather than copying its lines.
+
+Then call `print_receipt` or `printReceipt`, to check that it works.
+
+```python starter
+# Define print_banner and print_receipt here.
+
+```
+```python test print_banner prints the banner
+import io, contextlib
+_out = io.StringIO()
+with contextlib.redirect_stdout(_out):
+    print_banner()
+assert_equal(_out.getvalue(), "==========\nBYTE CAFE\n==========\n")
+```
+```python test print_receipt prints banner, coffee, banner
+import io, contextlib
+_banner = "==========\nBYTE CAFE\n==========\n"
+_out = io.StringIO()
+with contextlib.redirect_stdout(_out):
+    print_receipt()
+assert_equal(_out.getvalue(), _banner + "Coffee 3.50\n" + _banner)
+```
+```js starter
+// Define printBanner and printReceipt here.
+
+```
+```js test printBanner prints the banner
+const _lines = [];
+const _log = console.log;
+console.log = (...args) => _lines.push(args.join(" "));
+try {
+  printBanner();
+} finally {
+  console.log = _log;
+}
+assertEqual(_lines.join("\n"), "==========\nBYTE CAFE\n==========");
+```
+```js test printReceipt prints banner, coffee, banner
+const _banner = "==========\nBYTE CAFE\n==========";
+const _lines = [];
+const _log = console.log;
+console.log = (...args) => _lines.push(args.join(" "));
+try {
+  printReceipt();
+} finally {
+  console.log = _log;
+}
+assertEqual(_lines.join("\n"), _banner + "\nCoffee 3.50\n" + _banner);
+```
+
+<Hint>Start with `def print_banner():` in Python, or `function printBanner() {` in JavaScript, and put three print lines in the block. A line of 10 equals signs is `"=" * 10` in Python, or `"=".repeat(10)` in JavaScript.</Hint>
+
+<Hint>Inside `print_receipt`, call `print_banner()` (or `printBanner()`), print the coffee line, then call the banner function again.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **function** is a named block of code. Define one with `def name():` in Python, or `function name() { }` in JavaScript.
+- Defining a function doesn't run it. **Call** it by writing its name followed by `()`.
+- Each call runs the whole block, then the program carries on after the call.
+- Functions let you **reuse** code instead of repeating it, and give steps a **name** that says what they do.
+- In Python, define a function before the line that calls it runs.
+
+In the next lesson, you'll give your functions information to work with, and get results back from them.
