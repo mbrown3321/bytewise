@@ -1,0 +1,262 @@
+So far you've checked your code by running it and reading the output. That works for one run, but it gets tedious when you change the code and have to check everything again, and it's easy to miss a wrong number in a long list. In this lesson you'll write **checks**: lines that test your code for you, and stop the program the moment something's wrong.
+
+## Checking with assert
+
+Python has a statement for this, `assert`. It takes a condition and a message. If the condition is true, nothing happens. If it's false, the program stops with an error showing your message.
+
+JavaScript has no `assert` built in, but you can write a short function that does the same. `throw` stops the program with an error, like the ones you've seen in earlier lessons, and `new Error(message)` makes that error with your message:
+
+<CodeTabs>
+```python
+assert 2 + 2 == 4, "2 + 2 should be 4"
+print("First check passed")
+assert 2 + 2 == 5, "2 + 2 should be 5"
+print("Second check passed")
+```
+```text python
+First check passed
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 3, in <module>
+    assert 2 + 2 == 5, "2 + 2 should be 5"
+           ^^^^^^^^^^
+AssertionError: 2 + 2 should be 5
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+assert(2 + 2 === 4, "2 + 2 should be 4");
+console.log("First check passed");
+assert(2 + 2 === 5, "2 + 2 should be 5");
+console.log("Second check passed");
+```
+```text js
+First check passed
+/home/you/hello.js:3
+    throw new Error(message);
+    ^
+
+Error: 2 + 2 should be 5
+    at assert (/home/you/hello.js:3:11)
+    at Object.<anonymous> (/home/you/hello.js:9:1)
+```
+</CodeTabs>
+
+The first check passes silently. The second fails, and the program stops right there: "Second check passed" is never printed. You can read the error like any other. In Python, the line number points at the check that failed. In JavaScript, it points inside `assert`, where the error is thrown, so the message is what tells you which check failed. Either way, the message is the first thing you read, so make it say what should have happened.
+
+Python writes `assert` as a statement, without brackets around the condition, and the message after a comma. Don't write `assert(x == 1, "message")` in Python: the brackets make a pair of values, which always counts as true, so the check never fails. In JavaScript, `assert` is the function you just wrote, so it's called like any other function. From here on, the JavaScript examples start with that function.
+
+## Checking a function's results
+
+Checks are most useful for testing functions. Call the function with an input whose answer you already know, and check that it gives that answer.
+
+This function works out the shipping cost for an order: shipping is free for orders of 50 or more, and 4.99 otherwise. Type it out, with its checks, then run it:
+
+<CodeTabs type>
+```python
+def shipping_cost(order_total):
+    if order_total > 50:
+        return 0
+    return 4.99
+
+assert shipping_cost(20) == 4.99, "small orders pay for shipping"
+assert shipping_cost(80) == 0, "big orders ship free"
+assert shipping_cost(50) == 0, "an order of exactly 50 ships free"
+print("All checks passed")
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function shippingCost(orderTotal) {
+  if (orderTotal > 50) {
+    return 0;
+  }
+  return 4.99;
+}
+
+assert(shippingCost(20) === 4.99, "small orders pay for shipping");
+assert(shippingCost(80) === 0, "big orders ship free");
+assert(shippingCost(50) === 0, "an order of exactly 50 ships free");
+console.log("All checks passed");
+```
+</CodeTabs>
+
+The first two checks pass, but the third fails: "an order of exactly 50 ships free". The function uses `>` where the rule says "50 or more", which is `>=`. Change it, run it again, and you'll see "All checks passed".
+
+Here's what makes checks worth writing: they stay in your program. When you change `shipping_cost` later, run the program and every check runs again. If the change broke something that used to work, you'll know straight away, without reading any output.
+
+## Edge cases
+
+The check that caught the bug wasn't a typical order. It was an **edge case**: an input at the boundary of a rule, or at the extremes of what the function accepts. Bugs gather at the edges, because that's where `>` and `>=`, or 0 and 1, make a difference.
+
+When you write checks for a function, think about:
+
+- **Boundaries**: the exact values where the answer changes, like 50 for free shipping, or 90 for an A. Check the boundary itself, and a value just below it.
+- **Empty inputs**: an empty list, an empty string, or 0.
+- **Single items**: a list with one item, or a one-letter word.
+- **Unusual values**: negative numbers, or capital letters when you expect small ones.
+
+For example, the `highest` function you wrote in Looping over lists deserves more checks than one typical list:
+
+<CodeTabs>
+```python
+def highest(numbers):
+    result = numbers[0]
+    for number in numbers:
+        if number > result:
+            result = number
+    return result
+
+assert highest([3, 9, 4]) == 9, "a typical list"
+assert highest([7]) == 7, "a single item"
+assert highest([9, 3, 4]) == 9, "the largest is first"
+assert highest([3, 4, 9]) == 9, "the largest is last"
+assert highest([-5, -2, -9]) == -2, "every number is negative"
+print("All checks passed")
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function highest(numbers) {
+  let result = numbers[0];
+  for (const number of numbers) {
+    if (number > result) {
+      result = number;
+    }
+  }
+  return result;
+}
+
+assert(highest([3, 9, 4]) === 9, "a typical list");
+assert(highest([7]) === 7, "a single item");
+assert(highest([9, 3, 4]) === 9, "the largest is first");
+assert(highest([3, 4, 9]) === 9, "the largest is last");
+assert(highest([-5, -2, -9]) === -2, "every number is negative");
+console.log("All checks passed");
+```
+</CodeTabs>
+
+```text
+All checks passed
+```
+
+Each check covers a different way the function could go wrong. If `result` started at 0 instead of the first number, the last check would catch it.
+
+## Checks in this course's exercises
+
+You've been using checks like these all along. When you click Check on an exercise, the site runs hidden checks against your code, like `assert_equal(highest([3, 9, 4]), 9)` (`assertEqual` in JavaScript). That's a helper the exercises add: it compares the two values, and if they differ, its message shows both, like "Expected 9, got 4". It only exists inside exercises, so in your own programs, use `assert`.
+
+## Check your understanding
+
+<Quiz title="Checking your code with assert">
+  <Question id="assert-passes">
+    What happens when an assert's condition is true?
+    <Option correct>Nothing: the program carries on</Option>
+    <Option>It prints the message</Option>
+    <Option>The program stops</Option>
+    <Explanation>An assert only does something when its condition is false. Then it stops the program with an error showing the message.</Explanation>
+  </Question>
+
+  <Question id="edge-case">
+    A function gives a discount on orders of 100 or more. Which input is the most useful edge case to check?
+    <Option>50</Option>
+    <Option correct>100</Option>
+    <Option>500</Option>
+    <Explanation>100 is the boundary, where the answer changes. That's where a `>` written instead of `>=` would give the wrong answer.</Explanation>
+  </Question>
+
+  <Question id="why-keep-checks">
+    Why keep checks in a program after they pass?
+    <Option>They make the program run faster</Option>
+    <Option correct>They catch it straight away if a later change breaks something</Option>
+    <Option>They print the program's results</Option>
+    <Explanation>Every time the program runs, the checks run again. If a change breaks something that used to work, a check fails and tells you.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="leap-year-checks">
+
+A year is a leap year if it can be divided exactly by 4, except for years that can be divided exactly by 100, which aren't, unless they can also be divided exactly by 400. So 2024 and 2000 are leap years, but 2023 and 1900 aren't.
+
+The starter's `is_leap_year` (`isLeapYear` in JavaScript) only checks for 4, and its checks fail. Fix the function so every check passes. The starter checks one year for each rule. Add another check for each rule, with years of your own, and make sure they pass too.
+
+```python starter
+def is_leap_year(year):
+    return year % 4 == 0
+
+assert is_leap_year(2024), "2024 is a leap year"
+assert not is_leap_year(2023), "2023 isn't a leap year"
+assert not is_leap_year(1900), "1900 isn't a leap year"
+assert is_leap_year(2000), "2000 is a leap year"
+print("All checks passed")
+```
+```python test typical years
+assert_equal(is_leap_year(2024), True)
+assert_equal(is_leap_year(2023), False)
+assert_equal(is_leap_year(1996), True)
+assert_equal(is_leap_year(2019), False)
+```
+```python test century years
+assert_equal(is_leap_year(1900), False)
+assert_equal(is_leap_year(2100), False)
+assert_equal(is_leap_year(2000), True)
+assert_equal(is_leap_year(2400), True)
+```
+```js starter
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function isLeapYear(year) {
+  return year % 4 === 0;
+}
+
+assert(isLeapYear(2024), "2024 is a leap year");
+assert(!isLeapYear(2023), "2023 isn't a leap year");
+assert(!isLeapYear(1900), "1900 isn't a leap year");
+assert(isLeapYear(2000), "2000 is a leap year");
+console.log("All checks passed");
+```
+```js test typical years
+assertEqual(isLeapYear(2024), true);
+assertEqual(isLeapYear(2023), false);
+assertEqual(isLeapYear(1996), true);
+assertEqual(isLeapYear(2019), false);
+```
+```js test century years
+assertEqual(isLeapYear(1900), false);
+assertEqual(isLeapYear(2100), false);
+assertEqual(isLeapYear(2000), true);
+assertEqual(isLeapYear(2400), true);
+```
+
+<Hint>Check the rarest case first: if the year divides exactly by 400, it's a leap year. Then if it divides exactly by 100, it isn't. Otherwise, it's a leap year if it divides exactly by 4.</Hint>
+
+<Hint>"Divides exactly" means the remainder is 0. You used `%` for this in Working with numbers: `n % 2 == 0` (`=== 0` in JavaScript) means `n` is even.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **check** tests your code for you. `assert condition, "message"` in Python stops the program with your message if the condition is false. In JavaScript, write a small `assert` function that uses `throw new Error(message)`.
+- To test a function, check its results for inputs whose answers you already know.
+- Test **edge cases**: boundaries, empty inputs, single items and unusual values. That's where bugs gather.
+- Write messages that say what should have happened.
+- Keep your checks: they run again every time, and catch a change that breaks something.
+
+In the next lesson, you'll put all of this together into a step-by-step process for fixing any bug.

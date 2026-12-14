@@ -192,6 +192,13 @@
               "summary": "Find bugs that don't cause errors by printing values and types as your program runs.",
               "minutes": 12,
               "file": "foundations/debugging/debugging-with-print.mdx"
+            },
+            {
+              "slug": "checking-with-assert",
+              "title": "Checking your code with assert",
+              "summary": "Write checks that test your functions for you, and choose the edge cases where bugs hide.",
+              "minutes": 12,
+              "file": "foundations/debugging/checking-with-assert.mdx"
             }
           ]
         }
