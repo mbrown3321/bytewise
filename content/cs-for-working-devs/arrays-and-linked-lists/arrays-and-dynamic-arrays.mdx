@@ -1,0 +1,311 @@
+You use arrays all day: Python lists, JavaScript arrays, the rows a query returns. They're so common that it's easy to treat their speed as a given. In this lesson you'll look at how an array is laid out in memory, which explains why some operations are instant, why others quietly cost O(n), and how an array that never seems to run out of room actually grows.
+
+## Memory is one long row of boxes
+
+To a program, memory is one long row of numbered boxes, each holding a byte. A box's number is its **address**, and everything a program stores lives at some address in that row.
+
+An **array** is a block of boxes in one unbroken run, with each element right after the one before it. This is called **contiguous** memory. If an array of 8-byte numbers starts at address 1000, the elements sit at 1000, 1008, 1016, and so on.
+
+```text
+address:  1000   1008   1016   1024   1032
+          ┌──────┬──────┬──────┬──────┬──────┐
+          │  42  │   7  │  19  │   3  │  88  │
+          └──────┴──────┴──────┴──────┴──────┘
+index:       0      1      2      3      4
+```
+
+## Why indexing is O(1)
+
+Because every element is the same size and they sit side by side, the address of any element is one calculation away:
+
+```text
+address of element i = start address + i × element size
+```
+
+Element 3 is at 1000 + 3 × 8 = 1024. The computer doesn't step through elements 0, 1 and 2 to get there: it does one multiplication and one addition, and jumps straight to the right box. That takes the same time for element 3 as for element 3 million, which is why reading or writing `items[i]` is O(1).
+
+Python lists and JavaScript arrays can hold values of different types and sizes, so they don't store the values themselves in the block. They store **references**: fixed-size addresses pointing to where each value lives. The block of references is still contiguous, so the arithmetic, and the O(1) indexing, still work. (JavaScript engines go further and store arrays of plain numbers directly, when they can.)
+
+## Cache locality
+
+The O(1) arithmetic is only half the story. The other half is how the processor reads memory.
+
+Reading from main memory is slow compared with how fast a processor runs: often 100 times slower than reading from the small, fast **cache** memory on the chip. So the processor never fetches just one byte. It fetches a whole **cache line**, usually 64 bytes, and keeps it in the cache in case you need its neighbours next.
+
+With an array, you usually do. Looping through an array reads elements in address order, so one fetch brings in the next several elements as well, and the processor can see the pattern and fetch ahead. This is called **cache locality**, and it's why a loop over an array is fast even before Big-O enters the picture. Two O(n) loops can differ several times over in real speed, depending on whether their data sits together or is scattered around memory.
+
+There's a catch for Python lists, and JavaScript arrays of objects: only the references sit together. The objects they point to can be anywhere, so a loop that reads each value still jumps around memory. That's one reason numeric code uses NumPy arrays or `array.array` in Python, and typed arrays like `Float64Array` in JavaScript, which store the numbers themselves in one block. You'll see the fully scattered kind in linked lists.
+
+## Inserting or removing in the middle is O(n)
+
+Contiguous memory has a cost. There are no gaps between elements, so to insert a value in the middle, every element after it has to move one place to the right to make room. Removing one means moving everything after it one place left to close the gap.
+
+```text
+insert 5 at index 1:
+
+before:  [ 42 |  7 | 19 |  3 ]
+          move 3, then 19, then 7 one place right
+after:   [ 42 |  5 |  7 | 19 |  3 ]
+```
+
+Inserting at the front moves every element, so it's O(n). So is removing from the front, which is what Python's `pop(0)` and JavaScript's `shift()` do. Adding or removing at the end moves nothing, which is why `append` / `push` and `pop()` are cheap.
+
+This is easy to miss, because the code looks like one small step:
+
+<CodeTabs>
+```python
+items = [10, 20, 30]
+items.insert(0, 5)  # O(n): moves 10, 20 and 30
+items.pop(0)        # O(n): moves them all back
+items.append(40)    # O(1) amortized: nothing shifts
+print(items)
+```
+```text python
+[10, 20, 30, 40]
+```
+```js
+const items = [10, 20, 30];
+items.unshift(5); // O(n): moves 10, 20 and 30
+items.shift();    // O(n): moves them all back
+items.push(40);   // O(1) amortized: nothing shifts
+console.log(items);
+```
+```text js
+[10, 20, 30, 40]
+```
+</CodeTabs>
+
+Done once, that's harmless. Done in a loop, it's O(n²): building a list of n items by inserting each at the front moves 0 + 1 + 2 + … + (n − 1) elements, about n²/2 in total. Processing a queue with `pop(0)` or `shift()` has the same problem. If you need to add or remove at the front a lot, use a structure built for it. Python has `collections.deque`. JavaScript has no built-in deque, but a queue can keep an index of its front instead of calling `shift()`. (V8 sometimes optimizes `shift()` on mid-sized arrays, but don't rely on it.) Or append, and reverse once at the end.
+
+## How a dynamic array grows
+
+A plain array has a fixed size: the block of memory is reserved when it's created, and the memory right after it may already be in use. Yet you can append to a Python list or JavaScript array forever. That's because they're **dynamic arrays**, which keep two numbers:
+
+- The **length**: how many elements you've stored.
+- The **capacity**: how many fit in the block currently reserved.
+
+While the length is less than the capacity, an append just writes into the next free box: O(1). When the block is full, the array reserves a new, bigger block, copies every element across, and frees the old one. (Sometimes the memory allocator can extend the block where it is, which skips the copy, but you can't count on it.) That append is O(n).
+
+Here's a simulation of that process. It counts how many elements get copied, doubling the capacity each time the array is full:
+
+<CodeTabs>
+```python
+class DynamicArray:
+    def __init__(self):
+        self.capacity = 1
+        self.length = 0
+        self.slots = [None] * self.capacity
+        self.copies = 0
+
+    def append(self, value):
+        if self.length == self.capacity:
+            self.grow()
+        self.slots[self.length] = value
+        self.length += 1
+
+    def grow(self):
+        new_slots = [None] * (self.capacity * 2)
+        for i in range(self.length):
+            new_slots[i] = self.slots[i]
+            self.copies += 1
+        self.slots = new_slots
+        self.capacity *= 2
+
+array = DynamicArray()
+for n in range(1, 10):
+    array.append(n)
+    print(f"length {array.length}, capacity {array.capacity}, copies so far {array.copies}")
+```
+```js
+class DynamicArray {
+  constructor() {
+    this.capacity = 1;
+    this.length = 0;
+    this.slots = new Array(this.capacity);
+    this.copies = 0;
+  }
+
+  append(value) {
+    if (this.length === this.capacity) {
+      this.grow();
+    }
+    this.slots[this.length] = value;
+    this.length += 1;
+  }
+
+  grow() {
+    const newSlots = new Array(this.capacity * 2);
+    for (let i = 0; i < this.length; i++) {
+      newSlots[i] = this.slots[i];
+      this.copies += 1;
+    }
+    this.slots = newSlots;
+    this.capacity *= 2;
+  }
+}
+
+const array = new DynamicArray();
+for (let n = 1; n < 10; n++) {
+  array.append(n);
+  console.log(`length ${array.length}, capacity ${array.capacity}, copies so far ${array.copies}`);
+}
+```
+</CodeTabs>
+
+```text
+length 1, capacity 1, copies so far 0
+length 2, capacity 2, copies so far 1
+length 3, capacity 4, copies so far 3
+length 4, capacity 4, copies so far 3
+length 5, capacity 8, copies so far 7
+length 6, capacity 8, copies so far 7
+length 7, capacity 8, copies so far 7
+length 8, capacity 8, copies so far 7
+length 9, capacity 16, copies so far 15
+```
+
+The expensive appends are the ones that hit a full block: the 2nd, 3rd, 5th and 9th. Each copies everything so far. But because the capacity doubles, each expensive append buys twice as much room as the last, so they get rarer as the array grows.
+
+Add up the copies for n appends and you get at most 1 + 2 + 4 + … + n, which is less than 2n. So n appends cost O(n) in total, or O(1) each on average. This is the **amortized O(1)** from [Big-O in everyday code](/learn/cs-for-working-devs/big-o/big-o-in-everyday-code): any one append might be slow, but a long run of them is cheap per append.
+
+Real runtimes grow by smaller factors than 2 (about 1.125 in CPython and 1.5 in V8). With a factor f, the copies come to about n / (f − 1): about 8 per element at 1.125, against about 1 at 2. That's the trade for less unused memory. Any constant factor gives the same amortized O(1). Growing by a fixed amount instead, like 10 more slots each time, doesn't: the copies would add up to O(n²).
+
+Since appending is already cheap, preallocating rarely matters. In Python, `[None] * n` reserves the block once. In JavaScript, prefer `push`, or a typed array like `new Float64Array(n)` for numbers: `new Array(n)` creates an array full of holes, which engines optimize less well. Either way, the saving is a constant factor, not a change in Big-O.
+
+## Check your understanding
+
+<Quiz title="Arrays and dynamic arrays">
+  <Question id="why-index-fast">
+    Why can an array read `items[500000]` as fast as `items[5]`?
+    <Option>Arrays keep a separate index of where each element is</Option>
+    <Option correct>The element's address is the start address plus the index times the element size</Option>
+    <Option>The processor caches the whole array</Option>
+    <Explanation>Contiguous, same-sized elements mean the address is one calculation away, whatever the index.</Explanation>
+  </Question>
+
+  <Question id="front-insert">
+    A loop builds a list of n items by inserting each new item at the front. What's the total cost?
+    <Option>O(n)</Option>
+    <Option>O(n log n)</Option>
+    <Option correct>O(n²)</Option>
+    <Explanation>Each insert at the front moves every element already there: 0 + 1 + … + (n − 1), about n²/2 moves.</Explanation>
+  </Question>
+
+  <Question id="growth-factor">
+    A dynamic array grows by adding 100 slots each time it's full, instead of doubling. What does appending n items cost in total?
+    <Option>O(n)</Option>
+    <Option correct>O(n²)</Option>
+    <Option>O(n log n)</Option>
+    <Explanation>It's full every 100 appends, and each time it copies everything so far: about n²/200 copies in total. Only growing by a constant factor keeps appends amortized O(1).</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="shift-elements">
+
+Write two functions that do what `insert` and `pop(index)` do in Python (`splice` in JavaScript), by moving elements yourself. Don't call `insert`, `pop(index)` or `splice`; adding or removing at the end with `append`/`push` and `pop()` is fine. Each function returns how many elements it moved.
+
+- `insert_at(items, index, value)` in Python, or `insertAt(items, index, value)` in JavaScript, puts `value` at `index`, moving every element from `index` onwards one place right. Start by adding a placeholder to the end, to make room.
+- `remove_at(items, index)` in Python, or `removeAt(items, index)` in JavaScript, removes the element at `index`, moving every element after it one place left, then removes the last slot.
+
+Both change the list they're given. `index` is always valid: from 0 to the length for `insert_at`, and from 0 to the length minus 1 for `remove_at`.
+
+```python starter
+def insert_at(items, index, value):
+    pass
+
+def remove_at(items, index):
+    pass
+```
+```python test insert_at puts the value in place
+items = [1, 2, 3]
+insert_at(items, 1, 9)
+assert_equal(items, [1, 9, 2, 3])
+items = [1, 2, 3]
+insert_at(items, 0, 9)
+assert_equal(items, [9, 1, 2, 3])
+items = [1, 2, 3]
+insert_at(items, 3, 9)
+assert_equal(items, [1, 2, 3, 9])
+items = []
+insert_at(items, 0, 9)
+assert_equal(items, [9])
+```
+```python test insert_at counts the moves
+assert_equal(insert_at([1, 2, 3], 0, 9), 3)
+assert_equal(insert_at([1, 2, 3], 1, 9), 2)
+assert_equal(insert_at([1, 2, 3], 3, 9), 0)
+```
+```python test remove_at takes the element out
+items = [1, 2, 3, 4]
+remove_at(items, 1)
+assert_equal(items, [1, 3, 4])
+items = [1, 2, 3, 4]
+remove_at(items, 0)
+assert_equal(items, [2, 3, 4])
+items = [1, 2, 3, 4]
+remove_at(items, 3)
+assert_equal(items, [1, 2, 3])
+```
+```python test remove_at counts the moves
+assert_equal(remove_at([1, 2, 3, 4], 0), 3)
+assert_equal(remove_at([1, 2, 3, 4], 2), 1)
+assert_equal(remove_at([1, 2, 3, 4], 3), 0)
+```
+```js starter
+function insertAt(items, index, value) {
+}
+
+function removeAt(items, index) {
+}
+```
+```js test insertAt puts the value in place
+let items = [1, 2, 3];
+insertAt(items, 1, 9);
+assertEqual(items, [1, 9, 2, 3]);
+items = [1, 2, 3];
+insertAt(items, 0, 9);
+assertEqual(items, [9, 1, 2, 3]);
+items = [1, 2, 3];
+insertAt(items, 3, 9);
+assertEqual(items, [1, 2, 3, 9]);
+items = [];
+insertAt(items, 0, 9);
+assertEqual(items, [9]);
+```
+```js test insertAt counts the moves
+assertEqual(insertAt([1, 2, 3], 0, 9), 3);
+assertEqual(insertAt([1, 2, 3], 1, 9), 2);
+assertEqual(insertAt([1, 2, 3], 3, 9), 0);
+```
+```js test removeAt takes the element out
+let items = [1, 2, 3, 4];
+removeAt(items, 1);
+assertEqual(items, [1, 3, 4]);
+items = [1, 2, 3, 4];
+removeAt(items, 0);
+assertEqual(items, [2, 3, 4]);
+items = [1, 2, 3, 4];
+removeAt(items, 3);
+assertEqual(items, [1, 2, 3]);
+```
+```js test removeAt counts the moves
+assertEqual(removeAt([1, 2, 3, 4], 0), 3);
+assertEqual(removeAt([1, 2, 3, 4], 2), 1);
+assertEqual(removeAt([1, 2, 3, 4], 3), 0);
+```
+
+<Hint>For `insert_at`, loop from the last index down to `index + 1`, copying each element from the slot to its left. Going backwards means you never overwrite an element before you've moved it.</Hint>
+
+<Hint>For `remove_at`, loop forwards from `index` to the second-to-last slot, copying each element from the slot to its right. Then remove the last slot with `pop()`.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- An array stores its elements contiguously, so `items[i]` is one address calculation: O(1).
+- Reading an array in order is cache-friendly, because each fetch from memory brings in the next few elements too. This works best when the array holds the values themselves, not references to them.
+- Inserting or removing anywhere but the end moves every later element: O(n). In a loop, that's O(n²).
+- A dynamic array keeps spare capacity, and when it runs out, copies everything into a block a constant factor bigger. That makes append amortized O(1).
+- Preallocating saves the copies, but only by a constant factor: appends are already amortized O(1).

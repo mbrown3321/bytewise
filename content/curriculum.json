@@ -237,6 +237,20 @@
               "file": "cs-for-working-devs/big-o/big-o-in-everyday-code.mdx"
             }
           ]
+        },
+        {
+          "slug": "arrays-and-linked-lists",
+          "title": "Arrays and linked lists",
+          "description": "Know what your lists cost: how arrays and linked lists sit in memory, and when each one is the right choice.",
+          "lessons": [
+            {
+              "slug": "arrays-and-dynamic-arrays",
+              "title": "Arrays and dynamic arrays in memory",
+              "summary": "See how arrays sit in memory, why indexing is O(1) and inserting in the middle is O(n), and how dynamic arrays grow with amortized O(1) appends.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays.mdx"
+            }
+          ]
         }
       ]
     }
