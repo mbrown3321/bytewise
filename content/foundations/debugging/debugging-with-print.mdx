@@ -1,0 +1,316 @@
+The hardest bugs aren't the ones that crash. A program that stops with an error at least tells you where it stopped. A program that runs fine and prints the wrong answer tells you nothing. In this lesson you'll find bugs like that by printing what your program is doing, step by step.
+
+## A bug with no error
+
+This function should add up a list of prices. It runs without any error, but the answer is wrong:
+
+<CodeTabs>
+```python
+def total_price(prices):
+    total = 0
+    for price in prices:
+        total = price
+    return total
+
+print(total_price([4, 10, 6]))
+```
+```js
+function totalPrice(prices) {
+  let total = 0;
+  for (const price of prices) {
+    total = price;
+  }
+  return total;
+}
+
+console.log(totalPrice([4, 10, 6]));
+```
+</CodeTabs>
+
+```text
+6
+```
+
+The total should be 20. A bug like this, where the code runs but does the wrong thing, is called a **logic bug**. The language can't spot it, because every line is valid code. It just isn't the code you meant.
+
+You might spot this one by reading carefully. But in a longer program, staring at the code often doesn't help, because you read what you meant to write, not what's there. Instead, make the program show you what it's doing.
+
+## Print what's happening
+
+Add a print inside the loop, to show the values on each iteration. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def total_price(prices):
+    total = 0
+    for price in prices:
+        total = price
+        print(f"DEBUG price={price} total={total}")
+    return total
+
+print(total_price([4, 10, 6]))
+```
+```js
+function totalPrice(prices) {
+  let total = 0;
+  for (const price of prices) {
+    total = price;
+    console.log(`DEBUG price=${price} total=${total}`);
+  }
+  return total;
+}
+
+console.log(totalPrice([4, 10, 6]));
+```
+</CodeTabs>
+
+```text
+DEBUG price=4 total=4
+DEBUG price=10 total=10
+DEBUG price=6 total=6
+6
+```
+
+Now the bug is plain to see. After the second price, the total should be 14, but it's 10: it's being replaced by each price instead of growing. The line should be `total += price`.
+
+A few habits make debug prints more useful:
+
+- **Label every value.** A bare `10` in the output could be anything. `total=10` tells you exactly what you're looking at.
+- **Mark them as debug output**, with something like `DEBUG` at the start. Then you can tell them apart from the program's real output, and find them again to remove them.
+- **Print inside loops** to see how values change on each iteration, and at the start and end of a function to see what goes in and what comes out.
+
+## Check the types too
+
+Sometimes a value looks right but is the wrong type. This program asks for two numbers, but typing 4 and 5 gives a total of 45. Printing the values would show `4` and `5`, which look fine. Printing a type shows the problem:
+
+<CodeTabs>
+```python
+first = input("First number: ")
+second = input("Second number: ")
+print(f"DEBUG type of first: {type(first)}")
+print(f"Total: {first + second}")
+```
+```text python
+First number: 4
+Second number: 5
+DEBUG type of first: <class 'str'>
+Total: 45
+```
+```js
+let first = prompt("First number: ");
+let second = prompt("Second number: ");
+console.log(`DEBUG type of first: ${typeof first}`);
+console.log(`Total: ${first + second}`);
+```
+```text js
+First number: 4
+Second number: 5
+DEBUG type of first: string
+Total: 45
+```
+</CodeTabs>
+
+The values are strings, not numbers, so `+` joins them: `"4"` and `"5"` make `"45"`. As you saw in Getting input, the fix is to convert them first, with `float(...)` in Python or `Number(...)` in JavaScript.
+
+## Seeing invisible differences
+
+Some values are hard to read when printed plainly. A space at the end of a string, or an empty string, prints as nothing at all. This login check fails even though the name looks right:
+
+<CodeTabs>
+```python
+username = "ada "
+if username == "ada":
+    print("Welcome back!")
+else:
+    print(f"Unknown user: {username}")
+```
+```js
+let username = "ada ";
+if (username === "ada") {
+  console.log("Welcome back!");
+} else {
+  console.log(`Unknown user: ${username}`);
+}
+```
+</CodeTabs>
+
+```text
+Unknown user: ada 
+```
+
+The output looks like it says `ada`, but there's a space after it that you can't see. To see exactly what's in a value, print it with its quotes. Python's f-strings do that when you put `=` after the name: `f"{username=}"` prints the name, an equals sign, and the value as you'd write it in code. In JavaScript, put the variable in curly brackets, `{ username }` (short for `{ username: username }`), to print it as an object, which shows strings in quotes:
+
+<CodeTabs>
+```python
+username = "ada "
+print(f"DEBUG {username=}")
+```
+```text python
+DEBUG username='ada '
+```
+```js
+let username = "ada ";
+console.log("DEBUG", { username });
+```
+```text js
+DEBUG { username: "ada " }
+```
+</CodeTabs>
+
+Now the space inside the quotes is easy to spot. This works for the type bug above too: `first='4'` in Python, or `{ first: "4" }` in JavaScript, has quotes, so it's a string.
+
+## Narrowing it down
+
+In a longer program, you won't know where to put your prints. Print the values about halfway through. If they're already wrong, the bug is before that point; if they're right, it's after. Then do the same with that part, and keep going until you've found the line.
+
+## Clean up afterwards
+
+Once you've fixed the bug, remove your debug prints: search for `DEBUG` to find them. Left in, they clutter the output, confuse the people using the program, and can break anything that reads what it prints. Then run the program again to check the fix.
+
+## Check your understanding
+
+<Quiz title="Debugging with print">
+  <Question id="logic-bug">
+    A program runs with no errors, but prints the wrong answer. What kind of bug is that?
+    <Option>A syntax error</Option>
+    <Option correct>A logic bug</Option>
+    <Option>A name error</Option>
+    <Explanation>The code is all valid, so the language can't spot anything wrong. It just doesn't do what you meant: that's a logic bug.</Explanation>
+  </Question>
+
+  <Question id="looks-right">
+    A variable `x` prints as `7`, but `x + x` gives `77`. What should you print next?
+    <Option correct>The value's type</Option>
+    <Option>The value again</Option>
+    <Option>Nothing: the language has a bug</Option>
+    <Explanation>`7` and `"7"` print the same way. Printing the type shows that `x` is a string, so `+` joins the text instead of adding.</Explanation>
+  </Question>
+
+  <Question id="after-fixing">
+    You've found and fixed the bug. What should you do with your debug prints?
+    <Option>Leave them in, in case the bug comes back</Option>
+    <Option correct>Remove them, then run the program again to check the fix</Option>
+    <Option>Change them to say the bug is fixed</Option>
+    <Explanation>Debug prints clutter the real output and can break anything that checks it. Remove them, then run the program once more to check it works.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="find-the-logic-bugs">
+
+These three functions run without errors, but each gives the wrong answer. Add debug prints to find each bug, fix it, and then remove your debug prints. (The prints at the bottom can stay.)
+
+- `longest_word(words)` in Python, or `longestWord(words)` in JavaScript, should return the longest word in the list.
+- `count_matches(items, target)` in Python, or `countMatches(items, target)` in JavaScript, should return how many items are equal to `target`.
+- `average(numbers)` should return the average of the numbers.
+
+```python starter
+def longest_word(words):
+    longest = ""
+    for word in words:
+        if len(word) > len(longest):
+            longest = words
+    return longest
+
+def count_matches(items, target):
+    count = 0
+    for item in items:
+        count = 0
+        if item == target:
+            count += 1
+    return count
+
+def average(numbers):
+    total = 0
+    for number in numbers:
+        total += number
+        return total / len(numbers)
+
+print(longest_word(["hi", "hello", "hey"]))
+print(count_matches(["a", "b", "a", "a"], "a"))
+print(average([2, 4, 6]))
+```
+```python test longest_word finds the longest word
+assert_equal(longest_word(["hi", "hello", "hey"]), "hello")
+assert_equal(longest_word(["banana", "fig"]), "banana")
+assert_equal(longest_word(["one"]), "one")
+```
+```python test count_matches counts every match
+assert_equal(count_matches(["a", "b", "a", "a"], "a"), 3)
+assert_equal(count_matches([1, 2, 3], 2), 1)
+assert_equal(count_matches([1, 2, 3], 5), 0)
+```
+```python test average divides the whole total
+assert_equal(average([2, 4, 6]), 4)
+assert_equal(average([10]), 10)
+assert_equal(average([1, 2]), 1.5)
+```
+```js starter
+function longestWord(words) {
+  let longest = "";
+  for (const word of words) {
+    if (word.length > longest.length) {
+      longest = words;
+    }
+  }
+  return longest;
+}
+
+function countMatches(items, target) {
+  let count = 0;
+  for (const item of items) {
+    count = 0;
+    if (item === target) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function average(numbers) {
+  let total = 0;
+  for (const number of numbers) {
+    total += number;
+    return total / numbers.length;
+  }
+}
+
+console.log(longestWord(["hi", "hello", "hey"]));
+console.log(countMatches(["a", "b", "a", "a"], "a"));
+console.log(average([2, 4, 6]));
+```
+```js test longestWord finds the longest word
+assertEqual(longestWord(["hi", "hello", "hey"]), "hello");
+assertEqual(longestWord(["banana", "fig"]), "banana");
+assertEqual(longestWord(["one"]), "one");
+```
+```js test countMatches counts every match
+assertEqual(countMatches(["a", "b", "a", "a"], "a"), 3);
+assertEqual(countMatches([1, 2, 3], 2), 1);
+assertEqual(countMatches([1, 2, 3], 5), 0);
+```
+```js test average divides the whole total
+assertEqual(average([2, 4, 6]), 4);
+assertEqual(average([10]), 10);
+assertEqual(average([1, 2]), 1.5);
+```
+
+<Hint>In `longest_word` (or `longestWord`), print `longest` each time it changes. Is it a word?</Hint>
+
+<Hint>In `count_matches` (or `countMatches`), print `count` inside the loop. Does it go up each time there's a match?</Hint>
+
+<Hint>In `average`, print `total` inside the loop. How many times does the loop run before the function returns?</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **logic bug** makes a program give the wrong answer without any error.
+- To find one, print values while the program runs: inside loops, and where functions start and end. Label each value, and mark debug output with something like `DEBUG`.
+- When a value looks right but behaves wrongly, print its type: `type(x)` in Python, or `typeof x` in JavaScript.
+- To see exactly what's in a string, print it with quotes: `f"{x=}"` in Python, or `{ x }` in JavaScript.
+- To narrow a bug down, print halfway through, and keep halving the part that's wrong.
+- Remove debug prints once the bug is fixed, and run the program again to check.
+
+In the next lesson, you'll write checks that test your code for you, so you don't have to read the output yourself.

@@ -185,6 +185,13 @@
               "summary": "Read an error message from top to bottom, and recognize the errors you'll meet most often.",
               "minutes": 13,
               "file": "foundations/debugging/reading-tracebacks.mdx"
+            },
+            {
+              "slug": "debugging-with-print",
+              "title": "Debugging with print",
+              "summary": "Find bugs that don't cause errors by printing values and types as your program runs.",
+              "minutes": 12,
+              "file": "foundations/debugging/debugging-with-print.mdx"
             }
           ]
         }
