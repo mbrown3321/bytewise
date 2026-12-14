@@ -51,6 +51,8 @@ export const profileSchema = z.object({
     .string()
     .refine((name) => name === "" || isTimezone(name), "Choose a timezone.")
     .transform((name) => name || null),
+  // A checked checkbox submits "on"; the action reads an unchecked one as "".
+  leaderboard_opt_in: z.enum(["on", ""]).transform((opt_in) => opt_in === "on"),
 });
 
 export type ProfileFields = keyof z.input<typeof profileSchema>;
@@ -71,12 +73,14 @@ export function toFormValues(profile: {
   display_name: string | null;
   preferred_language: string | null;
   timezone: string | null;
+  leaderboard_opt_in: boolean;
 }): Record<ProfileFields, string> {
   return {
     username: profile.username,
     display_name: profile.display_name ?? "",
     preferred_language: profile.preferred_language ?? "",
     timezone: profile.timezone ?? "",
+    leaderboard_opt_in: profile.leaderboard_opt_in ? "on" : "",
   };
 }
 

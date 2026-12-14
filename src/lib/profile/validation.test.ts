@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isTimezone, profileSchema, usernameSchema } from "./validation";
+import {
+  isTimezone,
+  profileSchema,
+  toFormValues,
+  usernameSchema,
+} from "./validation";
 
 describe("usernameSchema", () => {
   it.each(["abc", "matthew-4821", "a1-b2-c3", "x".repeat(30)])(
@@ -34,12 +39,14 @@ describe("profileSchema", () => {
         display_name: "   ",
         preferred_language: "",
         timezone: "",
+        leaderboard_opt_in: "",
       }),
     ).toEqual({
       username: "abc",
       display_name: null,
       preferred_language: null,
       timezone: null,
+      leaderboard_opt_in: false,
     });
   });
 
@@ -50,12 +57,14 @@ describe("profileSchema", () => {
         display_name: " Ada ",
         preferred_language: "javascript",
         timezone: "America/Chicago",
+        leaderboard_opt_in: "on",
       }),
     ).toEqual({
       username: "abc",
       display_name: "Ada",
       preferred_language: "javascript",
       timezone: "America/Chicago",
+      leaderboard_opt_in: true,
     });
   });
 
@@ -65,12 +74,25 @@ describe("profileSchema", () => {
       display_name: "x".repeat(51),
       preferred_language: "ruby",
       timezone: "Mars/Base",
+      leaderboard_opt_in: "",
     });
     expect(result.error?.issues.map((issue) => issue.message)).toEqual([
       "Use at most 50 characters.",
       "Choose a language.",
       "Choose a timezone.",
     ]);
+  });
+
+  it("rejects a leaderboard_opt_in a checkbox can't send", () => {
+    expect(
+      profileSchema.safeParse({
+        username: "abc",
+        display_name: "",
+        preferred_language: "",
+        timezone: "",
+        leaderboard_opt_in: "true",
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -83,4 +105,19 @@ it.each([
   [undefined, false],
 ])("isTimezone(%s) is %s", (name, valid) => {
   expect(isTimezone(name)).toBe(valid);
+});
+
+it.each([
+  [true, "on"],
+  [false, ""],
+])("toFormValues shows leaderboard_opt_in %s as %j", (optIn, checkbox) => {
+  expect(
+    toFormValues({
+      username: "abc",
+      display_name: null,
+      preferred_language: null,
+      timezone: null,
+      leaderboard_opt_in: optIn,
+    }).leaderboard_opt_in,
+  ).toBe(checkbox);
 });

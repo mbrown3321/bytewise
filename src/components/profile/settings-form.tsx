@@ -226,6 +226,24 @@ export function SettingsForm({
         </select>
       </Field>
 
+      <div className="space-y-1.5">
+        <label className="flex items-start gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            name="leaderboard_opt_in"
+            defaultChecked={values.leaderboard_opt_in === "on"}
+            // Remount so defaultChecked applies after each submission.
+            key={`leaderboard-${values.leaderboard_opt_in}`}
+            aria-describedby="leaderboard_opt_in-hint"
+            className="mt-0.5 accent-accent"
+          />
+          Show me on the weekly leaderboard
+        </label>
+        <p id="leaderboard_opt_in-hint" className="text-sm text-muted">
+          Everyone can see your username, display name, and weekly XP there.
+        </p>
+      </div>
+
       <Button type="submit" size="md" disabled={pending} className="w-full">
         {pending ? "Saving…" : "Save"}
       </Button>

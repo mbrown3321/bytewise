@@ -28,6 +28,8 @@ export async function updateProfile(
     display_name: String(formData.get("display_name") ?? ""),
     preferred_language: String(formData.get("preferred_language") ?? ""),
     timezone: String(formData.get("timezone") ?? ""),
+    // An unchecked checkbox isn't submitted.
+    leaderboard_opt_in: String(formData.get("leaderboard_opt_in") ?? ""),
   };
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) {

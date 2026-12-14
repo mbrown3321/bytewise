@@ -14,6 +14,7 @@ const initial = {
   display_name: "Ada",
   preferred_language: "",
   timezone: "Asia/Calcutta",
+  leaderboard_opt_in: "",
 };
 
 const timezones = ["UTC", "America/Chicago"];
@@ -47,6 +48,29 @@ it("fills in the current settings", () => {
   expect(screen.getByRole("combobox", { name: "Timezone" })).toHaveValue(
     "Asia/Calcutta",
   );
+});
+
+const leaderboardCheckbox = () =>
+  screen.getByRole("checkbox", { name: "Show me on the weekly leaderboard" });
+
+it("leaves the leaderboard off until the reader opts in", () => {
+  render(<SettingsForm initial={initial} timezones={timezones} />);
+  expect(leaderboardCheckbox()).not.toBeChecked();
+  expect(leaderboardCheckbox()).toHaveAttribute("name", "leaderboard_opt_in");
+  // Says what everyone will see.
+  expect(leaderboardCheckbox()).toHaveAccessibleDescription(
+    /username, display name, and weekly XP/,
+  );
+});
+
+it("shows the leaderboard opt-in once saved", () => {
+  render(
+    <SettingsForm
+      initial={{ ...initial, leaderboard_opt_in: "on" }}
+      timezones={timezones}
+    />,
+  );
+  expect(leaderboardCheckbox()).toBeChecked();
 });
 
 it("doesn't check the current username", async () => {
