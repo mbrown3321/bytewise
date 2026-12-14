@@ -199,6 +199,13 @@
               "summary": "Write checks that test your functions for you, and choose the edge cases where bugs hide.",
               "minutes": 12,
               "file": "foundations/debugging/checking-with-assert.mdx"
+            },
+            {
+              "slug": "a-debugging-process",
+              "title": "A debugging process",
+              "summary": "Fix any bug step by step: reproduce it, shrink it, fix it, and check the fix, and know when to ask for help.",
+              "minutes": 13,
+              "file": "foundations/debugging/a-debugging-process.mdx"
             }
           ]
         }

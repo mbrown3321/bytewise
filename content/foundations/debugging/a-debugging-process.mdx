@@ -1,0 +1,418 @@
+You now have three tools for finding bugs: reading error messages, printing values, and writing checks. What's left is knowing what to do with them when a bug turns up, especially one that doesn't make sense at first. In this lesson you'll follow a simple process that works for almost any bug: **reproduce**, **isolate**, **fix**, **verify**.
+
+## The bug report
+
+Here's a function that works out a product's average star rating. A rating of 0 means the customer didn't leave one, so it shouldn't count:
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    for rating in ratings:
+        total += rating
+    return total / len(ratings)
+
+print(average_rating([4, 5, 3]))
+```
+```text python
+4.0
+```
+```js
+function averageRating(ratings) {
+  let total = 0;
+  for (const rating of ratings) {
+    total += rating;
+  }
+  return total / ratings.length;
+}
+
+console.log(averageRating([4, 5, 3]));
+```
+```text js
+4
+```
+</CodeTabs>
+
+It looks fine: 4, 5 and 3 average to 4. But then someone reports that a product with great reviews shows an average below 3. The first step is to see the bug for yourself.
+
+## 1. Reproduce it
+
+You can't fix a bug you can't see, and you can't be sure you've fixed it unless you can see it go away. So start by finding an input that makes the bug happen every time. Here, it's the ratings of the product that was reported, which include some zeros.
+
+Write it as a check, with the answer it should give. The four real ratings, 4, 5, 3 and 5, average to 4.25:
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    for rating in ratings:
+        total += rating
+    return total / len(ratings)
+
+result = average_rating([4, 5, 0, 3, 0, 5])
+assert result == 4.25, f"expected 4.25, got {result}"
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 8, in <module>
+    assert result == 4.25, f"expected 4.25, got {result}"
+           ^^^^^^^^^^^^^^
+AssertionError: expected 4.25, got 2.8333333333333335
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function averageRating(ratings) {
+  let total = 0;
+  for (const rating of ratings) {
+    total += rating;
+  }
+  return total / ratings.length;
+}
+
+const result = averageRating([4, 5, 0, 3, 0, 5]);
+assert(result === 4.25, `expected 4.25, got ${result}`);
+```
+```text js
+/home/you/hello.js:3
+    throw new Error(message);
+    ^
+
+Error: expected 4.25, got 2.8333333333333335
+    at assert (/home/you/hello.js:3:11)
+    at Object.<anonymous> (/home/you/hello.js:16:1)
+```
+</CodeTabs>
+
+Now the bug happens every time you run the program, and you have a check that will pass once it's fixed. Including the result in the message shows what the wrong answer is, not just that it's wrong.
+
+## 2. Isolate it
+
+Next, narrow down where the bug is. A good first move is to **shrink the failing example**: make the input smaller and smaller, as long as the bug still happens. Does it need all six ratings? Try a few smaller inputs:
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    for rating in ratings:
+        total += rating
+    return total / len(ratings)
+
+print(average_rating([4, 5, 3, 5]))
+print(average_rating([5, 0]))
+print(average_rating([5]))
+```
+```text python
+4.25
+2.5
+5.0
+```
+```js
+function averageRating(ratings) {
+  let total = 0;
+  for (const rating of ratings) {
+    total += rating;
+  }
+  return total / ratings.length;
+}
+
+console.log(averageRating([4, 5, 3, 5]));
+console.log(averageRating([5, 0]));
+console.log(averageRating([5]));
+```
+```text js
+4.25
+2.5
+5
+```
+</CodeTabs>
+
+Without the zeros, the answer is right, and a single 0 is enough to break it: `[5, 0]` gives 2.5 instead of 5. An example that small you can work out in your head: the total is 5, divided by 2. It should be divided by 1, because only one rating counts. So the bug is in what the total is divided by: it counts every rating, zeros included.
+
+If the cause still isn't clear, add prints, as in Debugging with print, to see the values inside the function for your small example. In a longer program, shrink the code the same way: print halfway through to find which half the bug is in.
+
+## 3. Fix it
+
+Now change the code, and only what the bug needs. Count the real ratings as you go, and divide by that count instead:
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    count = 0
+    for rating in ratings:
+        if rating != 0:
+            total += rating
+            count += 1
+    return total / count
+
+print(average_rating([4, 5, 0, 3, 0, 5]))
+```
+```js
+function averageRating(ratings) {
+  let total = 0;
+  let count = 0;
+  for (const rating of ratings) {
+    if (rating !== 0) {
+      total += rating;
+      count += 1;
+    }
+  }
+  return total / count;
+}
+
+console.log(averageRating([4, 5, 0, 3, 0, 5]));
+```
+</CodeTabs>
+
+```text
+4.25
+```
+
+Resist the urge to tidy up or change other things at the same time. If something else breaks, you want to know which change did it.
+
+## 4. Verify it
+
+Finally, check that the fix works, and that it didn't break anything else. Run the check that failed, along with checks for the cases that worked before, and the edge cases. What if every rating is 0?
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    count = 0
+    for rating in ratings:
+        if rating != 0:
+            total += rating
+            count += 1
+    return total / count
+
+assert average_rating([4, 5, 0, 3, 0, 5]) == 4.25, "zeros don't count"
+assert average_rating([4, 5, 3]) == 4, "no zeros"
+assert average_rating([0, 0]) == 0, "no ratings at all"
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 12, in <module>
+    assert average_rating([0, 0]) == 0, "no ratings at all"
+           ~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/you/hello.py", line 8, in average_rating
+    return total / count
+           ~~~~~~^~~~~~~
+ZeroDivisionError: division by zero
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function averageRating(ratings) {
+  let total = 0;
+  let count = 0;
+  for (const rating of ratings) {
+    if (rating !== 0) {
+      total += rating;
+      count += 1;
+    }
+  }
+  return total / count;
+}
+
+assert(averageRating([4, 5, 0, 3, 0, 5]) === 4.25, "zeros don't count");
+assert(averageRating([4, 5, 3]) === 4, "no zeros");
+assert(averageRating([0, 0]) === 0, "no ratings at all");
+```
+```text js
+/home/you/hello.js:3
+    throw new Error(message);
+    ^
+
+Error: no ratings at all
+    at assert (/home/you/hello.js:3:11)
+    at Object.<anonymous> (/home/you/hello.js:21:1)
+```
+</CodeTabs>
+
+The fix created a new bug. With no real ratings, the count is 0, and dividing by 0 is an error in Python, and in JavaScript, 0 divided by 0 gives `NaN`. Before the fix, `[0, 0]` gave 0, which is a sensible answer for a product nobody has rated. So the fix needs one more step: if there are no ratings, return 0.
+
+<CodeTabs>
+```python
+def average_rating(ratings):
+    total = 0
+    count = 0
+    for rating in ratings:
+        if rating != 0:
+            total += rating
+            count += 1
+    if count == 0:
+        return 0
+    return total / count
+
+assert average_rating([4, 5, 0, 3, 0, 5]) == 4.25, "zeros don't count"
+assert average_rating([4, 5, 3]) == 4, "no zeros"
+assert average_rating([0, 0]) == 0, "no ratings at all"
+assert average_rating([]) == 0, "an empty list"
+print("All checks passed")
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function averageRating(ratings) {
+  let total = 0;
+  let count = 0;
+  for (const rating of ratings) {
+    if (rating !== 0) {
+      total += rating;
+      count += 1;
+    }
+  }
+  if (count === 0) {
+    return 0;
+  }
+  return total / count;
+}
+
+assert(averageRating([4, 5, 0, 3, 0, 5]) === 4.25, "zeros don't count");
+assert(averageRating([4, 5, 3]) === 4, "no zeros");
+assert(averageRating([0, 0]) === 0, "no ratings at all");
+assert(averageRating([]) === 0, "an empty list");
+console.log("All checks passed");
+```
+</CodeTabs>
+
+```text
+All checks passed
+```
+
+That's why verifying matters: a fix is a change, and any change can break something. Keep the checks, too. The one that reproduced the bug will catch it if it ever comes back.
+
+## Explain it to a duck
+
+Sometimes you stare at code for ages and can't see the problem. A surprisingly good trick is to explain the code out loud, line by line, to someone else, or even to a rubber duck on your desk. This is called **rubber duck debugging**.
+
+It works because explaining forces you to say what each line actually does, not what you meant it to do. Halfway through "and then this line adds the rating to the total, and then it divides by... oh", you often find the bug yourself. The duck doesn't need to understand a thing.
+
+## When to ask for help
+
+Getting stuck is normal, and asking for help is a skill, not a failure. A good rule: once you've tried the process above and made no progress for a while, ask, and make it easy for someone to help. Include:
+
+- **What you expected** to happen, and **what happened instead**.
+- The **full error message**, if there is one, not just the last line.
+- The **smallest example** that shows the bug. Shrinking it is often enough to solve the bug yourself, and if not, it makes the question much easier to answer.
+- **What you've already tried**, so nobody suggests it again.
+
+Taking a break helps too. A bug that seemed impossible at the end of the day is often obvious the next morning.
+
+## Check your understanding
+
+<Quiz title="A debugging process">
+  <Question id="first-step">
+    Someone tells you a program "sometimes gives the wrong total". What should you do first?
+    <Option>Start changing the code that calculates the total</Option>
+    <Option correct>Find an input that gives the wrong total every time</Option>
+    <Option>Add checks for every function in the program</Option>
+    <Explanation>Reproduce it first. Until you can make the bug happen, you can't tell what causes it, or whether a fix has worked.</Explanation>
+  </Question>
+
+  <Question id="why-shrink">
+    Why shrink a failing example down to the smallest input that still fails?
+    <Option>Small inputs make the program run faster</Option>
+    <Option correct>It shows which part of the input causes the bug, and is easier to work through by hand</Option>
+    <Option>The bug goes away with smaller inputs</Option>
+    <Explanation>Each time you remove something and the bug stays, you've ruled it out. What's left points to the cause, and a tiny example is easy to follow in your head.</Explanation>
+  </Question>
+
+  <Question id="why-verify">
+    You've fixed a bug, and the check that reproduced it now passes. What else should you do?
+    <Option>Nothing: the bug is fixed</Option>
+    <Option correct>Run the other checks too, including edge cases, to make sure the fix didn't break anything</Option>
+    <Option>Delete the check, since it passes now</Option>
+    <Explanation>A fix is a change, and changes can break other things, as the division by zero showed. Run all the checks, and keep the new one in case the bug comes back.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="count-words-bug">
+
+`count_words(text)` (`countWords(text)` in JavaScript) should return the number of words in a string, where words are separated by spaces. It works for simple sentences, but it's wrong for some others. Follow the process: find inputs that give the wrong answer, shrink them, work out the cause, fix it, and add checks that your fix works.
+
+```python starter
+def count_words(text):
+    spaces = 0
+    for character in text:
+        if character == " ":
+            spaces += 1
+    return spaces + 1
+
+print(count_words("the quick brown fox"))
+# Try other inputs here, and add checks for the ones that go wrong
+```
+```python test simple sentences
+assert_equal(count_words("the quick brown fox"), 4)
+assert_equal(count_words("hello"), 1)
+```
+```python test an empty string has no words
+assert_equal(count_words(""), 0)
+```
+```python test extra spaces don't make extra words
+assert_equal(count_words("hello  world"), 2)
+assert_equal(count_words(" hello world "), 2)
+assert_equal(count_words("   "), 0)
+assert_equal(count_words("a   b"), 2)
+```
+```js starter
+function countWords(text) {
+  let spaces = 0;
+  for (const character of text) {
+    if (character === " ") {
+      spaces += 1;
+    }
+  }
+  return spaces + 1;
+}
+
+console.log(countWords("the quick brown fox"));
+// Try other inputs here, and add checks for the ones that go wrong
+```
+```js test simple sentences
+assertEqual(countWords("the quick brown fox"), 4);
+assertEqual(countWords("hello"), 1);
+```
+```js test an empty string has no words
+assertEqual(countWords(""), 0);
+```
+```js test extra spaces don't make extra words
+assertEqual(countWords("hello  world"), 2);
+assertEqual(countWords(" hello world "), 2);
+assertEqual(countWords("   "), 0);
+assertEqual(countWords("a   b"), 2);
+```
+
+<Hint>Try `""`, `"a  b"` (two spaces) and `" a"`. Each is a small input that gives the wrong answer.</Hint>
+
+<Hint>Counting spaces doesn't work when spaces can be doubled. Count the places where a word starts instead: a character that isn't a space, coming right after a space or at the very start.</Hint>
+
+<Hint>Keep a variable that remembers whether the previous character was a space, starting as `True` (`true` in JavaScript). When you see a character that isn't a space and the previous one was, add 1 to the count.</Hint>
+
+</Exercise>
+
+## Recap
+
+- **Reproduce** the bug: find an input that shows it every time, and write it as a check.
+- **Isolate** it: shrink the failing example until it's as small as it can be, then use prints if you need to.
+- **Fix** it: change only what the bug needs.
+- **Verify** it: run all your checks, including edge cases, and keep the new one.
+- Explaining your code line by line, even to a rubber duck, often reveals the bug.
+- When you ask for help, say what you expected and what happened, and include the full error, the smallest example and what you've tried.
+
+That's the end of the Foundations track. You can now write programs that make decisions, repeat work, organize data and split into functions, and you know how to find and fix what goes wrong when they don't. When you're ready for more, the CS for Working Devs track looks at the ideas underneath, like how to tell whether code is fast.
