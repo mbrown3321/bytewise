@@ -7,9 +7,10 @@ cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" 2>/dev/null || exit
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
 branch=$(git branch --show-current)
-upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
-unpushed=""
-[ -n "$upstream" ] && unpushed=$(git log --oneline "$upstream..HEAD")
+# Commits on no remote branch, so a local branch that was never pushed
+# (and so has no upstream) still shows its commits. Capped, since a clone
+# with no remote branches would otherwise list its whole history.
+unpushed=$(git log --oneline -n 20 HEAD --not --remotes 2>/dev/null)
 changes=$(git status --short)
 
 context="Repo state at session start (branch: $branch)."
