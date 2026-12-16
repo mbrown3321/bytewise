@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/components/auth/user-menu";
 import { LEARN_PATH } from "@/lib/content/urls";
-import { navLinkClass, REPO_URL } from "@/lib/site";
+import { LEADERBOARD_PATH, navLinkClass, REPO_URL } from "@/lib/site";
 
 export function SiteHeader() {
   return (
@@ -26,6 +26,15 @@ export function SiteHeader() {
         >
           <Link href={LEARN_PATH} className={navLinkClass}>
             Tracks
+          </Link>
+          {/* Phones have no room for it next to the account links. There,
+              signed-in readers find it in the account menu, and everyone
+              in the footer. */}
+          <Link
+            href={LEADERBOARD_PATH}
+            className={`max-sm:hidden ${navLinkClass}`}
+          >
+            Leaderboard
           </Link>
           {/* The footer links to it too. */}
           <a href={REPO_URL} className={`max-sm:hidden ${navLinkClass}`}>

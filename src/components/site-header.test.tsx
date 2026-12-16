@@ -25,6 +25,13 @@ it("has a main navigation with a link to the tracks", () => {
   expect(link).toHaveAttribute("href", "/learn");
 });
 
+it("links to the weekly leaderboard", () => {
+  render(<SiteHeader />);
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  const link = within(nav).getByRole("link", { name: "Leaderboard" });
+  expect(link).toHaveAttribute("href", "/leaderboard");
+});
+
 it("links to sign in while the user menu loads", () => {
   render(<SiteHeader />);
   expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(

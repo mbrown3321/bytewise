@@ -8,7 +8,7 @@ import {
   getMyStreaks,
   getMyXp,
 } from "@/lib/profile/queries";
-import { navLinkClass } from "@/lib/site";
+import { LEADERBOARD_PATH, navLinkClass } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { AccountMenu } from "./account-menu";
 import { LogOutButton } from "./log-out-button";
@@ -51,6 +51,10 @@ export async function UserMenu() {
         )}
         <Link href="/dashboard" className={navLinkClass}>
           Dashboard
+        </Link>
+        {/* The header shows it on wider screens. */}
+        <Link href={LEADERBOARD_PATH} className={`sm:hidden ${navLinkClass}`}>
+          Leaderboard
         </Link>
         <Link href="/settings" className={navLinkClass}>
           Settings
