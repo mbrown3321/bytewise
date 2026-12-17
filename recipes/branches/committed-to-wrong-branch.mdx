@@ -1,0 +1,36 @@
+Use this when you've made commits on `main` that belong on a feature branch. It assumes you haven't pushed them yet.
+
+First commit or stash any work in progress: `git reset --hard` below throws away uncommitted changes.
+
+## Move them to a new branch
+
+```bash
+git branch new-feature
+git reset --hard HEAD~1
+git switch new-feature
+```
+
+1. `git branch new-feature` makes a branch that points at your latest commit, so the commit is safe there.
+2. `git reset --hard HEAD~1` moves `main` back one commit. Use `HEAD~2` for two commits, and so on.
+3. `git switch new-feature` moves you to the branch, where your commit is waiting.
+
+## Move them to a branch that already exists
+
+Copy the commit across with `git cherry-pick`, then remove it from `main`:
+
+```bash
+git switch feature
+git cherry-pick main
+git switch main
+git reset --hard HEAD~1
+```
+
+`git cherry-pick main` copies the latest commit on `main` onto `feature`. For several commits, give a range: `git cherry-pick main~3..main` copies the last three. If the copy has conflicts, fix them, `git add` the files, and run `git cherry-pick --continue`.
+
+## If you already pushed to main
+
+Don't reset `main`: others may have pulled the commits. Copy them to the right branch as above, then remove them from `main` with `git revert`, which adds new commits that undo them.
+
+## Changed your mind?
+
+`git reflog main` lists every commit `main` has pointed to, newest first. Find the one from before the reset and, on `main`, run `git reset --hard <hash>` to put it back. If you cherry-picked, the copy is still on the other branch too: remove it there the same way, with `git reset --hard HEAD~1` on that branch.

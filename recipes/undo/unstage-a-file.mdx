@@ -1,0 +1,30 @@
+Use this when `git add` picked up a file that shouldn't be in the next commit. Your changes to the file stay as they are; it just won't be committed.
+
+```bash
+git restore --staged notes.txt
+```
+
+```console
+$ git add .
+$ git restore --staged notes.txt
+$ git status
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   app.py
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   notes.txt
+```
+
+To unstage everything, use `git restore --staged .`.
+
+On git older than 2.23, which doesn't have `git restore`, use `git reset notes.txt`. It does the same thing.
+
+If the file should never be committed, such as a local settings file or a folder of build output, add it to `.gitignore` so `git add .` skips it.
+
+## Changed your mind?
+
+Stage it again with `git add notes.txt`.

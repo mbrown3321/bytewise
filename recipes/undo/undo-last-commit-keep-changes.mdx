@@ -1,0 +1,42 @@
+Use this when you've committed too soon: you forgot a change, included a file you didn't mean to, or want to rewrite the message and the contents together. Only do it if you haven't pushed the commit yet.
+
+## Keep the changes staged
+
+```bash
+git reset --soft HEAD~1
+```
+
+`HEAD~1` means "the commit before this one". The branch moves back one commit, and everything from the undone commit stays staged, ready to commit again:
+
+```console
+$ git reset --soft HEAD~1
+$ git status
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   app.py
+```
+
+## Keep the changes, but unstaged
+
+```bash
+git reset HEAD~1
+```
+
+Without `--soft`, the changes stay in your files but are no longer staged, so you can choose again what goes into the next commit with `git add`.
+
+To undo more than one commit, use a bigger number: `HEAD~3` undoes the last three.
+
+## If you already pushed it
+
+Don't reset a commit other people may have pulled: it rewrites history they already have. Make a new commit that reverses it with `git revert HEAD` instead.
+
+## Changed your mind?
+
+Right after the reset, `ORIG_HEAD` still points to the commit you undid. This puts it back, whichever way you reset, as long as you haven't committed since:
+
+```bash
+git reset ORIG_HEAD
+```
+
+If you have, find the commit in `git reflog` and reset to it the same way.

@@ -52,7 +52,7 @@ export function getTracks(root = CONTENT_ROOT): Track[] {
   return tracks;
 }
 
-function deepFreeze<T>(value: T): T {
+export function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object") {
     Object.values(value).forEach(deepFreeze);
     Object.freeze(value);
@@ -62,7 +62,7 @@ function deepFreeze<T>(value: T): T {
 
 function loadTracks(root: string): Track[] {
   const file = path.join(root, CURRICULUM_FILE);
-  const curriculum = parseCurriculum(file);
+  const curriculum = parseJsonFile(file, curriculumSchema);
   checkUniqueSlugs(file, curriculum.tracks);
   checkLessonFiles(root, file, curriculum.tracks);
 
@@ -118,7 +118,11 @@ export function readLessonSource(
   return fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8");
 }
 
-function parseCurriculum(file: string) {
+/** Reads a JSON file and validates it, naming the file in any error. */
+export function parseJsonFile<T extends z.ZodType>(
+  file: string,
+  schema: T,
+): z.output<T> {
   let raw: string;
   try {
     raw = fs.readFileSync(file, "utf8");
@@ -135,7 +139,7 @@ function parseCurriculum(file: string) {
   } catch (error) {
     throw new ContentError(file, `invalid JSON (${(error as Error).message})`);
   }
-  const result = curriculumSchema.safeParse(data);
+  const result = schema.safeParse(data);
   if (!result.success) {
     throw new ContentError(
       file,
@@ -161,7 +165,7 @@ function checkUniqueSlugs(file: string, tracks: TrackConfig[]) {
   }
 }
 
-function assertUnique(
+export function assertUnique(
   file: string,
   items: { slug: string }[],
   kind: string,
@@ -179,50 +183,65 @@ function assertUnique(
   }
 }
 
-/**
- * Every lesson's file must exist, hold only the lesson body, and be used
- * once; every .mdx file under content/ must belong to a lesson.
- */
+/** Every lesson's file must exist, hold only its body, and be used once. */
 function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
+  const entries = tracks.flatMap((track) =>
+    track.modules.flatMap((mod) =>
+      mod.lessons.map((lesson) => ({
+        name: `${track.slug}/${mod.slug}/${lesson.slug}`,
+        file: lesson.file,
+      })),
+    ),
+  );
+  checkMdxFiles(root, file, entries, "lesson");
+}
+
+/**
+ * Checks the .mdx bodies a config file (`file`, e.g. curriculum.json) lists:
+ * each must exist, hold no frontmatter, and be used by one entry, and every
+ * .mdx file under root must belong to an entry. `kind` names an entry
+ * ("lesson") in errors.
+ */
+export function checkMdxFiles(
+  root: string,
+  file: string,
+  entries: { name: string; file: string }[],
+  kind: string,
+) {
   // Matching against this list, not the filesystem, keeps lookups
   // case-sensitive on macOS too, so local runs agree with Linux CI.
   const mdxFiles = listMdxFiles(root);
   const onDisk = new Set(mdxFiles);
+  const configName = path.basename(file);
   const referenced = new Map<string, string>();
-  for (const track of tracks) {
-    for (const mod of track.modules) {
-      for (const lesson of mod.lessons) {
-        const where = `${track.slug}/${mod.slug}/${lesson.slug}`;
-        const other = referenced.get(lesson.file);
-        if (other) {
-          throw new ContentError(
-            file,
-            `lessons "${other}" and "${where}" both use ${lesson.file}`,
-          );
-        }
-        referenced.set(lesson.file, where);
 
-        if (!onDisk.has(lesson.file)) {
-          const match = mdxFiles.find(
-            (mdx) => mdx.toLowerCase() === lesson.file.toLowerCase(),
-          );
-          throw new ContentError(
-            file,
-            `lesson "${where}" points to ${lesson.file}, which doesn't exist` +
-              (match
-                ? ` (did you mean ${match}? names are case-sensitive)`
-                : ""),
-          );
-        }
-        const full = path.join(root, lesson.file);
-        // Allow a byte-order mark or blank lines before the opening fence.
-        if (/^\uFEFF?\s*---\r?\n/.test(fs.readFileSync(full, "utf8"))) {
-          throw new ContentError(
-            full,
-            "remove the frontmatter; lesson metadata belongs in curriculum.json",
-          );
-        }
-      }
+  for (const entry of entries) {
+    const other = referenced.get(entry.file);
+    if (other) {
+      throw new ContentError(
+        file,
+        `${kind}s "${other}" and "${entry.name}" both use ${entry.file}`,
+      );
+    }
+    referenced.set(entry.file, entry.name);
+
+    if (!onDisk.has(entry.file)) {
+      const match = mdxFiles.find(
+        (mdx) => mdx.toLowerCase() === entry.file.toLowerCase(),
+      );
+      throw new ContentError(
+        file,
+        `${kind} "${entry.name}" points to ${entry.file}, which doesn't exist` +
+          (match ? ` (did you mean ${match}? names are case-sensitive)` : ""),
+      );
+    }
+    const full = path.join(root, entry.file);
+    // Allow a byte-order mark or blank lines before the opening fence.
+    if (/^\uFEFF?\s*---\r?\n/.test(fs.readFileSync(full, "utf8"))) {
+      throw new ContentError(
+        full,
+        `remove the frontmatter; ${kind} metadata belongs in ${configName}`,
+      );
     }
   }
 
@@ -230,7 +249,7 @@ function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
     if (!referenced.has(mdx)) {
       throw new ContentError(
         path.join(root, mdx),
-        "not used by any lesson in curriculum.json",
+        `not used by any ${kind} in ${configName}`,
       );
     }
   }

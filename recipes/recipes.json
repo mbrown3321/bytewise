@@ -1,0 +1,40 @@
+{
+  "categories": [
+    {
+      "slug": "undo",
+      "title": "Undo",
+      "recipes": [
+        {
+          "slug": "undo-last-commit-keep-changes",
+          "title": "Undo my last commit but keep the changes",
+          "summary": "Take back a commit you haven't pushed yet, keeping its changes in your files so you can fix them and commit again.",
+          "safety": "rewrites-local-history",
+          "file": "undo/undo-last-commit-keep-changes.mdx",
+          "related": ["unstage-a-file", "committed-to-wrong-branch"]
+        },
+        {
+          "slug": "unstage-a-file",
+          "title": "Unstage a file I added by mistake",
+          "summary": "Take a file out of the next commit without losing the changes you made to it.",
+          "safety": "safe",
+          "file": "undo/unstage-a-file.mdx",
+          "related": ["undo-last-commit-keep-changes"]
+        }
+      ]
+    },
+    {
+      "slug": "branches",
+      "title": "Branches",
+      "recipes": [
+        {
+          "slug": "committed-to-wrong-branch",
+          "title": "I committed to the wrong branch",
+          "summary": "Move commits you made on main (or any branch) onto a new or existing branch where they belong.",
+          "safety": "rewrites-local-history",
+          "file": "branches/committed-to-wrong-branch.mdx",
+          "related": ["undo-last-commit-keep-changes"]
+        }
+      ]
+    }
+  ]
+}
