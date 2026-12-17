@@ -1,0 +1,307 @@
+Sooner or later, every programmer breaks something that used to work and can't remember what they changed. Maybe you deleted a function you needed, or a "quick fix" made things worse. Copying your folder to `project-final`, `project-final-2` and `project-really-final` gets messy fast. **Version control** solves this properly, and **git** is the version control tool almost every developer uses. In this lesson you'll learn the core loop you'll use every day: change files, check what changed, and save a snapshot.
+
+## What git does
+
+Git keeps a history of your project as a series of **commits**. A commit is a snapshot of every file in your project at one moment, with a message saying what changed and why. Once you've committed your work, you can always get back to it, however badly you break things later.
+
+That history gives you a few superpowers:
+
+- **Go back in time.** See exactly what your code looked like yesterday, or last month, and bring back anything you lost.
+- **See what changed.** Compare any two snapshots line by line, which is a great help when something stops working.
+- **Work with others.** Git combines changes from several people, and every commit records who made it.
+
+Git works on any kind of file, but it's built for text, like your Python and JavaScript programs.
+
+## Setting up git
+
+Git is a program you run in a terminal. Check whether it's installed by asking for its version:
+
+```bash
+git --version
+```
+
+If you see a version number, like `git version 2.50.1`, you're ready. If not, download it from [git-scm.com](https://git-scm.com/downloads) and install it.
+
+Every commit records who made it, so tell git your name and email once. The `--global` option saves them for every project on your computer. The last line names each new project's first branch `main`, the usual name today (you'll see what branches are later):
+
+```bash
+git config --global user.name "Sam Rivera"
+git config --global user.email "sam@example.com"
+git config --global init.defaultBranch main
+```
+
+## Creating a repository
+
+A **repository** (or **repo**) is a project folder that git is tracking. To make one, go into your project folder and run `git init`. Here, the project is a recipe box with two files, `README.md` and `recipes.txt`:
+
+```console
+$ cd recipe-box
+$ git init
+Initialized empty Git repository in /home/sam/recipe-box/.git/
+```
+
+Git stores the history in a hidden folder called `.git`, inside your project. You'll never edit it yourself, but don't delete it: it _is_ your history.
+
+Run `git init` once per project, in its top folder. Every git command you run from inside that folder then works on that repository.
+
+## Checking the status
+
+The command you'll use most is `git status`. It tells you what's changed since your last commit, and often suggests what to do next:
+
+```console
+$ git status
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	README.md
+	recipes.txt
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+**Untracked** files are files git has never saved. Git won't track a file until you tell it to. Ignore the line about `main` for now: it's the name of your **branch**. Branches let you try out an idea without risking the code that already works, and you'll meet them in a later lesson.
+
+## Staging and committing
+
+Saving a snapshot takes two steps:
+
+1. **`git add`** puts changes in the **staging area**, the list of changes that will go in the next commit.
+2. **`git commit`** saves everything in the staging area as a new commit.
+
+So your work moves through three places:
+
+```text
+working directory  --git add-->  staging area  --git commit-->  repository
+(files you edit)                 (the next commit)               (saved history)
+```
+
+Why two steps? Staging lets you choose what goes in each commit. If you fixed a bug and also started on a new feature, you can commit the fix on its own, with its own message, and keep working on the feature.
+
+Stage the README, and check the status again:
+
+```console
+$ git add README.md
+$ git status
+On branch main
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached <file>..." to unstage)
+	new file:   README.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	recipes.txt
+```
+
+`README.md` is now staged ("to be committed"), and `recipes.txt` isn't. Stage it too, then commit both. The `-m` option gives the commit its message:
+
+```console
+$ git add recipes.txt
+$ git commit -m "Add README and recipe list"
+[main (root-commit) 02d03ff] Add README and recipe list
+ 2 files changed, 5 insertions(+)
+ create mode 100644 README.md
+ create mode 100644 recipes.txt
+```
+
+That's your first commit. `02d03ff` is the start of its **hash**, a unique ID that git works out from the commit's contents. Yours will be different.
+
+You can add several files at once by listing them, `git add README.md recipes.txt`, or add every change in the folder with `git add .` (the `.` means "this folder"). It's quick, but run `git status` first so you don't commit something by accident.
+
+If you leave out `-m`, git opens a text editor for you to write the message in. That's useful for longer messages, but `-m` is all you need for now.
+
+## Writing good commit messages
+
+Six months from now, your commit messages are how you'll find the change you're looking for. Compare these two histories:
+
+```text
+Fix crash when the recipe list is empty
+Add search by ingredient
+Show recipes in alphabetical order
+```
+
+```text
+stuff
+fixes
+more changes
+```
+
+The first tells a story. The second tells you nothing. A good message:
+
+- **Says what the commit does**, in a few words: "Add search by ingredient", not "Changes".
+- **Is written as a command**, as if finishing the sentence "This commit will...". That's the convention git itself uses.
+- **Covers one change.** If your message needs "and" to join two unrelated things, it should probably be two commits.
+
+## Seeing what changed
+
+Now add a recipe to `recipes.txt` and save the file. `git status` shows that it's changed, but not how:
+
+```console
+$ git status
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   recipes.txt
+
+no changes added to commit (use "git add" and/or "git commit -a")
+```
+
+To see the changes themselves, use `git diff`:
+
+```console
+$ git diff
+diff --git a/recipes.txt b/recipes.txt
+index 6b80f9f..d4274f8 100644
+--- a/recipes.txt
++++ b/recipes.txt
+@@ -1,2 +1,3 @@
+ Pancakes
+ Omelette
++Tomato soup
+```
+
+The top lines name the file. After them, each line starting with `+` was added, each line starting with `-` was removed, and lines starting with a space haven't changed: they're there to show where the change is. Here, one line was added: `Tomato soup`.
+
+`git diff` shows only changes you **haven't staged** yet. Once you run `git add recipes.txt`, `git diff` shows nothing, and you need `git diff --staged` to see what's about to be committed. It prints the same diff as above.
+
+Checking `git diff --staged` before you commit is a great habit. It's your last chance to spot a stray print you added while debugging.
+
+```console
+$ git add recipes.txt
+$ git commit -m "Add tomato soup"
+[main 3fb8a19] Add tomato soup
+ 1 file changed, 1 insertion(+)
+```
+
+## Looking at the history
+
+`git log` lists your commits, newest first:
+
+```console
+$ git log
+commit 3fb8a19e6050030fb70e392d5b8f3db1c68544f2 (HEAD -> main)
+Author: Sam Rivera <sam@example.com>
+Date:   Thu Dec 17 13:21:40 2026 -0600
+
+    Add tomato soup
+
+commit 02d03ffb851a6ceb73316a5d46e8d1a61a1f1214
+Author: Sam Rivera <sam@example.com>
+Date:   Thu Dec 17 13:08:58 2026 -0600
+
+    Add README and recipe list
+```
+
+Each commit shows its full hash, who made it, when, and its message. When the history gets long, `--oneline` gives one short line per commit:
+
+```console
+$ git log --oneline
+3fb8a19 (HEAD -> main) Add tomato soup
+02d03ff Add README and recipe list
+```
+
+If the log is longer than your screen, git shows it a page at a time. Use the arrow keys or Space to scroll, and press `q` to quit.
+
+## Ignoring files
+
+Some files should never be committed: files your tools generate, like Python's `__pycache__` folders or JavaScript's `node_modules`, and secrets, like a `.env` file with passwords or keys. Git doesn't know that, so it lists them as untracked:
+
+```console
+$ git status
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.env
+	__pycache__/
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+To tell git to ignore them, create a file named `.gitignore` in the top folder of your project, and list one name or pattern per line. A name ending in `/` matches a folder:
+
+```text
+.env
+__pycache__/
+node_modules/
+```
+
+Now `git status` lists only the new `.gitignore` file as untracked. Commit it, so the rules are saved with the project.
+
+`.gitignore` only affects files git isn't tracking yet. If you've already committed a password, adding the file to `.gitignore` doesn't remove it from the history, so treat that password as public and change it.
+
+## The everyday loop
+
+Most of the time, using git means repeating the same few steps:
+
+```bash
+git status                  # What's changed?
+git diff                    # How exactly?
+git add recipes.txt         # Stage the changes for the next commit
+git diff --staged           # Check what you're about to commit
+git commit -m "Add a dessert section"
+```
+
+Commit whenever you reach a point you'd be sad to lose: a function works, a bug is fixed, a test passes. Small, frequent commits are easier to describe, easier to understand later, and easier to undo.
+
+## Check your understanding
+
+<Quiz title="Git better: saving your work with commits">
+  <Question id="what-is-a-commit">
+    What is a commit?
+    <Option>A backup copy of only the files you changed</Option>
+    <Option correct>A saved snapshot of the project, with a message describing the change</Option>
+    <Option>A list of files that git should ignore</Option>
+    <Explanation>A commit records the whole project as it was at that moment, along with who made it, when, and a message saying what changed.</Explanation>
+  </Question>
+
+  <Question id="staging-area">
+    You've changed `app.py` and `notes.txt`, then run `git add app.py`. What happens when you run `git commit -m "Fix total"`?
+    <Option>Both files are committed</Option>
+    <Option correct>Only the changes to `app.py` are committed</Option>
+    <Option>Nothing: you need to add every changed file first</Option>
+    <Explanation>A commit saves what's in the staging area. `notes.txt` wasn't staged, so its changes stay in your working directory, ready for a later commit.</Explanation>
+  </Question>
+
+  <Question id="diff-staged">
+    You've staged your changes, but `git diff` shows nothing. How do you see what you're about to commit?
+    <Option>`git log`</Option>
+    <Option>`git status`</Option>
+    <Option correct>`git diff --staged`</Option>
+    <Explanation>`git diff` shows changes you haven't staged yet. `git diff --staged` shows the staged changes: exactly what the next commit will contain. `git status` lists the changed files, but not the changes themselves.</Explanation>
+  </Question>
+
+  <Question id="good-message">
+    Which is the best commit message?
+    <Option>`updates`</Option>
+    <Option>`Changed some files in the recipe code`</Option>
+    <Option correct>`Sort recipes by name`</Option>
+    <Explanation>A good message says what the commit does in a few words, written as a command. "updates" and "Changed some files" would describe almost any commit.</Explanation>
+  </Question>
+
+  <Question id="gitignore">
+    Which files belong in `.gitignore`?
+    <Option correct>`.env`, a file of passwords and API keys</Option>
+    <Option correct>`node_modules/`, the packages npm downloads</Option>
+    <Option>`README.md`, which describes the project</Option>
+    <Option correct>`__pycache__/`, the files Python generates as it runs</Option>
+    <Explanation>Ignore secrets, which shouldn't be shared, and generated files, which your tools can recreate. The README is part of the project, so commit it.</Explanation>
+  </Question>
+</Quiz>
+
+## Recap
+
+- **Git** records your project's history as **commits**: snapshots with a message, an author, a date and a unique hash.
+- `git init` turns a folder into a **repository**. The history lives in its hidden `.git` folder.
+- Changes move from your **working directory**, to the **staging area** with `git add`, to the history with `git commit -m "message"`.
+- `git status` shows what's changed, `git diff` shows unstaged changes line by line, and `git diff --staged` shows what you're about to commit.
+- `git log` (or `git log --oneline`) shows the history, newest first.
+- Good commit messages are short, describe one change, and read like a command: "Add search by ingredient".
+- List generated files and secrets in `.gitignore` so they never get committed.
+
+That's the end of the Foundations track. You can now write programs that make decisions, repeat work, organize data and split into functions, find and fix what goes wrong, and keep every working version safe with git. When you're ready for more, the CS for Working Devs track looks at the ideas underneath, like how to tell whether code is fast.
