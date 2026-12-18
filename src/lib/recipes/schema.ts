@@ -14,6 +14,7 @@ import {
 export const SAFETY_LEVELS = [
   "safe",
   "rewrites-local-history",
+  "discards-uncommitted-work",
   "rewrites-shared-history",
 ] as const;
 

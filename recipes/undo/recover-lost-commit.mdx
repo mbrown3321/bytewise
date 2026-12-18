@@ -1,0 +1,40 @@
+Use this when commits seem to have vanished: after a `git reset --hard`, a rebase that went wrong, or deleting a branch. They usually still exist. Git keeps a log of everywhere your branches and `HEAD` have pointed, called the **reflog**:
+
+```console
+$ git reflog
+9d0e1f2 HEAD@{0}: reset: moving to HEAD~2
+c3b4a5d HEAD@{1}: commit: Add the search box
+7a8b9c0 HEAD@{2}: commit: Add the results list
+9d0e1f2 HEAD@{3}: checkout: moving from main to feature
+```
+
+Each line is a place `HEAD` was, newest first. Here the reset threw away two commits, and `c3b4a5d` is the latest of them.
+
+## Get the commits back
+
+The safest move is to put a new branch on the lost commit, so nothing else changes:
+
+```bash
+git branch rescued c3b4a5d
+```
+
+Look around with `git log rescued`, then merge it or cherry-pick what you need. To move your current branch back there instead, run `git reset --hard c3b4a5d`, after committing or stashing any changes you have now.
+
+## A deleted branch
+
+When you delete a branch, git prints the commit it pointed to:
+
+```console
+$ git branch -D feature
+Deleted branch feature (was c3b4a5d).
+```
+
+Make it again with `git branch feature c3b4a5d`. If that message has scrolled away, `git reflog` has the hash: look for the last commit you made on the branch.
+
+## Limits
+
+The reflog is local to your clone, and git deletes old entries eventually (unreachable commits after 30 days, by default). Changes you never committed aren't in it.
+
+## Changed your mind?
+
+Delete the rescue branch with `git branch -D rescued`. The commits go back to being unreachable, as they were.

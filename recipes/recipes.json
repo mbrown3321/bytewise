@@ -11,7 +11,27 @@
           "safety": "rewrites-local-history",
           "file": "undo/undo-last-commit-keep-changes.mdx",
           "lessons": ["foundations/version-control/saving-work-with-commits"],
-          "related": ["unstage-a-file", "committed-to-wrong-branch"]
+          "related": [
+            "revert-pushed-commit",
+            "unstage-a-file",
+            "committed-to-wrong-branch"
+          ]
+        },
+        {
+          "slug": "discard-all-local-changes",
+          "title": "Throw away all my local changes",
+          "summary": "Put every file back the way it was at the last commit, and delete new files you haven't committed.",
+          "safety": "discards-uncommitted-work",
+          "file": "undo/discard-all-local-changes.mdx",
+          "related": ["discard-changes-to-one-file", "match-remote-exactly"]
+        },
+        {
+          "slug": "discard-changes-to-one-file",
+          "title": "Discard changes to one file",
+          "summary": "Put a single file back the way it was at the last commit, or at any older one.",
+          "safety": "discards-uncommitted-work",
+          "file": "undo/discard-changes-to-one-file.mdx",
+          "related": ["discard-all-local-changes", "unstage-a-file"]
         },
         {
           "slug": "unstage-a-file",
@@ -20,7 +40,71 @@
           "safety": "safe",
           "file": "undo/unstage-a-file.mdx",
           "lessons": ["foundations/version-control/saving-work-with-commits"],
-          "related": ["undo-last-commit-keep-changes"]
+          "related": ["undo-last-commit-keep-changes", "stop-tracking-file"]
+        },
+        {
+          "slug": "revert-pushed-commit",
+          "title": "Undo a commit that's already pushed",
+          "summary": "Add a new commit that reverses an old one, without rewriting history other people already have.",
+          "safety": "safe",
+          "file": "undo/revert-pushed-commit.mdx",
+          "related": ["undo-last-commit-keep-changes", "resolve-merge-conflict"]
+        },
+        {
+          "slug": "recover-lost-commit",
+          "title": "Get back a commit or branch I lost",
+          "summary": "Find commits that disappeared after a reset, a rebase or deleting a branch, using the reflog.",
+          "safety": "safe",
+          "file": "undo/recover-lost-commit.mdx",
+          "related": ["delete-branch", "match-remote-exactly"]
+        }
+      ]
+    },
+    {
+      "slug": "fix-commits",
+      "title": "Fix commits",
+      "recipes": [
+        {
+          "slug": "change-last-commit-message",
+          "title": "Change the message of my last commit",
+          "summary": "Fix a typo or add detail to a commit message before you push, or reword an older commit.",
+          "safety": "rewrites-local-history",
+          "file": "fix-commits/change-last-commit-message.mdx",
+          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "related": [
+            "add-file-to-last-commit",
+            "squash-commits",
+            "push-rejected"
+          ]
+        },
+        {
+          "slug": "add-file-to-last-commit",
+          "title": "Add a forgotten file to my last commit",
+          "summary": "Put a missing file or change into the commit you just made, or take one out.",
+          "safety": "rewrites-local-history",
+          "file": "fix-commits/add-file-to-last-commit.mdx",
+          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "related": [
+            "change-last-commit-message",
+            "undo-last-commit-keep-changes"
+          ]
+        },
+        {
+          "slug": "squash-commits",
+          "title": "Combine my last few commits into one",
+          "summary": "Squash work-in-progress commits into one clean commit before you share a branch.",
+          "safety": "rewrites-local-history",
+          "file": "fix-commits/squash-commits.mdx",
+          "related": ["change-last-commit-message", "update-branch-with-main"]
+        },
+        {
+          "slug": "stop-tracking-file",
+          "title": "Remove a file from git but keep it on disk",
+          "summary": "Stop tracking a file you committed by mistake, like a .env file or build output, and ignore it from now on.",
+          "safety": "safe",
+          "file": "fix-commits/stop-tracking-file.mdx",
+          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "related": ["unstage-a-file", "add-file-to-last-commit"]
         }
       ]
     },
@@ -34,7 +118,100 @@
           "summary": "Move commits you made on main (or any branch) onto a new or existing branch where they belong.",
           "safety": "rewrites-local-history",
           "file": "branches/committed-to-wrong-branch.mdx",
-          "related": ["undo-last-commit-keep-changes"]
+          "related": [
+            "undo-last-commit-keep-changes",
+            "cherry-pick-commit",
+            "recover-lost-commit"
+          ]
+        },
+        {
+          "slug": "rename-branch",
+          "title": "Rename a branch",
+          "summary": "Change a branch's name locally and on the remote.",
+          "safety": "safe",
+          "file": "branches/rename-branch.mdx",
+          "related": ["delete-branch"]
+        },
+        {
+          "slug": "delete-branch",
+          "title": "Delete a branch, locally and on the remote",
+          "summary": "Remove a branch you're done with, and clean up branches others have deleted.",
+          "safety": "safe",
+          "file": "branches/delete-branch.mdx",
+          "related": ["rename-branch", "recover-lost-commit"]
+        },
+        {
+          "slug": "update-branch-with-main",
+          "title": "Bring my branch up to date with main",
+          "summary": "Get the latest main into your branch by merging or rebasing, and know which to choose.",
+          "safety": "rewrites-local-history",
+          "file": "branches/update-branch-with-main.mdx",
+          "related": [
+            "resolve-merge-conflict",
+            "push-rejected",
+            "squash-commits"
+          ]
+        },
+        {
+          "slug": "resolve-merge-conflict",
+          "title": "Resolve a merge conflict",
+          "summary": "Fix the files git couldn't merge on its own, then finish the merge, rebase or cherry-pick.",
+          "safety": "safe",
+          "file": "branches/resolve-merge-conflict.mdx",
+          "related": ["update-branch-with-main", "push-rejected"]
+        }
+      ]
+    },
+    {
+      "slug": "remotes",
+      "title": "Remotes",
+      "recipes": [
+        {
+          "slug": "push-rejected",
+          "title": "My push was rejected",
+          "summary": "Get the commits someone else pushed, then push yours, and know when a force-push is OK.",
+          "safety": "rewrites-shared-history",
+          "file": "remotes/push-rejected.mdx",
+          "related": ["update-branch-with-main", "resolve-merge-conflict"]
+        },
+        {
+          "slug": "match-remote-exactly",
+          "title": "Make my local branch match the remote exactly",
+          "summary": "Throw away local commits and changes and reset your branch to what's on the remote.",
+          "safety": "discards-uncommitted-work",
+          "file": "remotes/match-remote-exactly.mdx",
+          "related": ["discard-all-local-changes", "recover-lost-commit"]
+        },
+        {
+          "slug": "cherry-pick-commit",
+          "title": "Copy one commit to another branch",
+          "summary": "Apply a single commit from one branch to another with cherry-pick, without merging the rest.",
+          "safety": "safe",
+          "file": "remotes/cherry-pick-commit.mdx",
+          "related": ["committed-to-wrong-branch", "resolve-merge-conflict"]
+        }
+      ]
+    },
+    {
+      "slug": "inspect",
+      "title": "Inspect",
+      "recipes": [
+        {
+          "slug": "find-bug-commit-bisect",
+          "title": "Find which commit introduced a bug",
+          "summary": "Binary-search your history with git bisect to find the first broken commit, by hand or with a script.",
+          "safety": "safe",
+          "file": "inspect/find-bug-commit-bisect.mdx",
+          "related": ["who-changed-line-blame", "revert-pushed-commit"]
+        },
+        {
+          "slug": "who-changed-line-blame",
+          "title": "See who last changed a line",
+          "summary": "Find the commit behind any line with git blame, and trace every change to a block of code.",
+          "safety": "safe",
+          "file": "inspect/who-changed-line-blame.mdx",
+          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "related": ["find-bug-commit-bisect"]
         }
       ]
     }

@@ -1,0 +1,35 @@
+Use this when you're looking at a line and want to know why it's there: which commit last changed it, when, and who made the commit.
+
+```bash
+git blame app.py
+```
+
+```console
+$ git blame app.py
+2e7f6c4 (Sam Lee   2026-03-02 10:14:07 +0000  1) def total(cart):
+f4c2a91 (Ana Ruiz  2026-05-19 16:40:22 +0100  2)     if not cart:
+f4c2a91 (Ana Ruiz  2026-05-19 16:40:22 +0100  3)         return 0
+2e7f6c4 (Sam Lee   2026-03-02 10:14:07 +0000  4)     return sum(item.price for item in cart)
+```
+
+Each line starts with the commit that last changed it. `git show f4c2a91` shows that whole commit and its message, which usually explains the why.
+
+## Narrow it down
+
+- `git blame -L 10,20 app.py` shows only lines 10 to 20.
+- `git blame -w app.py` ignores whitespace changes, so reindenting a block doesn't hide who wrote it.
+- If a commit only reformatted code, list its hash in a `.git-blame-ignore-revs` file and run `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Blame skips over it to the real change. GitHub reads the file too.
+
+## See every change to a few lines
+
+Blame shows only the last change. To see each commit that touched lines 10 to 20, with diffs, newest first:
+
+```bash
+git log -L 10,20:app.py
+```
+
+Editors show the same thing inline: VS Code's GitLens and JetBrains' Annotate with Git Blame, for example.
+
+## Changed your mind?
+
+Nothing to undo: blame only reads history.

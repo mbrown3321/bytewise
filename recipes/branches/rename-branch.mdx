@@ -1,0 +1,32 @@
+Use this when a branch's name is wrong or out of date.
+
+```bash
+git branch -m new-name
+```
+
+That renames the branch you're on. To rename a different one, give both names: `git branch -m old-name new-name`.
+
+## If you've pushed it
+
+The remote still has the old name. Push the new one and delete the old:
+
+```bash
+git push -u origin new-name
+git push origin --delete old-name
+```
+
+`-u` makes your local branch track the new remote one, so `git push` and `git pull` keep working.
+
+On GitHub, deleting a branch closes any open pull request from it. To keep the pull request, rename the branch on GitHub instead (on the repository's Branches page), then update your clone:
+
+```bash
+git branch -m old-name new-name
+git fetch origin
+git branch -u origin/new-name new-name
+```
+
+Anyone else with the branch needs to do the same.
+
+## Changed your mind?
+
+Rename it back the same way.

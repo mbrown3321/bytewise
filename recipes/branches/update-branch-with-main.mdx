@@ -1,0 +1,43 @@
+Use this when `main` has moved on since you started your branch and you want the new work, to test against it or to fix conflicts before your pull request is merged. There are two ways, merge and rebase.
+
+## Merge main into your branch
+
+```bash
+git fetch origin
+git merge origin/main
+```
+
+`git fetch` downloads the latest commits without changing your files. `git merge origin/main` then adds a merge commit to your branch that brings them in. Nothing that already exists changes, so it's safe even if you've pushed the branch.
+
+## Or rebase your branch onto main
+
+```bash
+git fetch origin
+git rebase origin/main
+```
+
+A rebase replays your commits one by one on top of the latest `main`, as if you'd started the branch today. History stays a straight line with no merge commit, but your commits are replaced by new ones with new hashes.
+
+If you'd already pushed the branch, the remote still has the old commits, so you have to force-push:
+
+```bash
+git push --force-with-lease
+```
+
+Only do that on a branch no one else works on. [My push was rejected](/git/push-rejected) explains why `--force-with-lease` is the safe way to force-push.
+
+## Which one?
+
+Merge if you're unsure, or if others share the branch. Rebase if your team prefers a straight history and the branch is yours. Many teams rebase their own branches before opening a pull request and never rebase `main`.
+
+## Conflicts
+
+Either way, git stops when your changes and `main`'s touch the same lines. Fix the files (see [Resolve a merge conflict](/git/resolve-merge-conflict)), `git add` them, then run `git commit` for a merge or `git rebase --continue` for a rebase. To give up, run `git merge --abort` or `git rebase --abort`.
+
+## Changed your mind?
+
+Right after the merge or rebase, before you push, this returns your branch to where it was (it discards uncommitted changes, so commit or stash first):
+
+```bash
+git reset --hard ORIG_HEAD
+```

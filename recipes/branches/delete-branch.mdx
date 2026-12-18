@@ -1,0 +1,41 @@
+Use this when you're done with a branch, usually after it's been merged.
+
+```bash
+git branch -d feature
+```
+
+`-d` only deletes a branch whose commits are already merged into the branch you're on (or its upstream), so you can't lose work by accident:
+
+```console
+$ git branch -d experiment
+error: the branch 'experiment' is not fully merged
+```
+
+If you really don't want those commits, use `-D` to delete it anyway. You can't delete the branch you're on: switch to another one first.
+
+## Delete it on the remote
+
+```bash
+git push origin --delete feature
+```
+
+Hosts like GitHub can delete merged branches for you after a pull request is merged.
+
+## Clean up branches others deleted
+
+Your clone keeps remote-tracking branches like `origin/feature` after someone deletes the branch on the remote. Remove them with:
+
+```bash
+git fetch --prune
+```
+
+## Changed your mind?
+
+`git branch -d` and `-D` print the commit the branch pointed to:
+
+```console
+$ git branch -D experiment
+Deleted branch experiment (was 7a8b9c0).
+```
+
+`git branch experiment 7a8b9c0` brings it back. To restore it on the remote, push it again with `git push -u origin experiment`.

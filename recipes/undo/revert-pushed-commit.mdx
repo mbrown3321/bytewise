@@ -1,0 +1,42 @@
+Use this when a commit you've already pushed broke something. `git revert` doesn't delete the commit: it adds a new commit that does the opposite. History stays the same for everyone who already pulled, so it's the safe way to undo shared work.
+
+Find the commit's hash:
+
+```console
+$ git log --oneline
+f4c2a91 Change the price format
+8b1d3e0 Add the checkout page
+2e7f6c4 Add the cart
+```
+
+Then revert it and push:
+
+```bash
+git revert f4c2a91
+git push
+```
+
+Git opens your editor with a message like `Revert "Change the price format"`. Save and close it, or skip the editor with `git revert --no-edit f4c2a91`.
+
+## If the revert has conflicts
+
+Later commits may have changed the same lines. Fix the conflicted files as in [Resolve a merge conflict](/git/resolve-merge-conflict), then:
+
+```bash
+git add app.py
+git revert --continue
+```
+
+To give up and go back to how things were, run `git revert --abort`.
+
+## Reverting a merge commit
+
+A merge commit has two parents, so tell git which side to keep. `-m 1` keeps the branch you merged into, usually `main`, and undoes what the merge brought in:
+
+```bash
+git revert -m 1 <merge-hash>
+```
+
+## Changed your mind?
+
+Revert the revert: `git revert <hash-of-the-revert-commit>` puts the original change back.

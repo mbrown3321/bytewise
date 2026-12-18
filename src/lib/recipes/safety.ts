@@ -7,7 +7,7 @@ export const SAFETY: Record<
 > = {
   safe: {
     label: "Safe",
-    description: "Doesn't change any commits.",
+    description: "Doesn't change commits or throw away work.",
     tone: "bg-success-soft text-success",
   },
   "rewrites-local-history": {
@@ -15,6 +15,12 @@ export const SAFETY: Record<
     description:
       "Changes commits only you have. Don't use it on commits you've already pushed.",
     tone: "bg-accent-soft text-accent",
+  },
+  "discards-uncommitted-work": {
+    label: "Discards uncommitted work",
+    description:
+      "Throws away changes you haven't committed. Git has no copy of them, so they can't be brought back.",
+    tone: "bg-danger-soft text-danger",
   },
   "rewrites-shared-history": {
     label: "Rewrites shared history",

@@ -1,0 +1,25 @@
+Use this when your local branch is a mess and you want it to be exactly what's on the remote: your local commits and uncommitted changes thrown away.
+
+Keep a copy first, in case something in there was worth saving:
+
+```bash
+git branch backup-main
+```
+
+Then reset:
+
+```bash
+git fetch origin
+git reset --hard origin/main
+```
+
+1. `git fetch origin` downloads the latest state of the remote without touching your files.
+2. `git reset --hard origin/main` moves your branch to the remote's version and makes every tracked file match it. Uncommitted changes to tracked files are deleted.
+
+Untracked files, ones git has never seen, survive the reset. To delete those too, use `git clean` as in [Throw away all my local changes](/git/discard-all-local-changes).
+
+Use your branch's name in place of `main` if you're on another branch.
+
+## Changed your mind?
+
+Your old commits are on `backup-main`: `git reset --hard backup-main` puts them back. Without a backup, find them in `git reflog`. Uncommitted changes can't be recovered.

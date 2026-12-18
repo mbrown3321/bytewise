@@ -1,0 +1,33 @@
+Use this when you've just made a commit and spotted a typo in the message, or want to say more. Only do it before you push.
+
+```bash
+git commit --amend -m "Fix the total for empty carts"
+```
+
+Or run `git commit --amend` with no message to edit the old one in your editor.
+
+Amending replaces the last commit with a new one, so anything you've staged goes in too. Check `git status` first, and if something is staged that shouldn't be, unstage it with `git restore --staged <file>`.
+
+## An older commit
+
+To reword a commit further back, use an interactive rebase. `HEAD~3` covers the last three commits:
+
+```bash
+git rebase -i HEAD~3
+```
+
+Your editor shows a line for each commit, oldest first. Change `pick` to `reword` on the one to fix, save and close. ([Combine my last few commits](/git/squash-commits) uses the same list to squash.) Git then opens each commit you marked so you can edit its message.
+
+## If you already pushed it
+
+Changing a pushed commit rewrites history that others may have pulled, so the usual answer is to leave the message alone. If the branch is yours alone, you can amend and then push with `git push --force-with-lease` (see [My push was rejected](/git/push-rejected)).
+
+## Changed your mind?
+
+`HEAD@{1}` is where your branch was before the amend:
+
+```bash
+git reset --soft HEAD@{1}
+```
+
+That brings back the old commit, with anything the amend added left staged.

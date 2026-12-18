@@ -1,0 +1,55 @@
+Use this when a merge, rebase, pull or cherry-pick stops with `CONFLICT`. It means two sets of changes touched the same lines, and git needs you to choose.
+
+```console
+$ git merge feature
+Auto-merging app.py
+CONFLICT (content): Merge conflict in app.py
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+## 1. Find the conflicted files
+
+```console
+$ git status
+On branch main
+You have unmerged paths.
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   app.py
+```
+
+## 2. Edit each file
+
+Git marks each conflict in the file:
+
+```text
+<<<<<<< HEAD
+greeting = "Hello"
+=======
+greeting = "Hi there"
+>>>>>>> feature
+```
+
+The part between `<<<<<<<` and `=======` is your current branch (`HEAD`); the part after it is the branch coming in. Replace the whole block, markers included, with what the code should be. That can be one side, the other, or a mix:
+
+```text
+greeting = "Hi there"
+```
+
+Editors like VS Code show buttons to accept either side. Search the file for `<<<<<<<` to make sure no markers are left, then run the code or tests.
+
+To take one side for a whole file, use `git checkout --ours app.py` (your branch) or `git checkout --theirs app.py` (the incoming one). During a rebase the two are swapped: "ours" is the branch you're rebasing onto.
+
+## 3. Mark it resolved and finish
+
+```bash
+git add app.py
+git commit
+```
+
+For a rebase, run `git rebase --continue` instead of `git commit`; for a cherry-pick, `git cherry-pick --continue`.
+
+## Changed your mind?
+
+Before you finish, `git merge --abort` (or `git rebase --abort`, `git cherry-pick --abort`) puts everything back as it was before you started. After a merge commit you haven't pushed, `git reset --keep ORIG_HEAD` undoes it, leaving any uncommitted changes alone.

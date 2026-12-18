@@ -1,0 +1,43 @@
+Use this when something used to work and now doesn't, and you don't know which commit broke it. `git bisect` does a binary search through history: it checks out a commit halfway between a good one and a bad one, you say whether it works, and it halves the range again. Even 1,000 commits take only about 10 steps.
+
+```bash
+git bisect start
+git bisect bad
+git bisect good v1.4
+```
+
+`git bisect bad` marks the current commit as broken. `git bisect good` takes any commit that worked: a tag, a hash, or something like `HEAD~50`. Git checks out a commit in between:
+
+```console
+Bisecting: 6 revisions left to test after this (roughly 3 steps)
+[8b1d3e0] Add the checkout page
+```
+
+Test it, then tell git what you found:
+
+```bash
+git bisect good
+```
+
+or `git bisect bad`. If a commit can't be tested, say because it doesn't build, run `git bisect skip`. Repeat until git names the culprit:
+
+```console
+f4c2a91 is the first bad commit
+```
+
+Look at it with `git show f4c2a91`.
+
+## Let a script do the testing
+
+If a command can tell good from bad, git can run the whole search for you. The command must exit with 0 for good and 1 for bad (125 means skip):
+
+```bash
+git bisect start HEAD v1.4
+git bisect run ./check.sh
+```
+
+A test suite works well as the command, as long as the test for the bug exists in every commit being checked.
+
+## Changed your mind?
+
+`git bisect reset` stops at any point and returns you to the branch you started on. Bisect only reads history, so there's nothing else to undo.

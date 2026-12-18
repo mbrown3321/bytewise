@@ -1,0 +1,35 @@
+Use this when `git push` fails with a message like this:
+
+```console
+$ git push
+To github.com:you/project.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'github.com:you/project.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally.
+```
+
+Someone else pushed commits that you don't have yet. Git won't let your push replace them, so get them first, then push again:
+
+```bash
+git pull
+git push
+```
+
+`git pull` fetches the new commits and merges them into your branch. If the same lines changed on both sides, you'll need to resolve a conflict first.
+
+To avoid an extra merge commit, use `git pull --rebase`. It puts your unpushed commits on top of the ones you just fetched, as if you'd made them afterwards.
+
+## Rejected after you changed your own commits
+
+If you amended, squashed or rebased commits you'd already pushed, the message says `non-fast-forward`, and pulling would bring the old versions back. If the branch is yours alone, overwrite it:
+
+```bash
+git push --force-with-lease
+```
+
+`--force-with-lease` refuses if the remote has commits you haven't fetched, so you can't wipe out someone else's work by accident. Never force-push to `main` or any branch others share.
+
+## Changed your mind?
+
+Before you push, `git reset --keep ORIG_HEAD` undoes the merge or rebase the pull made, leaving any uncommitted changes alone. After pushing, use `git revert` instead.

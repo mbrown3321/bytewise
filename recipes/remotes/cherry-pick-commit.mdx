@@ -1,0 +1,44 @@
+Use this when you need one commit from another branch, like a bug fix from `main` on your release branch, without merging everything else.
+
+Find the commit's hash:
+
+```console
+$ git log --oneline main
+f4c2a91 Fix the total for empty carts
+8b1d3e0 Add the checkout page
+```
+
+Switch to the branch that needs it and copy it across:
+
+```bash
+git switch release
+git cherry-pick f4c2a91
+```
+
+Git makes a new commit on `release` with the same changes and message, and a new hash.
+
+## More than one commit
+
+List them oldest first, or give a range. `A^..B` means "from A through B":
+
+```bash
+git cherry-pick 8b1d3e0 f4c2a91
+git cherry-pick 8b1d3e0^..f4c2a91
+```
+
+Add `-x` to note in each message which commit it came from, which helps when you're keeping two branches in sync.
+
+## Conflicts
+
+If the change doesn't apply cleanly, fix the files as in [Resolve a merge conflict](/git/resolve-merge-conflict), then:
+
+```bash
+git add app.py
+git cherry-pick --continue
+```
+
+`git cherry-pick --abort` gives up and goes back to how things were.
+
+## Changed your mind?
+
+If you haven't pushed, `git reset --keep HEAD~1` removes the copied commit (`HEAD~2` for two, and so on). `--keep` leaves your uncommitted changes alone, and stops instead of overwriting them. If you have, `git revert` it.

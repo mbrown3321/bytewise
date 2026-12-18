@@ -1,0 +1,19 @@
+Use this when you've committed something that shouldn't be in the repository, like a `.env` file, an editor's settings folder, or build output, and want git to stop tracking it without deleting it from your disk.
+
+```bash
+git rm --cached .env
+printf '\n.env\n' >> .gitignore
+git add .gitignore
+git commit -m "Stop tracking .env"
+```
+
+`git rm --cached` removes the file from the repository but leaves your copy alone. Adding it to `.gitignore` (the leading `\n` makes sure it goes on its own line, or edit the file by hand) stops `git add .` from picking it up again. For a folder, add `-r`: `git rm -r --cached dist`.
+
+## Two things to know
+
+- **Others lose the file when they pull.** For people who pull this commit, git deletes the file from their disk, since it was tracked and now isn't. Tell them to back up their copy first.
+- **It's still in history.** Every earlier commit still has the file. If it held a password or API key that you pushed, treat the secret as leaked: revoke it and make a new one. Removing it from history means rewriting every commit since, which affects everyone.
+
+## Changed your mind?
+
+Before you commit, `git restore --staged .env` tracks the file again. After, revert the commit with `git revert <hash>` and take the line out of `.gitignore`.

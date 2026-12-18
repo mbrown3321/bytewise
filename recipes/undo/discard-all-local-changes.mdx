@@ -1,0 +1,37 @@
+Use this when your experiment didn't work out and you want your files back exactly as they were at the last commit. This deletes your uncommitted changes for good: git has no copy of work you never committed.
+
+## Keep a copy, just in case
+
+If there's any chance you'll want the changes later, stash them instead of deleting them:
+
+```bash
+git stash push --include-untracked -m "failed experiment"
+```
+
+Your files go back to the last commit, and `git stash pop` brings the changes back.
+
+## Throw everything away
+
+Run these from the top folder of the repository:
+
+```bash
+git reset --hard
+git clean -fd
+```
+
+1. `git reset --hard` puts every tracked file back to the last commit, staged or not.
+2. `git clean -fd` deletes untracked files and folders: ones git has never seen, like a file you just created. Ignored files, such as `node_modules/` or `.env`, are left alone.
+
+`git clean` can't be undone, so preview what it will delete first:
+
+```console
+$ git clean -nd
+Would remove scratch.txt
+Would remove tmp/
+```
+
+To keep untracked files and only undo changes to tracked ones, skip `git clean`.
+
+## Changed your mind?
+
+If you stashed, `git stash pop` restores everything. If you didn't, git can't help: check whether your editor keeps a local history of the files.

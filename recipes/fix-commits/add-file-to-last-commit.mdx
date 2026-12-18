@@ -1,0 +1,31 @@
+Use this when you've committed and then noticed a file or change you meant to include. Only do it before you push.
+
+```bash
+git add forgotten.py
+git commit --amend --no-edit
+```
+
+`--amend` replaces the last commit with one that includes what you just staged. `--no-edit` keeps the commit message. Leave it off to change the message at the same time.
+
+To take a file out of the last commit instead, stage its old version and amend:
+
+```bash
+git restore --source=HEAD~1 --staged secrets.txt
+git commit --amend --no-edit
+```
+
+The file stays on disk, now as an uncommitted change. If it didn't exist before the commit, use `git rm --cached secrets.txt` instead of `git restore`.
+
+## If you already pushed it
+
+Make a new commit with the missing file instead. Amending a pushed commit rewrites history others may have.
+
+## Changed your mind?
+
+`HEAD@{1}` is where your branch was before the amend:
+
+```bash
+git reset --soft HEAD@{1}
+```
+
+You get the original commit back, with the added file staged.

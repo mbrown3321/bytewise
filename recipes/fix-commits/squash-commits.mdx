@@ -1,0 +1,48 @@
+Use this to tidy up before you share a branch: turn "WIP", "fix typo" and "actually fix it" into one commit that tells a clear story. Only do it to commits you haven't pushed, or on a branch no one else uses.
+
+## The quick way: squash the last few
+
+```bash
+git reset --soft HEAD~3
+git commit -m "Add the search box"
+```
+
+`git reset --soft HEAD~3` moves your branch back three commits and leaves all their changes staged. Committing them gives you one commit in place of three.
+
+## Choose what to combine with an interactive rebase
+
+```bash
+git rebase -i HEAD~4
+```
+
+Your editor lists the last four commits, oldest first:
+
+```text
+pick 2e7f6c4 Add the search box
+pick 8b1d3e0 WIP
+pick f4c2a91 Fix typo
+pick 9d0e1f2 Add the results list
+```
+
+Change `pick` to `squash` (or `s`) to fold a commit into the one above it and combine their messages, or `fixup` (`f`) to fold it in and drop its message:
+
+```text
+pick 2e7f6c4 Add the search box
+fixup 8b1d3e0 WIP
+fixup f4c2a91 Fix typo
+pick 9d0e1f2 Add the results list
+```
+
+Save and close, and you have two commits instead of four.
+
+If your team merges pull requests with "Squash and merge", you may not need this: the branch becomes one commit when it's merged.
+
+## Changed your mind?
+
+Right after either way, `ORIG_HEAD` points to where your branch was before. With no uncommitted changes, this puts the separate commits back:
+
+```bash
+git reset --hard ORIG_HEAD
+```
+
+Later, find the old commit in `git reflog` and reset to it the same way.

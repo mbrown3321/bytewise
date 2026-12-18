@@ -1,0 +1,27 @@
+Use this when you've changed a file and want it back the way it was at the last commit, without touching your other changes.
+
+```bash
+git restore app.py
+```
+
+This throws away the changes to `app.py` that aren't staged. If you've already staged some with `git add`, discard those too:
+
+```bash
+git restore --staged --worktree app.py
+```
+
+## Get a version from further back
+
+To bring back the file as it was in an older commit, name the commit with `--source`:
+
+```bash
+git restore --source=HEAD~2 app.py
+```
+
+`HEAD~2` is two commits before the latest. You can also use a commit hash from `git log --oneline app.py`, which lists only the commits that changed the file. The old version replaces the file in your working tree, and you can commit it like any other change.
+
+On git older than 2.23, which doesn't have `git restore`, use `git checkout -- app.py`.
+
+## Changed your mind?
+
+The changes are gone, since git never had a copy of them. Your editor's undo or local history may still have them.
