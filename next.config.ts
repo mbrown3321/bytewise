@@ -6,11 +6,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Inlined at build time; see src/lib/version.ts.
   env: { APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
-  // Pages under /learn render unknown slugs at request time, and the content
-  // loader then reads and validates every file in content/. The tracer only
-  // finds curriculum.json on its own, so ship the lesson files too.
+  // Pages under /learn and /git render unknown slugs at request time, and
+  // the loaders then read and validate every file in content/ (and recipes/,
+  // whose lesson links are checked against content/). The tracer only finds
+  // the JSON files on its own, so ship the .mdx files too.
   outputFileTracingIncludes: {
     "/learn/**": ["./content/**/*"],
+    "/git/**": ["./recipes/**/*", "./content/**/*"],
   },
   // Cross-origin isolation, so the Python runner can use SharedArrayBuffer to
   // pause on input() (MAT-110). It's site-wide because client-side navigation

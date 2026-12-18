@@ -12,6 +12,7 @@ import {
 import {
   getCategories,
   getRecipe,
+  getRecipeLinks,
   readRecipeSource,
   RECIPES_ROOT,
 } from "./loader";
@@ -187,6 +188,16 @@ describe("getCategories", () => {
       );
     });
 
+    it("rejects the same lesson twice", () => {
+      expectError(
+        recipesTree([
+          category("undo", [recipe("a", { lessons: ["t/m/l", "t/m/l"] })]),
+        ]),
+        /recipe "a" lists lesson "t\/m\/l" twice/,
+        content(),
+      );
+    });
+
     it("rejects a link that isn't three slugs", () => {
       expectError(
         recipesTree([category("undo", [recipe("a", { lessons: ["t/m"] })])]),
@@ -268,5 +279,23 @@ describe("the real recipes folder", () => {
         file,
       ).resolves.toBeTypeOf("function");
     }
+  });
+});
+
+describe("getRecipeLinks", () => {
+  it("resolves a recipe's lessons and related recipes", () => {
+    const content = contentTree({
+      ...curriculum(track("t", [mod("m", [lesson("l", "l.mdx")])])),
+      "l.mdx": "A lesson.",
+    });
+    const root = recipesTree([
+      category("undo", [
+        recipe("a", { lessons: ["t/m/l"], related: ["b"] }),
+        recipe("b"),
+      ]),
+    ]);
+    const links = getRecipeLinks(getRecipe("a", root, content)!, root, content);
+    expect(links.lessons.map((l) => l.slug)).toEqual(["l"]);
+    expect(links.related.map((r) => r.slug)).toEqual(["b"]);
   });
 });

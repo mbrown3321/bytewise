@@ -6,6 +6,7 @@ import {
   ContentError,
   deepFreeze,
   getLesson,
+  type LessonSummary,
   parseJsonFile,
   readLessonSource,
 } from "@/lib/content/loader";
@@ -88,6 +89,24 @@ function loadCategories(root: string, contentRoot: string): Category[] {
   }));
 }
 
+/** The lesson a "track/module/lesson" link names, if it's in the curriculum. */
+function lessonAt(link: string, contentRoot: string) {
+  const [track, mod, slug] = link.split("/");
+  return getLesson(track, mod, slug, contentRoot);
+}
+
+/** A recipe's lessons and related recipes, which the loader has checked exist. */
+export function getRecipeLinks(
+  recipe: Pick<RecipeConfig, "lessons" | "related">,
+  root = RECIPES_ROOT,
+  contentRoot = CONTENT_ROOT,
+): { lessons: LessonSummary[]; related: Recipe[] } {
+  return {
+    lessons: recipe.lessons.map((link) => lessonAt(link, contentRoot)!),
+    related: recipe.related.map((slug) => getRecipe(slug, root, contentRoot)!),
+  };
+}
+
 /** Related recipes and lessons must exist, so links never 404. */
 function checkLinks(
   file: string,
@@ -114,9 +133,13 @@ function checkLinks(
       }
     }
 
+    const seenLessons = new Set<string>();
     for (const lesson of recipe.lessons) {
-      const [track, mod, slug] = lesson.split("/");
-      if (!getLesson(track, mod, slug, contentRoot)) {
+      if (seenLessons.has(lesson)) {
+        throw new ContentError(file, `${where} lists lesson "${lesson}" twice`);
+      }
+      seenLessons.add(lesson);
+      if (!lessonAt(lesson, contentRoot)) {
         throw new ContentError(
           file,
           `${where} links to lesson "${lesson}", which isn't in the curriculum`,

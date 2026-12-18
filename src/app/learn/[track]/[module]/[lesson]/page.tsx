@@ -40,7 +40,10 @@ export default async function Page({
       <ExerciseLessonProvider
         lesson={{ track: track.slug, module: mod.slug, lesson: lesson.slug }}
       >
-        <LessonBody source={readLessonSource(lesson)} file={lesson.file} />
+        <LessonBody
+          source={readLessonSource(lesson)}
+          path={`content/${lesson.file}`}
+        />
       </ExerciseLessonProvider>
     </LessonPage>
   );

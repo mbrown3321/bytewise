@@ -11,19 +11,19 @@ const components = {
 };
 
 /**
- * A lesson's rendered MDX body. Cached so prerendering can include it in
+ * A lesson's (or git recipe's) rendered MDX body. Cached so prerendering can include it in
  * the static page. The source is part of the cache key, so edits in
  * development show up without a restart.
  */
 export async function LessonBody({
   source,
-  file,
+  path,
 }: {
   source: string;
-  /** The lesson's `file` from curriculum.json, for error messages. */
-  file: string;
+  /** The file's path from the repo root, for error messages. */
+  path: string;
 }) {
   "use cache";
-  const Content = await compileLesson(source, `content/${file}`);
+  const Content = await compileLesson(source, path);
   return <Content components={components} />;
 }

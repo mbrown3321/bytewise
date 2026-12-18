@@ -7,7 +7,7 @@ import { LessonBody } from "./lesson-body";
 // render what it returns. Its "use cache" directive is inert outside Next.
 
 async function renderMdx(source: string) {
-  render(await LessonBody({ source, file: "test.mdx" }));
+  render(await LessonBody({ source, path: "test.mdx" }));
 }
 
 describe("LessonBody", () => {
@@ -48,7 +48,7 @@ describe("LessonBody", () => {
 
   it("rejects a fence in an unknown language", async () => {
     await expect(
-      LessonBody({ source: "```notalanguage\nx\n```", file: "test.mdx" }),
+      LessonBody({ source: "```notalanguage\nx\n```", path: "test.mdx" }),
     ).rejects.toThrow(/notalanguage/);
   });
 
@@ -113,7 +113,10 @@ describe("LessonBody", () => {
 
   it("rejects program code that isn't in both languages", async () => {
     await expect(
-      LessonBody({ source: "```python\nx = 1\n```", file: "test.mdx" }),
+      LessonBody({
+        source: "```python\nx = 1\n```",
+        path: "content/test.mdx",
+      }),
     ).rejects.toThrow(
       "content/test.mdx:1: `python` code must be in a <CodeTabs>",
     );
@@ -126,7 +129,7 @@ describe("LessonBody", () => {
     for (const lesson of lessons) {
       const element = await LessonBody({
         source: readLessonSource(lesson),
-        file: lesson.file,
+        path: `content/${lesson.file}`,
       });
       const { unmount } = render(element);
       unmount();
