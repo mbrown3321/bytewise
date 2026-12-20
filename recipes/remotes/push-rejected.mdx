@@ -16,6 +16,20 @@ git pull
 git push
 ```
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page (HEAD -> main)
+7a8b9c0 ^2e7f6c4 Fix the cart total (origin/main)
+```
+```commits after
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page
+7a8b9c0 ^2e7f6c4 Fix the cart total
+4c5d6e7 ^8b1d3e0 ^7a8b9c0 Merge branch 'main' of github.com:you/project (HEAD -> main, origin/main)
+```
+</CommitGraph>
+
 `git pull` fetches the new commits and merges them into your branch. If the same lines changed on both sides, you'll need to resolve a conflict first.
 
 To avoid an extra merge commit, use `git pull --rebase`. It puts your unpushed commits on top of the ones you just fetched, as if you'd made them afterwards.

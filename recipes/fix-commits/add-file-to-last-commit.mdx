@@ -7,6 +7,18 @@ git commit --amend --no-edit
 
 `--amend` replaces the last commit with one that includes what you just staged. `--no-edit` keeps the commit message. Leave it off to change the message at the same time.
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page (HEAD -> main)
+```
+```commits after
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page
+5c6d7e8 ^2e7f6c4 Add the checkout page (HEAD -> main)
+```
+</CommitGraph>
+
 To take a file out of the last commit instead, stage its old version and amend:
 
 ```bash

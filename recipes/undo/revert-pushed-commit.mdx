@@ -16,6 +16,20 @@ git revert f4c2a91
 git push
 ```
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page
+f4c2a91 Change the price format (HEAD -> main, origin/main)
+```
+```commits after
+2e7f6c4 Add the cart
+8b1d3e0 Add the checkout page
+f4c2a91 Change the price format
+3d9e8f1 Revert "Change the price format" (HEAD -> main, origin/main)
+```
+</CommitGraph>
+
 Git opens your editor with a message like `Revert "Change the price format"`. Save and close it, or skip the editor with `git revert --no-edit f4c2a91`.
 
 ## If the revert has conflicts

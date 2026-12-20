@@ -9,6 +9,7 @@ import {
   type Highlighter,
 } from "shiki";
 import { remarkCodeTabs } from "./remark-code-tabs";
+import { remarkCommitGraph } from "./remark-commit-graph";
 import { remarkExercise } from "./remark-exercise";
 import { remarkQuiz } from "./remark-quiz";
 
@@ -39,7 +40,8 @@ function getHighlighter() {
 /**
  * Compiles a lesson's MDX body into a component. `path` names the file in
  * error messages. Render the result with `components` holding the custom
- * components lessons may use, such as <Quiz>, <CodeTabs>, and <Exercise>.
+ * components lessons may use, such as <Quiz>, <CodeTabs>, <Exercise>, and
+ * <CommitGraph>.
  * Throws if a lesson has program code or an exercise that isn't in both
  * Python and JavaScript.
  */
@@ -52,7 +54,14 @@ export async function compileLesson(
     {
       ...runtime,
       // remarkExercise first: it takes the program fences out of exercises.
-      remarkPlugins: [remarkGfm, remarkExercise, remarkCodeTabs, remarkQuiz],
+      // remarkCommitGraph before remarkCodeTabs, which rejects ```commits.
+      remarkPlugins: [
+        remarkGfm,
+        remarkExercise,
+        remarkCommitGraph,
+        remarkCodeTabs,
+        remarkQuiz,
+      ],
       rehypePlugins: [
         [
           rehypeShikiFromHighlighter,

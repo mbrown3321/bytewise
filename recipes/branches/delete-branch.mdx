@@ -11,6 +11,19 @@ $ git branch -d experiment
 error: the branch 'experiment' is not fully merged
 ```
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+7a8b9c0 Add the search box (feature)
+8b1d3e0 ^2e7f6c4 ^7a8b9c0 Merge branch 'feature' (HEAD -> main)
+```
+```commits after
+2e7f6c4 Add the cart
+7a8b9c0 Add the search box
+8b1d3e0 ^2e7f6c4 ^7a8b9c0 Merge branch 'feature' (HEAD -> main)
+```
+</CommitGraph>
+
 If you really don't want those commits, use `-D` to delete it anyway. You can't delete the branch you're on: switch to another one first.
 
 ## Delete it on the remote

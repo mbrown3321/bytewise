@@ -9,6 +9,22 @@ git commit -m "Add the search box"
 
 `git reset --soft HEAD~3` moves your branch back three commits and leaves all their changes staged. Committing them gives you one commit in place of three.
 
+<CommitGraph>
+```commits before
+9d0e1f2 Add the cart
+2e7f6c4 Start the search box
+8b1d3e0 WIP
+f4c2a91 Fix typo (HEAD -> main)
+```
+```commits after
+9d0e1f2 Add the cart
+2e7f6c4 Start the search box
+8b1d3e0 WIP
+f4c2a91 Fix typo
+4a5b6c7 ^9d0e1f2 Add the search box (HEAD -> main)
+```
+</CommitGraph>
+
 ## Choose what to combine with an interactive rebase
 
 ```bash

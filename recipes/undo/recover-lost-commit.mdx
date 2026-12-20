@@ -18,6 +18,19 @@ The safest move is to put a new branch on the lost commit, so nothing else chang
 git branch rescued c3b4a5d
 ```
 
+<CommitGraph>
+```commits before
+9d0e1f2 Add the cart (HEAD -> feature, main)
+7a8b9c0 Add the results list
+c3b4a5d Add the search box
+```
+```commits after
+9d0e1f2 Add the cart (HEAD -> feature, main)
+7a8b9c0 Add the results list
+c3b4a5d Add the search box (rescued)
+```
+</CommitGraph>
+
 Look around with `git log rescued`, then merge it or cherry-pick what you need. To move your current branch back there instead, run `git reset --hard c3b4a5d`, after committing or stashing any changes you have now.
 
 ## A deleted branch
