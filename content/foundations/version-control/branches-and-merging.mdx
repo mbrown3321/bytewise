@@ -1,0 +1,311 @@
+Your recipe box works, and you've got an idea: a dessert section. But what if it goes wrong halfway, or takes a week, and you need to fix something in the working version meanwhile? Committing half-finished work to your only history would mix the two together. **Branches** solve this. A branch is a separate line of commits, so you can try an idea on one while the working version stays safe on another. In this lesson you'll create branches, switch between them, merge finished work back, and fix the conflicts that sometimes come up.
+
+## What a branch is
+
+So far, every commit has gone on a branch called `main`. A branch is a name that points at a commit, and when you commit, the branch moves forward to the new commit. Here's the recipe box's history from the last lesson, ending with the commit that added `.gitignore`:
+
+```text
+02d03ff ── 3fb8a19 ── 89427b0   ← main
+```
+
+When you create a new branch, it starts at the same commit as the one you're on. New commits then go on the new branch only, and `main` stays where it was:
+
+```text
+02d03ff ── 3fb8a19 ── 89427b0   ← main
+                          │
+                          └── cfe6cb2   ← desserts
+```
+
+That's the whole trick. `main` still holds the working version, and the experiment lives on `desserts` until you decide what to do with it.
+
+## Creating and switching branches
+
+`git branch` lists your branches. The `*` marks the one you're on:
+
+```console
+$ git branch
+* main
+```
+
+To create a branch and switch to it, use `git switch -c` with the branch's name (`-c` stands for create):
+
+```console
+$ git switch -c desserts
+Switched to a new branch 'desserts'
+$ git branch
+* desserts
+  main
+```
+
+Give branches short, lowercase names, with hyphens between words, that say what the work is, like `desserts` or `fix-empty-list`.
+
+Now add a dessert section to `recipes.txt`, and commit it as usual:
+
+```console
+$ git add recipes.txt
+$ git commit -m "Add a dessert section"
+[desserts cfe6cb2] Add a dessert section
+ 1 file changed, 3 insertions(+)
+```
+
+The first part of the output, `[desserts cfe6cb2]`, says which branch the commit went on. `git log` shows where each branch points:
+
+```console
+$ git log --oneline
+cfe6cb2 (HEAD -> desserts) Add a dessert section
+89427b0 (main) Ignore secrets and generated files
+3fb8a19 Add tomato soup
+02d03ff Add README and recipe list
+```
+
+`main` is still on the commit before. `HEAD` means "where you are now", so `HEAD -> desserts` says you're on the `desserts` branch.
+
+## Switching changes your files
+
+To go back to a branch, use `git switch` without `-c`. Git changes the files in your folder to match that branch's latest commit:
+
+```console
+$ git switch main
+Switched to branch 'main'
+$ cat recipes.txt
+Pancakes
+Omelette
+Tomato soup
+```
+
+(`cat` prints a file in the terminal. In Windows' Command Prompt, use `type` instead, or just open the file in your editor.)
+
+The dessert section is gone from the file, but not lost: it's safe in a commit on the other branch. Run `git switch desserts`, and it's back.
+
+**Commit before you switch.** If you have changes you haven't committed, and switching would overwrite them, git refuses, so you don't lose work:
+
+```console
+$ git switch desserts
+error: Your local changes to the following files would be overwritten by checkout:
+	recipes.txt
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+Commit the changes first, then switch. (`git stash`, which the message mentions, sets changes aside without committing them; commit for now.)
+
+## Merging a branch
+
+When the work on a branch is finished, you **merge** it: you bring its commits into another branch. Switch to the branch you want to bring the work _into_, then run `git merge` with the branch to bring in:
+
+```console
+$ git switch main
+Switched to branch 'main'
+$ git merge desserts
+Updating 89427b0..cfe6cb2
+Fast-forward
+ recipes.txt | 3 +++
+ 1 file changed, 3 insertions(+)
+```
+
+Nothing happened on `main` since `desserts` started, so git just moved `main` forward to the newest commit on `desserts`. That's called a **fast-forward**. Now both branches point at the same commit:
+
+```console
+$ git log --oneline
+cfe6cb2 (HEAD -> main, desserts) Add a dessert section
+89427b0 Ignore secrets and generated files
+3fb8a19 Add tomato soup
+02d03ff Add README and recipe list
+```
+
+### Deleting a merged branch
+
+Once a branch is merged, its name has done its job. Delete it with `git branch -d`:
+
+```console
+$ git branch -d desserts
+Deleted branch desserts (was cfe6cb2).
+```
+
+This deletes only the name: the commits are part of `main` now. But if a branch has commits that aren't merged anywhere, like a `drinks` branch with an idea you never merged, git refuses, so you can't lose work by accident:
+
+```console
+$ git branch -d drinks
+error: the branch 'drinks' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D drinks'
+```
+
+A capital `-D` deletes it anyway, along with that unmerged work, so use it only when you're sure you don't want it. The [Delete a branch](/git/delete-branch) recipe also covers deleting one you've shared.
+
+## Merge commits
+
+Usually, both branches move on while you work. Say you start a `breakfast` branch and commit "Add porridge" on it. Meanwhile, back on `main`, you update the README. (To try it yourself, make one commit on each branch, changing a different file on each.) Now the branches have **diverged**: each has a commit the other doesn't, so a fast-forward isn't possible.
+
+When you merge, git combines the changes from both branches and records the result as a new **merge commit**:
+
+```console
+$ git switch main
+Switched to branch 'main'
+$ git merge breakfast
+Merge made by the 'ort' strategy.
+ recipes.txt | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+Before it finishes, git opens your text editor with a message for the merge commit, `Merge branch 'breakfast'`. That message is fine, so save the file and close the editor. (To skip the editor and use the message as it is, run `git merge --no-edit breakfast`.) `'ort'` is the name of git's merging method: you can ignore it.
+
+Unless you've chosen an editor, git uses **Vim**, which works differently from most editors and can look as if the terminal is stuck. To save and quit Vim, type `:wq` and press Enter. To have git use an editor you know, run one of these once. The first picks nano, a simple terminal editor, and the second picks VS Code (`--wait` makes git wait until you close the file):
+
+```bash
+git config --global core.editor nano
+git config --global core.editor "code --wait"
+```
+
+`git log --graph` draws the history with its branches, which shows what happened:
+
+```console
+$ git log --oneline --graph
+*   489f9ed (HEAD -> main) Merge branch 'breakfast'
+|\
+| * d774a0a (breakfast) Add porridge
+* | b698665 Describe how recipes are sorted
+|/
+* cfe6cb2 Add a dessert section
+* 89427b0 Ignore secrets and generated files
+* 3fb8a19 Add tomato soup
+* 02d03ff Add README and recipe list
+```
+
+Read it from the bottom up. The history splits after `cfe6cb2`, each branch gets a commit, and the merge commit at the top joins them again. `main` now has both changes: the README update and the porridge.
+
+## Merge conflicts
+
+Git can combine changes to different files, or to different parts of the same file, by itself. But if both branches change the **same lines**, git can't know which version you want. That's a **merge conflict**, and you decide.
+
+Say a `soups` branch changes `Tomato soup` to `Roasted tomato soup`, while on `main` it becomes `Tomato and basil soup`. (To try it, commit a different change to the same line on each branch.) Merging stops with a conflict:
+
+```console
+$ git merge soups
+Auto-merging recipes.txt
+CONFLICT (content): Merge conflict in recipes.txt
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+Don't panic: nothing is lost, and the merge is only paused. If you'd rather not deal with it now, `git merge --abort` cancels the merge and puts everything back as it was. Otherwise, `git status` lists the files that need your attention:
+
+```console
+$ git status
+On branch main
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   recipes.txt
+
+no changes added to commit (use "git add" and/or "git commit -a")
+```
+
+Open the file, and you'll find both versions, marked out by lines of `<`, `=` and `>`:
+
+```text
+Pancakes
+Omelette
+Porridge
+<<<<<<< HEAD
+Tomato and basil soup
+=======
+Roasted tomato soup
+>>>>>>> soups
+
+## Desserts
+Apple crumble
+```
+
+The part between `<<<<<<< HEAD` and `=======` is the version on your current branch, `main`. The part between `=======` and `>>>>>>> soups` is the version from the branch you're merging in.
+
+To **resolve** the conflict, edit the file so it says what it should, and delete the three marker lines. You can keep one version, the other, or combine them. Here, both ideas are good:
+
+```text
+Pancakes
+Omelette
+Porridge
+Roasted tomato and basil soup
+
+## Desserts
+Apple crumble
+```
+
+Many editors, like VS Code, highlight conflicts and offer buttons to accept either side, which saves some typing. Either way, check that no markers are left, and that your code still runs.
+
+Then stage the file to tell git the conflict is resolved, and commit to finish the merge:
+
+```console
+$ git add recipes.txt
+$ git commit
+[main ef47115] Merge branch 'soups'
+```
+
+Git opens your editor with the merge message ready, as before. The [Resolve a merge conflict](/git/resolve-merge-conflict) recipe has these steps on one page, for when you need them later.
+
+## A branch for every change
+
+Now you know enough for the way most developers work, even on their own:
+
+1. Start from an up-to-date `main`, and create a branch for one change: `git switch -c add-search`.
+2. Commit on the branch as you go.
+3. When it's done and working, switch to `main` and merge it: `git merge add-search`.
+4. Delete the branch: `git branch -d add-search`.
+
+`main` only ever gets finished work, so it's always in a state you could share. And if an idea doesn't work out, you can switch back to `main` and leave the branch behind.
+
+## Check your understanding
+
+<Quiz title="Branches and merging">
+  <Question id="what-is-a-branch">
+    What is a branch in git?
+    <Option>A full copy of the project folder</Option>
+    <Option correct>A name that points at a commit, and moves forward as you commit</Option>
+    <Option>A backup that git makes before every merge</Option>
+    <Explanation>A branch is just a name for a line of commits. Creating one copies nothing, which is why branches are cheap to make and delete.</Explanation>
+  </Question>
+
+  <Question id="switch-create">
+    Which command creates a branch called `fix-total` and switches to it?
+    <Option>`git branch fix-total`</Option>
+    <Option correct>`git switch -c fix-total`</Option>
+    <Option>`git switch fix-total`</Option>
+    <Explanation>`-c` creates the branch, and `git switch` moves you onto it. `git branch fix-total` creates the branch but leaves you where you are, and `git switch fix-total` only works if the branch already exists.</Explanation>
+  </Question>
+
+  <Question id="merge-direction">
+    You've finished your work on a branch called `search`, and want it in `main`. What do you run?
+    <Option>`git merge main`, while on `search`</Option>
+    <Option correct>`git switch main`, then `git merge search`</Option>
+    <Option>`git switch search`, then `git merge search`</Option>
+    <Explanation>`git merge` brings the named branch into the branch you're on. So switch to the branch that should receive the work, `main`, and merge `search` into it.</Explanation>
+  </Question>
+
+  <Question id="fast-forward">
+    When can git merge with a fast-forward instead of making a merge commit?
+    <Option>When the branches changed different files</Option>
+    <Option correct>When the branch you're on has no new commits since the other branch started</Option>
+    <Option>When there are no merge conflicts</Option>
+    <Explanation>If only one branch moved on, git can just move the other branch's name forward to catch up. Once both branches have new commits, git has to combine them in a merge commit, even if they changed different files.</Explanation>
+  </Question>
+
+  <Question id="resolve-conflict">
+    A merge stops with a conflict in `app.py`. Which steps finish it?
+    <Option>Run `git merge` again until it works</Option>
+    <Option>Delete one of the branches, then merge again</Option>
+    <Option correct>Edit `app.py` to the version you want and remove the markers, then `git add app.py` and `git commit`</Option>
+    <Explanation>You decide what the conflicting lines should say, delete the `<<<<<<<`, `=======` and `>>>>>>>` lines, stage the file to mark it resolved, and commit to finish the merge. `git merge --abort` cancels it instead.</Explanation>
+  </Question>
+</Quiz>
+
+## Recap
+
+- A **branch** is a name that points at a commit. New commits go on the branch you're on, and the others stay where they are.
+- `git branch` lists branches, `git switch -c name` creates one and switches to it, and `git switch name` switches to an existing one, changing your files to match. Commit before you switch.
+- `git merge name` brings another branch's commits into the one you're on. If yours hasn't moved on, it's a **fast-forward**; if both have, git makes a **merge commit**.
+- `git log --oneline --graph` draws the history, branches and merges included.
+- A **merge conflict** means both branches changed the same lines. Edit the file to what it should be, remove the markers, then `git add` and `git commit`. `git merge --abort` cancels the merge.
+- `git branch -d name` deletes a merged branch. Git won't delete unmerged work unless you use `-D`.
+
+That's the end of the Foundations track. You can now write programs that make decisions, repeat work, organize data and split into functions, find and fix what goes wrong, and keep your work safe with git, trying out ideas on branches. When you're ready for more, the CS for Working Devs track looks at the ideas underneath, like how to tell whether code is fast.

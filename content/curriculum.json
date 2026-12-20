@@ -220,6 +220,13 @@
               "summary": "Track a project with git: stage changes, commit snapshots with good messages, see what changed with diff and log, and ignore files that don't belong.",
               "minutes": 15,
               "file": "foundations/version-control/saving-work-with-commits.mdx"
+            },
+            {
+              "slug": "branches-and-merging",
+              "title": "Branches and merging",
+              "summary": "Try out ideas on branches without risking working code, switch between them, merge finished work back, and resolve merge conflicts.",
+              "minutes": 15,
+              "file": "foundations/version-control/branches-and-merging.mdx"
             }
           ]
         }
