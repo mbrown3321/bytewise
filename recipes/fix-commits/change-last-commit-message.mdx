@@ -4,6 +4,18 @@ Use this when you've just made a commit and spotted a typo in the message, or wa
 git commit --amend -m "Fix the total for empty carts"
 ```
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Fix the totl for empty carts (HEAD -> main)
+```
+```commits after
+2e7f6c4 Add the cart
+8b1d3e0 Fix the totl for empty carts
+a4d5e6f ^2e7f6c4 Fix the total for empty carts (HEAD -> main)
+```
+</CommitGraph>
+
 Or run `git commit --amend` with no message to edit the old one in your editor.
 
 Amending replaces the last commit with a new one, so anything you've staged goes in too. Check `git status` first, and if something is staged that shouldn't be, unstage it with `git restore --staged <file>`.

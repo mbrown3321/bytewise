@@ -1,4 +1,5 @@
 import { codeTabsComponents } from "@/components/code-tabs";
+import { CommitGraph } from "@/components/commit-graph";
 import { exerciseComponents } from "@/components/exercise";
 import { quizComponents } from "@/components/quiz";
 import { compileLesson } from "@/lib/content/mdx";
@@ -8,6 +9,7 @@ const components = {
   ...quizComponents,
   ...codeTabsComponents,
   ...exerciseComponents,
+  CommitGraph,
 };
 
 /**

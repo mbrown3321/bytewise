@@ -1,5 +1,29 @@
 Use this when `main` has moved on since you started your branch and you want the new work, to test against it or to fix conflicts before your pull request is merged. There are two ways, merge and rebase.
 
+<CommitGraph>
+```commits before
+9d0e1f2 Add the cart
+2e7f6c4 Fix the cart total (origin/main)
+7a8b9c0 ^9d0e1f2 Add the search box
+c3b4a5d Add the results list (HEAD -> search)
+```
+```commits after merge
+9d0e1f2 Add the cart
+2e7f6c4 Fix the cart total (origin/main)
+7a8b9c0 ^9d0e1f2 Add the search box
+c3b4a5d Add the results list
+e5f6a7b ^c3b4a5d ^2e7f6c4 Merge remote-tracking branch 'origin/main' into search (HEAD -> search)
+```
+```commits after rebase
+9d0e1f2 Add the cart
+2e7f6c4 Fix the cart total (origin/main)
+7a8b9c0 ^9d0e1f2 Add the search box
+c3b4a5d Add the results list
+1a2b3c4 ^2e7f6c4 Add the search box
+5d6e7f8 Add the results list (HEAD -> search)
+```
+</CommitGraph>
+
 ## Merge main into your branch
 
 ```bash

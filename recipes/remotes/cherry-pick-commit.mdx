@@ -15,6 +15,22 @@ git switch release
 git cherry-pick f4c2a91
 ```
 
+<CommitGraph>
+```commits before
+9d0e1f2 Add the cart
+8b1d3e0 Add the checkout page
+f4c2a91 Fix the total for empty carts (main)
+3c4d5e6 ^9d0e1f2 Prepare the 1.0 release (HEAD -> release)
+```
+```commits after
+9d0e1f2 Add the cart
+8b1d3e0 Add the checkout page
+f4c2a91 Fix the total for empty carts (main)
+3c4d5e6 ^9d0e1f2 Prepare the 1.0 release
+6a7b8c9 Fix the total for empty carts (HEAD -> release)
+```
+</CommitGraph>
+
 Git makes a new commit on `release` with the same changes and message, and a new hash.
 
 ## More than one commit

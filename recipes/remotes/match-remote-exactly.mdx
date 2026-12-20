@@ -13,6 +13,21 @@ git fetch origin
 git reset --hard origin/main
 ```
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Try a new layout
+f4c2a91 Move the sidebar (HEAD -> main)
+7a8b9c0 ^2e7f6c4 Fix the cart total (origin/main)
+```
+```commits after
+2e7f6c4 Add the cart
+8b1d3e0 Try a new layout
+f4c2a91 Move the sidebar (backup-main)
+7a8b9c0 ^2e7f6c4 Fix the cart total (HEAD -> main, origin/main)
+```
+</CommitGraph>
+
 1. `git fetch origin` downloads the latest state of the remote without touching your files.
 2. `git reset --hard origin/main` moves your branch to the remote's version and makes every tracked file match it. Uncommitted changes to tracked files are deleted.
 

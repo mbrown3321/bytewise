@@ -14,6 +14,17 @@ git switch new-feature
 2. `git reset --hard HEAD~1` moves `main` back one commit. Use `HEAD~2` for two commits, and so on.
 3. `git switch new-feature` moves you to the branch, where your commit is waiting.
 
+<CommitGraph>
+```commits before
+2e7f6c4 Add the cart
+8b1d3e0 Add the search box (HEAD -> main)
+```
+```commits after
+2e7f6c4 Add the cart (main)
+8b1d3e0 Add the search box (HEAD -> new-feature)
+```
+</CommitGraph>
+
 ## Move them to a branch that already exists
 
 Copy the commit across with `git cherry-pick`, then remove it from `main`:
