@@ -21,8 +21,10 @@ With everyone using AI for their development workflows, it's easy to let fundame
   6. Hand off for review: the `hunk show` command, a summary of the changes, the review findings, and how to verify.
   7. Push only after the user approves, confirm CI passes, then mark the Linear issue Done.
 - The user may edit files during review. Treat those edits as intentional, never discard them, and fold them in before pushing.
-- CI (`.github/workflows/ci.yml`) runs lint, `format:check`, typecheck, tests, and `npm run build` on every push and PR.
-- Tests live next to the code they cover as `*.test.ts(x)` under `src/`. Vitest can't render async Server Components; cover those with E2E tests later.
+- CI (`.github/workflows/ci.yml`) runs lint, `format:check`, typecheck, tests, and `npm run build` on every push and PR, and the E2E tests in a separate `e2e` job.
+- Tests live next to the code they cover as `*.test.ts(x)` under `src/`. Vitest can't render async Server Components; cover those with E2E tests.
+- E2E tests are Playwright specs in `e2e/*.spec.ts`. `npm run test:e2e` builds the app, serves it on port 3100 and runs them in Chromium (run `npx playwright install chromium` once first). They run signed out, so they don't need Supabase running. Use accessible locators (roles and names) and take expected values from `content/` where you can (`e2e/lesson.ts`). They're too slow for the commit hook, so run them yourself before committing changes to pages or components.
+  - Playwright's test agents are in `.claude/agents/`, with their MCP server in `.mcp.json`: the planner explores the app from `e2e/seed.spec.ts` and writes a test plan, the generator turns a plan into specs, and the healer fixes failing specs. The healer is edited to report app bugs rather than skip tests or weaken checks; `npx playwright init-agents --loop=claude` overwrites it.
 
 ### Hooks (`.claude/settings.json`)
 

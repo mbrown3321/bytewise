@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Pyodide's runtime, copied from node_modules by scripts/copy-pyodide.mjs.
     "public/pyodide/**",
+    // Playwright's test output and HTML report.
+    "test-results/**",
+    "playwright-report/**",
     // Agent worktrees, which lint themselves from their own checkout.
     ".claude/worktrees/**",
   ]),
