@@ -242,7 +242,7 @@
     {
       "slug": "cs-for-working-devs",
       "title": "CS for Working Devs",
-      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory, git, containers and databases work under the hood, and how to test it.",
+      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory and git work under the hood, and how to test it.",
       "audience": "Self-taught and bootcamp developers who ship code and want to fill the gaps a CS degree would have covered.",
       "modules": [
         {
@@ -279,7 +279,15 @@
               "file": "cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays.mdx"
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "slug": "developer-tools",
+      "title": "Developer tools",
+      "description": "The command-line tools behind everyday development: the shell, HTTP and JSON, remote servers, containers, databases, and git workflows.",
+      "audience": "Developers who can write code and want to be at home with the tools around it.",
+      "modules": [
         {
           "slug": "containers",
           "title": "Containers",
@@ -290,7 +298,7 @@
               "title": "Docker: images and containers",
               "summary": "Run programs in containers, package your own app with a Dockerfile, publish ports, speed up builds with the layer cache, and keep data in volumes.",
               "minutes": 18,
-              "file": "cs-for-working-devs/containers/docker-images-and-containers.mdx"
+              "file": "developer-tools/containers/docker-images-and-containers.mdx"
             }
           ]
         },
@@ -304,7 +312,7 @@
               "title": "psql: exploring a Postgres database",
               "summary": "Connect to Postgres from the command line, find your way around an unfamiliar database, run queries, and change data safely with transactions.",
               "minutes": 18,
-              "file": "cs-for-working-devs/databases/exploring-postgres-with-psql.mdx"
+              "file": "developer-tools/databases/exploring-postgres-with-psql.mdx"
             }
           ]
         }

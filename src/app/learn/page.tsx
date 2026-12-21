@@ -6,7 +6,7 @@ import { getTracks } from "@/lib/content/loader";
 export const metadata: Metadata = {
   title: "Tracks",
   description:
-    "Every Bytewise track, from your first program to the computer science behind everyday code.",
+    "Every Bytewise track: your first program, the computer science behind everyday code, and the tools developers use every day.",
 };
 
 export default function LearnPage() {

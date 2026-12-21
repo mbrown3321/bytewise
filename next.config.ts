@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
     "/learn/**": ["./content/**/*"],
     "/git/**": ["./recipes/**/*", "./content/**/*"],
   },
+  // The Containers and Databases modules moved from CS for Working Devs to
+  // Developer tools (MAT-240). Old links and bookmarks keep working.
+  async redirects() {
+    return ["containers", "databases"].map((module) => ({
+      source: `/learn/cs-for-working-devs/${module}/:path*`,
+      destination: `/learn/developer-tools/${module}/:path*`,
+      permanent: true,
+    }));
+  },
   // Cross-origin isolation, so the Python runner can use SharedArrayBuffer to
   // pause on input() (MAT-110). It's site-wide because client-side navigation
   // keeps the document it started in, so headers on lesson routes alone would

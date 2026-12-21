@@ -52,7 +52,7 @@ export default function Home() {
           <p className="mt-2 text-muted">
             Pick the starting point that fits where you are.
           </p>
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {getTracks().map((track) => (
               <article
                 key={track.slug}
