@@ -10,7 +10,10 @@
           "summary": "Take back a commit you haven't pushed yet, keeping its changes in your files so you can fix them and commit again.",
           "safety": "rewrites-local-history",
           "file": "undo/undo-last-commit-keep-changes.mdx",
-          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "lessons": [
+            "foundations/version-control/saving-work-with-commits",
+            "foundations/version-control/undoing-and-sharing"
+          ],
           "related": [
             "revert-pushed-commit",
             "unstage-a-file",
@@ -23,6 +26,7 @@
           "summary": "Put every file back the way it was at the last commit, and delete new files you haven't committed.",
           "safety": "discards-uncommitted-work",
           "file": "undo/discard-all-local-changes.mdx",
+          "lessons": ["foundations/version-control/undoing-and-sharing"],
           "related": ["discard-changes-to-one-file", "match-remote-exactly"]
         },
         {
@@ -31,6 +35,7 @@
           "summary": "Put a single file back the way it was at the last commit, or at any older one.",
           "safety": "discards-uncommitted-work",
           "file": "undo/discard-changes-to-one-file.mdx",
+          "lessons": ["foundations/version-control/undoing-and-sharing"],
           "related": ["discard-all-local-changes", "unstage-a-file"]
         },
         {
@@ -39,7 +44,10 @@
           "summary": "Take a file out of the next commit without losing the changes you made to it.",
           "safety": "safe",
           "file": "undo/unstage-a-file.mdx",
-          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "lessons": [
+            "foundations/version-control/saving-work-with-commits",
+            "foundations/version-control/undoing-and-sharing"
+          ],
           "related": ["undo-last-commit-keep-changes", "stop-tracking-file"]
         },
         {
@@ -48,6 +56,7 @@
           "summary": "Add a new commit that reverses an old one, without rewriting history other people already have.",
           "safety": "safe",
           "file": "undo/revert-pushed-commit.mdx",
+          "lessons": ["foundations/version-control/undoing-and-sharing"],
           "related": ["undo-last-commit-keep-changes", "resolve-merge-conflict"]
         },
         {
@@ -56,6 +65,7 @@
           "summary": "Find commits that disappeared after a reset, a rebase or deleting a branch, using the reflog.",
           "safety": "safe",
           "file": "undo/recover-lost-commit.mdx",
+          "lessons": ["foundations/version-control/undoing-and-sharing"],
           "related": ["delete-branch", "match-remote-exactly"]
         }
       ]
@@ -70,7 +80,10 @@
           "summary": "Fix a typo or add detail to a commit message before you push, or reword an older commit.",
           "safety": "rewrites-local-history",
           "file": "fix-commits/change-last-commit-message.mdx",
-          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "lessons": [
+            "foundations/version-control/saving-work-with-commits",
+            "foundations/version-control/undoing-and-sharing"
+          ],
           "related": [
             "add-file-to-last-commit",
             "squash-commits",
@@ -83,7 +96,10 @@
           "summary": "Put a missing file or change into the commit you just made, or take one out.",
           "safety": "rewrites-local-history",
           "file": "fix-commits/add-file-to-last-commit.mdx",
-          "lessons": ["foundations/version-control/saving-work-with-commits"],
+          "lessons": [
+            "foundations/version-control/saving-work-with-commits",
+            "foundations/version-control/undoing-and-sharing"
+          ],
           "related": [
             "change-last-commit-message",
             "undo-last-commit-keep-changes"
@@ -138,6 +154,7 @@
           "summary": "Remove a branch you're done with, and clean up branches others have deleted.",
           "safety": "safe",
           "file": "branches/delete-branch.mdx",
+          "lessons": ["foundations/version-control/branches-and-merging"],
           "related": ["rename-branch", "recover-lost-commit"]
         },
         {
@@ -158,6 +175,7 @@
           "summary": "Fix the files git couldn't merge on its own, then finish the merge, rebase or cherry-pick.",
           "safety": "safe",
           "file": "branches/resolve-merge-conflict.mdx",
+          "lessons": ["foundations/version-control/branches-and-merging"],
           "related": ["update-branch-with-main", "push-rejected"]
         }
       ]
@@ -172,6 +190,7 @@
           "summary": "Get the commits someone else pushed, then push yours, and know when a force-push is OK.",
           "safety": "rewrites-shared-history",
           "file": "remotes/push-rejected.mdx",
+          "lessons": ["foundations/version-control/undoing-and-sharing"],
           "related": ["update-branch-with-main", "resolve-merge-conflict"]
         },
         {

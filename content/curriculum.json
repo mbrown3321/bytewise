@@ -3,7 +3,7 @@
     {
       "slug": "foundations",
       "title": "Foundations",
-      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, how to debug your code, and how to save your work with git.",
+      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, how to debug your code, and how to save and share your work with git.",
       "audience": "Complete beginners with no programming experience.",
       "modules": [
         {
@@ -212,7 +212,7 @@
         {
           "slug": "version-control",
           "title": "Version control with git",
-          "description": "Git better: save snapshots of your work, see what changed, and never lose code that used to work.",
+          "description": "Git better: save snapshots of your work, try out ideas on branches, undo mistakes, and share your code on GitHub.",
           "lessons": [
             {
               "slug": "saving-work-with-commits",
@@ -227,6 +227,13 @@
               "summary": "Try out ideas on branches without risking working code, switch between them, merge finished work back, and resolve merge conflicts.",
               "minutes": 15,
               "file": "foundations/version-control/branches-and-merging.mdx"
+            },
+            {
+              "slug": "undoing-and-sharing",
+              "title": "Undoing mistakes and sharing with GitHub",
+              "summary": "Undo edits, staged files, and commits safely, then push your project to GitHub, clone it, and pull changes from other computers.",
+              "minutes": 15,
+              "file": "foundations/version-control/undoing-and-sharing.mdx"
             }
           ]
         }

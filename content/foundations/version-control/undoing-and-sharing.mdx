@@ -1,0 +1,293 @@
+You can save your work in commits and try out ideas on branches. Two things are left. Everyone makes mistakes, so you need to know how to undo them, and your history so far lives on one computer, where a broken laptop could take it all. In this lesson you'll undo changes at every stage, from an edit you haven't staged to a commit you've already shared, and then put your project on GitHub to back it up and work on it from anywhere.
+
+## Undoing changes you haven't committed
+
+Say you've been editing `recipes.txt`, and you've made a mess of it. `git status` shows the change, and even tells you how to undo it:
+
+```console
+$ git status
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   recipes.txt
+
+no changes added to commit (use "git add" and/or "git commit -a")
+```
+
+`git restore` puts the file back to how it was in your last commit (or to the staged version, if you've staged some of its changes):
+
+```console
+$ git restore recipes.txt
+$ git status
+On branch main
+nothing to commit, working tree clean
+```
+
+Be careful with this one. Your edits were never committed, so git has no copy of them: once you restore the file, they're gone for good. Check `git diff` first to see exactly what you're about to lose. To throw away every change at once, see [Discard all local changes](/git/discard-all-local-changes).
+
+### Unstaging a file
+
+Another common slip is staging too much. Here, `git add .` picked up a personal `notes.txt` along with the change to `recipes.txt`:
+
+```console
+$ git add .
+$ git status
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	new file:   notes.txt
+	modified:   recipes.txt
+```
+
+`git restore --staged` takes a file out of the staging area. Unlike plain `git restore`, it doesn't touch the file itself, so nothing is lost:
+
+```console
+$ git restore --staged notes.txt
+$ git status
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   recipes.txt
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	notes.txt
+```
+
+## Fixing your last commit
+
+You commit, and then notice a typo in the message:
+
+```console
+$ git commit -m "Add lemonad"
+[main af0ab6e] Add lemonad
+ 1 file changed, 1 insertion(+)
+```
+
+`git commit --amend` replaces your last commit with a corrected one:
+
+```console
+$ git commit --amend -m "Add lemonade"
+[main 852012f] Add lemonade
+ Date: Sat Dec 19 09:10:00 2026 -0600
+ 1 file changed, 1 insertion(+)
+```
+
+It works for the contents too. If you forgot a file, or spot a mistake in the code, fix it, stage it with `git add`, then run `git commit --amend --no-edit`, which keeps the message as it is.
+
+Look at the hashes: `af0ab6e` became `852012f`. Git didn't edit the old commit, because commits never change. It made a new one and moved your branch to it. That's fine while the commit is only on your computer, but it matters once you've shared it, as you'll see below.
+
+## Undoing an older commit
+
+What about a commit further back, or one you've already shared? This time, someone removed the whole dessert section, and you want it back (`-3` shows only the last three commits):
+
+```console
+$ git log --oneline -3
+4d9044e (HEAD -> main) Remove the dessert section
+852012f Add lemonade
+ef47115 Merge branch 'soups'
+```
+
+`git revert` undoes a commit by adding a new one that does the opposite. Give it the commit's hash:
+
+```console
+$ git revert 4d9044e
+[main ce7e721] Revert "Remove the dessert section"
+ Date: Sat Dec 19 09:55:00 2026 -0600
+ 1 file changed, 3 insertions(+)
+```
+
+As with a merge, git opens your editor with a ready-made message, so save and close it. The desserts are back in `recipes.txt`, and the history keeps the whole story, including the mistake:
+
+```console
+$ git log --oneline -4
+ce7e721 (HEAD -> main) Revert "Remove the dessert section"
+4d9044e Remove the dessert section
+852012f Add lemonade
+ef47115 Merge branch 'soups'
+```
+
+### Which undo do you need?
+
+- **Edits you haven't staged:** `git restore file`. It throws the edits away.
+- **A file you staged by mistake:** `git restore --staged file`. The edits stay.
+- **Your last commit, not shared yet:** `git commit --amend`.
+- **Any other commit, or one you've shared:** `git revert hash`.
+
+For less common cases, like undoing a commit but keeping its changes, or getting back a commit you've lost, see the git recipes, such as [undo the last commit but keep the changes](/git/undo-last-commit-keep-changes) and [recover a lost commit](/git/recover-lost-commit).
+
+## Putting your project on GitHub
+
+So far, everything has happened on your own computer. A **remote** is a copy of your repository somewhere else, usually on a website like **GitHub**, the most popular place to host git projects. A remote gives you a backup, lets you work from several computers, and lets other people see your code and contribute to it.
+
+You'll need a free GitHub account, and you need to connect git to it, once on each computer you use, so GitHub knows it's you. GitHub's guide, [Set up Git](https://docs.github.com/en/get-started/git-basics/set-up-git), walks you through it.
+
+Then create an empty repository at [github.com/new](https://github.com/new). Give it a name, choose **Private** if you don't want anyone else to see it, and leave the options to add a README, `.gitignore` or license off, because your project already has its own files. GitHub shows you the new repository's URL, which you add to your project as a remote:
+
+```console
+$ git remote add origin https://github.com/sam-rivera/recipe-box.git
+```
+
+`origin` is the name of the remote. You can choose any name, but `origin` is what everyone uses for the main one.
+
+### Pushing your commits
+
+`git push` sends your commits to the remote. The first time, add `-u origin main`, which tells git that your `main` branch goes with `main` on `origin`:
+
+```console
+$ git push -u origin main
+To https://github.com/sam-rivera/recipe-box.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+```
+
+(Git also prints some progress lines, left out here.) `main` is now on GitHub. Refresh the page there, and you'll see your files and your whole history.
+
+From now on, a plain `git push` is enough. Commit as often as you like, and push whenever you want a backup, at least at the end of each day.
+
+Before you push, remember what you learned about secrets: anything you push can be read by everyone with access to the repository, and by the whole internet if it's public. Keep passwords and keys out of your commits with `.gitignore`. If one ever gets pushed, change it right away: a later commit that deletes it doesn't remove it from the history.
+
+## Working from another computer
+
+To get a copy of a repository from GitHub, use `git clone` with its URL. Say you've got a laptop too. Set it up the way you set up your first computer: install git, set your name and email, and connect git to GitHub. Then clone:
+
+```console
+$ git clone https://github.com/sam-rivera/recipe-box.git
+Cloning into 'recipe-box'...
+```
+
+This makes a `recipe-box` folder with all the files and the full history, and its `origin` already set, so you can commit and push from there right away. Cloning is also how you get a copy of someone else's project, such as an open source library you want to explore.
+
+Suppose you add chocolate mousse on the laptop, commit, and push. Back on your main computer, `git pull` fetches the new commits and merges them into your branch:
+
+```console
+$ git pull
+From https://github.com/sam-rivera/recipe-box
+   ce7e721..56029df  main       -> origin/main
+Updating ce7e721..56029df
+Fast-forward
+ recipes.txt | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+A good habit is to **pull before you start work**, and **push when you finish**, so every computer stays up to date.
+
+### When your push is rejected
+
+Sometimes you'll forget. If the remote has commits you don't, git won't let you push over them:
+
+```console
+$ git push
+To https://github.com/sam-rivera/recipe-box.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/sam-rivera/recipe-box.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+```
+
+As the hint says, pull first, then push again. Now both sides have new commits, though, and git won't guess how to combine them until you choose. Set it once to merge them, the way you merged branches in the last lesson:
+
+```bash
+git config --global pull.rebase false
+```
+
+Then `git pull` makes a merge commit (your editor opens with the message, as before), and your push goes through:
+
+```console
+$ git pull
+From https://github.com/sam-rivera/recipe-box
+   56029df..5e0f97e  main       -> origin/main
+Merge made by the 'ort' strategy.
+ recipes.txt | 1 +
+ 1 file changed, 1 insertion(+)
+$ git push
+To https://github.com/sam-rivera/recipe-box.git
+   5e0f97e..0893592  main -> main
+```
+
+If both sides changed the same lines, the pull stops with a merge conflict. [Resolve it](/git/resolve-merge-conflict) just as you would when merging a branch, then push.
+
+## Don't rewrite shared history
+
+There's one mistake worth knowing before you make it. Say you've pushed a commit, then spot a typo and fix it with `git commit --amend`. Your next push is rejected, even though nobody else changed anything:
+
+```console
+$ git push
+To https://github.com/sam-rivera/recipe-box.git
+ ! [rejected]        main -> main (non-fast-forward)
+error: failed to push some refs to 'https://github.com/sam-rivera/recipe-box.git'
+```
+
+Remember, amending makes a new commit. GitHub still has the old one, so your history and GitHub's no longer agree. You may find advice to use `git push --force`, which replaces GitHub's history with yours. On a shared branch, that can wipe out other people's commits, and everyone who pulled the old one ends up with a confusing mess.
+
+So follow a simple rule: **once a commit is shared, don't change it.** Fix a shared mistake with a new commit, or with `git revert`. Save `--amend` for commits that are still only on your computer.
+
+If you've already amended a pushed commit, and it's your only unpushed change, you can turn the fix into a new commit instead:
+
+```bash
+git reset --soft origin/main
+git commit -m "Fix a typo"
+git push
+```
+
+`git reset --soft origin/main` moves your branch back to the commit GitHub has and leaves your fix staged, ready to commit. (If you only changed the message, there's nothing left to commit: the old message stays, and that's fine.)
+
+## Check your understanding
+
+<Quiz title="Undoing mistakes and sharing with GitHub">
+  <Question id="restore-loses-edits">
+    You run `git restore app.py`. What happens to the edits you made to `app.py` since your last commit?
+    <Option>They're saved in a new commit</Option>
+    <Option>They move to the staging area</Option>
+    <Option correct>They're lost, and git can't get them back</Option>
+    <Explanation>`git restore` puts the file back to the version in your last commit. Your edits were never committed, so git has no copy of them. Check `git diff` first to see what you'd lose.</Explanation>
+  </Question>
+
+  <Question id="unstage">
+    You ran `git add .` and staged `notes.txt` by mistake. How do you unstage it without losing your notes?
+    <Option>`git restore notes.txt`</Option>
+    <Option correct>`git restore --staged notes.txt`</Option>
+    <Option>`git revert notes.txt`</Option>
+    <Explanation>`--staged` takes the file out of the staging area and leaves the file itself alone. Without it, `git restore` changes the file to match the staged or committed version.</Explanation>
+  </Question>
+
+  <Question id="undo-shared-commit">
+    You pushed a commit yesterday, and it broke the site. What's the safe way to undo it?
+    <Option>`git commit --amend`</Option>
+    <Option correct>`git revert` with the commit's hash, then `git push`</Option>
+    <Option>Delete the commit, then `git push --force`</Option>
+    <Explanation>`git revert` adds a new commit that undoes the old one, so the history everyone else has still matches. Amending or force-pushing replaces commits that other people may already have.</Explanation>
+  </Question>
+
+  <Question id="clone-or-pull">
+    You already have a project on your computer, and a teammate has pushed new commits to it. How do you get them?
+    <Option>`git clone` with the project's URL</Option>
+    <Option correct>`git pull`</Option>
+    <Option>`git push`</Option>
+    <Explanation>`git pull` fetches the new commits and merges them into your branch. `git clone` is for getting a repository you don't have yet, and `git push` sends commits the other way.</Explanation>
+  </Question>
+
+  <Question id="rejected-push">
+    Your push is rejected with "fetch first". What does that mean?
+    <Option correct>The remote has commits you don't have yet, so pull them first</Option>
+    <Option>You don't have permission to push to this repository</Option>
+    <Option>Your last commit has a mistake in it</Option>
+    <Explanation>Pushing would leave out the remote's new commits, so git stops you. Run `git pull` to merge them into your branch, resolve any conflicts, then push again.</Explanation>
+  </Question>
+</Quiz>
+
+## Recap
+
+- `git restore file` throws away edits you haven't staged. They can't be recovered, so check `git diff` first.
+- `git restore --staged file` unstages a file and keeps its edits.
+- `git commit --amend` replaces your last commit. Use it only before you've shared the commit.
+- `git revert hash` adds a new commit that undoes an old one. It's the safe way to undo shared work.
+- A **remote**, usually called `origin`, is a copy of your repository on a site like GitHub. `git push` sends your commits to it, `git pull` brings new ones down and merges them, and `git clone` gets a copy of a repository you don't have yet.
+- If a push is rejected because the remote has new commits, pull, then push again.
+- Once a commit is shared, don't change it: fix mistakes with a new commit.
+
+That's the end of the Foundations track. You can now write programs that make decisions, repeat work, organize data and split into functions, find and fix what goes wrong, and keep your work safe and shared with git. When you're ready for more, the CS for Working Devs track looks at the ideas underneath, like how to tell whether code is fast.
