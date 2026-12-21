@@ -1,0 +1,386 @@
+Sooner or later you need to look inside a database: a page shows the wrong total, a script failed halfway, or you've joined a project and want to know what it stores. **psql** is the command-line tool that comes with PostgreSQL (or **Postgres**), and it works the same on your laptop, on a server and inside a container. In this lesson you'll use it to explore a database you've never seen, run queries, and change data without the fear of breaking something.
+
+You don't need to know much SQL, the language for asking a database questions. Each statement is explained as it comes up.
+
+## A client and a server
+
+Postgres is a **server**: a program that runs all the time, looks after the data, and waits for requests. psql is a **client**. It sends the server what you type and prints what comes back. Your application is another client of the same server, so you can use psql to see the data your code sees, even when the server is on another machine.
+
+## Starting a practice database
+
+The quickest way to get a Postgres server to experiment on is a container (see [Docker: images and containers](/learn/cs-for-working-devs/containers/docker-images-and-containers)):
+
+```bash
+docker run -d --name db -e POSTGRES_PASSWORD=practice postgres:17-alpine
+```
+
+`-e` sets an environment variable in the container. This image needs one to choose the password of the first user, `postgres`.
+
+The image includes psql too, so you can run it inside the container:
+
+```console
+$ docker exec -it db psql -U postgres
+psql (17.12)
+Type "help" for help.
+
+postgres=#
+```
+
+If you see `No such file or directory` and `Is the server running` instead, the server is still starting. Wait a few seconds and try again.
+
+`postgres=#` is the prompt, and it shows the name of the database you're connected to. One server can hold many databases. Create one for this lesson, and connect to it with `\c`:
+
+```text
+postgres=# CREATE DATABASE shop;
+CREATE DATABASE
+postgres=# \c shop
+You are now connected to database "shop" as user "postgres".
+shop=#
+```
+
+Now give it something to explore. Paste this in, and don't worry about the details: it makes two tables and adds some rows.
+
+```sql
+CREATE TABLE customers (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL UNIQUE,
+  phone text
+);
+
+CREATE TABLE orders (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id integer NOT NULL REFERENCES customers (id),
+  total numeric(8, 2) NOT NULL,
+  status text NOT NULL DEFAULT 'pending'
+);
+
+INSERT INTO customers (name, email, phone) VALUES
+  ('Ana Silva', 'ana@example.com', '555-0101'),
+  ('Ben Okafor', 'ben@example.com', NULL),
+  ('Chloe Martin', 'chloe@example.com', '');
+
+INSERT INTO orders (customer_id, total, status) VALUES
+  (1, 25.00, 'shipped'),
+  (1, 40.50, 'pending'),
+  (2, 12.99, 'pending'),
+  (3, 99.00, 'cancelled');
+```
+
+## Two kinds of command
+
+Everything you type at the prompt is one of two things:
+
+- **SQL statements**, like `CREATE DATABASE shop;`. psql sends them to the server. They can cover several lines, and **they end with a semicolon**.
+- **Backslash commands**, like `\c shop`. These are instructions to psql itself. They fit on one line and don't need a semicolon.
+
+Forgetting the semicolon catches everyone. You press Enter, and nothing seems to happen:
+
+```text
+shop=# SELECT count(*) FROM orders
+shop-#
+```
+
+Nothing is broken. The prompt changed from `=#` to `-#`, which means psql is waiting for the rest of the statement. Type `;` and press Enter to run it, or `\r` to throw away what you've typed and start again.
+
+The prompt is worth a glance whenever psql does something you don't expect:
+
+| Prompt | Meaning |
+| --- | --- |
+| `shop=#` | Ready for a new command |
+| `shop-#` | Waiting for the rest of a statement |
+| `shop'#` | Waiting for a closing quote |
+| `shop(#` | Waiting for a closing bracket |
+| `shop=*#` | Inside a transaction (more on those below) |
+| `shop=!#` | Inside a transaction that has failed |
+
+The `#` means you're connected as a **superuser**, who is allowed to do anything. Ordinary users see `>` instead.
+
+## Finding your way around
+
+When you meet an unfamiliar database, start with these:
+
+| Command | Shows |
+| --- | --- |
+| `\l` | The databases on this server |
+| `\dt` | The tables in the current schema, usually `public` |
+| `\d orders` | One table's columns and rules |
+| `\conninfo` | Which server and database you're connected to, and as whom |
+| `\?` | Every backslash command |
+| `\h UPDATE` | The syntax of an SQL statement |
+| `\q` | Nothing: it quits psql |
+
+Long output opens in a **pager**, which shows one screen at a time. Press Space for the next screen and `q` to get back to the prompt.
+
+List the tables first:
+
+```text
+shop=# \dt
+           List of relations
+ Schema |   Name    | Type  |  Owner
+--------+-----------+-------+----------
+ public | customers | table | postgres
+ public | orders    | table | postgres
+(2 rows)
+```
+
+("Relation" is the database world's word for a table, or something like one.) A **schema** is a named group of tables, and `\dt` shows only the ones Postgres searches by default. If a database looks empty, list its schemas with `\dn`, then look inside one with, for example, `\dt billing.*`.
+
+Now look at one table more closely:
+
+```text
+shop=# \d orders
+                              Table "public.orders"
+   Column    |     Type     | Collation | Nullable |           Default
+-------------+--------------+-----------+----------+------------------------------
+ id          | integer      |           | not null | generated always as identity
+ customer_id | integer      |           | not null |
+ total       | numeric(8,2) |           | not null |
+ status      | text         |           | not null | 'pending'::text
+Indexes:
+    "orders_pkey" PRIMARY KEY, btree (id)
+Foreign-key constraints:
+    "orders_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES customers(id)
+```
+
+That's a lot of information about data you haven't looked at yet:
+
+- **The columns** and the type of value each one holds. `numeric(8,2)` is an exact number with two decimal places, a good fit for money.
+- **What's required.** `not null` means every row must have a value.
+- **What identifies a row.** The **primary key**, `id`, is different for every row.
+- **How tables connect.** The **foreign key** says that every `customer_id` must match the `id` of a row in `customers`. The server refuses an order for a customer who doesn't exist. (`\d customers` shows the same link from the other side, under `Referenced by`.)
+- **What's quick to find.** An **index** lets the server find rows without reading the whole table. A `btree` index is a sorted structure, so a lookup is [O(log n)](/learn/cs-for-working-devs/big-o/big-o-in-everyday-code).
+
+## Running queries
+
+`SELECT` reads data. Name the columns you want, or use `*` for all of them:
+
+```text
+shop=# SELECT * FROM customers;
+ id |     name     |       email       |  phone
+----+--------------+-------------------+----------
+  1 | Ana Silva    | ana@example.com   | 555-0101
+  2 | Ben Okafor   | ben@example.com   |
+  3 | Chloe Martin | chloe@example.com |
+(3 rows)
+```
+
+On a table you don't know, add a limit, as in `SELECT * FROM customers LIMIT 10;`. It might have millions of rows.
+
+Ben and Chloe both seem to have no phone number, but they're not the same. Ben's is `NULL`, which means "no value". Chloe's is an empty piece of text. psql prints both as a blank, which can hide a bug, so tell it to show `NULL` as something you can see:
+
+```text
+shop=# \pset null '(null)'
+Null display is "(null)".
+shop=# SELECT name, phone FROM customers;
+     name     |  phone
+--------------+----------
+ Ana Silva    | 555-0101
+ Ben Okafor   | (null)
+ Chloe Martin |
+(3 rows)
+```
+
+`WHERE` picks out rows. `NULL` needs `IS NULL`, because `NULL` isn't equal to anything, even itself, so `phone = NULL` never matches:
+
+```text
+shop=# SELECT name, email FROM customers WHERE phone IS NULL;
+    name    |      email
+------------+-----------------
+ Ben Okafor | ben@example.com
+(1 row)
+```
+
+You can also ask for a summary. This counts the orders with each status:
+
+```text
+shop=# SELECT status, count(*) FROM orders GROUP BY status ORDER BY status;
+  status   | count
+-----------+-------
+ cancelled |     1
+ pending   |     2
+ shipped   |     1
+(3 rows)
+```
+
+`ORDER BY` sorts the result. Without it, the server can return rows in any order.
+
+### When the output is hard to read
+
+Tables with many columns wrap around the screen and turn into soup. `\x` switches to **expanded** display, with one column per line:
+
+```text
+shop=# \x
+Expanded display is on.
+shop=# SELECT * FROM orders WHERE id = 1;
+-[ RECORD 1 ]--------
+id          | 1
+customer_id | 1
+total       | 25.00
+status      | shipped
+```
+
+Type `\x` again to turn it off, or use `\x auto` to have psql switch only when a result is too wide.
+
+## Changing data safely
+
+`UPDATE` changes rows that already exist. Say order 2 has been shipped, so you want to change its status. If you forget the `WHERE` that says which order you mean, you mark **every** order as shipped, and there's no undo. By default, each statement is saved permanently as soon as it finishes.
+
+A **transaction** gives you a chance to check first. After `BEGIN`, your changes are provisional. `COMMIT` makes them permanent, and `ROLLBACK` throws them away. Here's that mistake again, inside a transaction:
+
+```text
+shop=# BEGIN;
+BEGIN
+shop=*# UPDATE orders SET status = 'shipped';
+UPDATE 4
+shop=*# ROLLBACK;
+ROLLBACK
+```
+
+The clue is `UPDATE 4`: psql tells you how many rows changed. You expected 1, so you roll back, and it's as if nothing happened.
+
+This works because Postgres doesn't overwrite a row when you update it. It writes a new version and keeps the old one. Other connections go on reading the old version until you commit, and rolling back just means the new one is ignored.
+
+Now do it properly:
+
+```text
+shop=# BEGIN;
+BEGIN
+shop=*# UPDATE orders SET status = 'shipped' WHERE id = 2;
+UPDATE 1
+shop=*# SELECT id, status FROM orders ORDER BY id;
+ id |  status
+----+-----------
+  1 | shipped
+  2 | shipped
+  3 | pending
+  4 | cancelled
+(4 rows)
+
+shop=*# COMMIT;
+COMMIT
+```
+
+Make this a habit whenever you change data by hand: **begin, change, check, then commit**. Another good habit is to write the `WHERE` as a `SELECT` first, to see which rows it matches.
+
+Two things can surprise you:
+
+- **An error spoils the whole transaction.** The prompt changes to `=!#`, and every statement after it fails with `current transaction is aborted`. Type `ROLLBACK;` and start again. (`COMMIT` rolls back too, because there's nothing good to save.)
+- **An open transaction can block other people.** They can still read the rows you've changed, but the rows are locked, so anyone who tries to change them has to wait until you finish. That includes your application. Don't go to lunch between `BEGIN` and `COMMIT`.
+
+## Connecting to other databases
+
+Inside the container, psql found the server by itself and didn't ask for a password. For most databases you need to say where it is and who you are. This example uses a made-up server, and needs psql installed on your own computer:
+
+```bash
+psql -h db.example.com -p 5432 -U app -d shop
+```
+
+That's the host, port, user and database. Port 5432 is the default, so you can usually leave it out. The same details are often written as one **connection string**, which is what you'll find in many applications' settings:
+
+```bash
+psql "postgresql://app@db.example.com:5432/shop"
+```
+
+psql asks for the password if the server wants one. A connection string can include it, as `app:password@`, but don't type one like that: it's saved in your shell's history, and other users of the machine may see it in the list of running programs. For a server you use often, keep the password in psql's [password file](https://www.postgresql.org/docs/current/libpq-pgpass.html) instead.
+
+Before you change anything, check `\conninfo`. Many a disaster began with someone who thought they were connected to a test database.
+
+## Using psql in scripts
+
+psql can also run a command and exit, which is handy in scripts. Quit psql with `\q` first, because these commands run in your own shell. `-c` runs one command:
+
+```console
+$ docker exec db psql -U postgres -d shop -c "SELECT count(*) FROM orders"
+ count
+-------
+     4
+(1 row)
+```
+
+Add `--csv` to get output that a spreadsheet or another program can read. Here `>` saves it to a file on your own computer:
+
+```bash
+docker exec db psql -U postgres -d shop --csv -c "SELECT * FROM orders" > orders.csv
+```
+
+`-f` runs a whole file of SQL. It has a dangerous default: if one statement fails, psql prints the error, **carries on with the next statement**, and still reports success at the end. To see a safer way, save this as `changes.sql`. The second statement fails, because `status` can't be `NULL`:
+
+```sql
+UPDATE orders SET status = 'shipped' WHERE id = 3;
+UPDATE orders SET status = NULL WHERE id = 4;
+```
+
+Then run it with two extra options:
+
+```console
+$ docker exec -i db psql -U postgres -d shop -v ON_ERROR_STOP=1 --single-transaction -f - < changes.sql
+UPDATE 1
+psql:<stdin>:2: ERROR:  null value in column "status" of relation "orders" violates not-null constraint
+DETAIL:  Failing row contains (4, 3, 99.00, null).
+```
+
+(The file is on your computer, not in the container, so `-i` and `<` pass it in, and `-f -` reads it. With psql on your own computer, it's just `-f changes.sql`.)
+
+`ON_ERROR_STOP` stops at the first error and tells your script that it failed. `--single-transaction` wraps the file in one transaction, so either all of it is applied or none of it is. Order 3 is still pending, even though its `UPDATE` worked. Use both options for any file that changes data.
+
+When you've finished with the practice database, remove the container. `-v` also deletes the volume that the Postgres image creates for its data:
+
+```bash
+docker rm -f -v db
+```
+
+## Check your understanding
+
+<Quiz title="psql: exploring a Postgres database">
+  <Question id="missing-semicolon">
+    You type `SELECT * FROM orders`, press Enter, and the prompt changes to `shop-#`. What's going on?
+    <Option>The table is empty</Option>
+    <Option>The query is running, and is taking a long time</Option>
+    <Option correct>psql is waiting for the rest of the statement, because there's no semicolon</Option>
+    <Explanation>SQL statements can cover several lines, so psql sends nothing until it sees a `;`. Type one and press Enter to run the query.</Explanation>
+  </Question>
+
+  <Question id="describe-table">
+    Which command shows the columns of the `customers` table, and which other tables refer to it?
+    <Option>`\dt`</Option>
+    <Option correct>`\d customers`</Option>
+    <Option>`SELECT * FROM customers;`</Option>
+    <Explanation>`\d` followed by a table's name describes it: columns, types, keys, and references. `\dt` only lists the tables, and `SELECT` shows the rows.</Explanation>
+  </Question>
+
+  <Question id="unexpected-row-count">
+    In a transaction, you run an `UPDATE` meant for one customer, and psql prints `UPDATE 3120`. What should you do?
+    <Option>`COMMIT;`, then fix the other rows</Option>
+    <Option correct>`ROLLBACK;`, then fix the `WHERE`</Option>
+    <Option>`\q`, because the change is already permanent</Option>
+    <Explanation>The number is how many rows changed. Nothing is permanent until `COMMIT`, so `ROLLBACK` undoes all of it.</Explanation>
+  </Question>
+
+  <Question id="find-nulls">
+    How do you find the customers whose `phone` is `NULL`?
+    <Option>`SELECT * FROM customers WHERE phone = NULL;`</Option>
+    <Option>`SELECT * FROM customers WHERE phone = '';`</Option>
+    <Option correct>`SELECT * FROM customers WHERE phone IS NULL;`</Option>
+    <Explanation>`NULL` isn't equal to anything, so `= NULL` never matches. `''` is an empty piece of text, which is a value, so that finds different customers.</Explanation>
+  </Question>
+
+  <Question id="script-errors">
+    You run `psql -d shop -f changes.sql`, and the second of its three statements fails. What happens by default?
+    <Option correct>The first and third statements are still applied</Option>
+    <Option>Only the first statement is applied</Option>
+    <Option>None of them are applied</Option>
+    <Explanation>psql carries on after an error. `-v ON_ERROR_STOP=1` makes it stop at the first one, and adding `--single-transaction` undoes the statements that came before it.</Explanation>
+  </Question>
+</Quiz>
+
+## Key takeaways
+
+- psql is a client: it sends SQL to a Postgres server, which may be on another machine, and prints the results.
+- SQL statements end with a semicolon. Backslash commands are for psql itself, and don't need one.
+- When psql does something odd, read the prompt. `-#` means it's waiting for you to finish a statement.
+- To explore a database, list its tables with `\dt` (and its schemas with `\dn`), then describe one with `\d` and its name.
+- Make `NULL` visible with `\pset null '(null)'`, and use `\x` when rows are too wide to read.
+- An update writes a new version of a row. Until you commit, only you can see it, and you can still roll it back.
+- Before changing data by hand, check `\conninfo`. Then begin, change, check the row count, and commit or roll back.
+- In scripts, use `-v ON_ERROR_STOP=1` and `--single-transaction`, so a failure stops everything and leaves nothing half done.

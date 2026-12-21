@@ -242,7 +242,7 @@
     {
       "slug": "cs-for-working-devs",
       "title": "CS for Working Devs",
-      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory, git and containers work under the hood, and how to test it.",
+      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory, git, containers and databases work under the hood, and how to test it.",
       "audience": "Self-taught and bootcamp developers who ship code and want to fill the gaps a CS degree would have covered.",
       "modules": [
         {
@@ -291,6 +291,20 @@
               "summary": "Run programs in containers, package your own app with a Dockerfile, publish ports, speed up builds with the layer cache, and keep data in volumes.",
               "minutes": 18,
               "file": "cs-for-working-devs/containers/docker-images-and-containers.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "databases",
+          "title": "Databases",
+          "description": "How databases store, find and protect your data, and how to work with them directly.",
+          "lessons": [
+            {
+              "slug": "exploring-postgres-with-psql",
+              "title": "psql: exploring a Postgres database",
+              "summary": "Connect to Postgres from the command line, find your way around an unfamiliar database, run queries, and change data safely with transactions.",
+              "minutes": 18,
+              "file": "cs-for-working-devs/databases/exploring-postgres-with-psql.mdx"
             }
           ]
         }
