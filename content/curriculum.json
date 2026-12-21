@@ -235,7 +235,7 @@
     {
       "slug": "cs-for-working-devs",
       "title": "CS for Working Devs",
-      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory and git work under the hood, and how to test it.",
+      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory, git and containers work under the hood, and how to test it.",
       "audience": "Self-taught and bootcamp developers who ship code and want to fill the gaps a CS degree would have covered.",
       "modules": [
         {
@@ -270,6 +270,20 @@
               "summary": "See how arrays sit in memory, why indexing is O(1) and inserting in the middle is O(n), and how dynamic arrays grow with amortized O(1) appends.",
               "minutes": 14,
               "file": "cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "containers",
+          "title": "Containers",
+          "description": "What a container really is, and how to package your own programs so they run the same way everywhere.",
+          "lessons": [
+            {
+              "slug": "docker-images-and-containers",
+              "title": "Docker: images and containers",
+              "summary": "Run programs in containers, package your own app with a Dockerfile, publish ports, speed up builds with the layer cache, and keep data in volumes.",
+              "minutes": 18,
+              "file": "cs-for-working-devs/containers/docker-images-and-containers.mdx"
             }
           ]
         }

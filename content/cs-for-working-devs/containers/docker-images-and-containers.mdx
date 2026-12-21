@@ -1,0 +1,375 @@
+"It works on my machine" usually means something outside the code is different: another version of Python or Node, a missing system library, a setting nobody wrote down. **Docker** deals with this by packaging your program together with everything it needs to run. In this lesson you'll run programs in containers, package a small web app of your own, and learn enough about what happens underneath to explain slow builds, unreachable ports and vanishing data.
+
+## Images and containers
+
+Two words come up in almost every Docker command:
+
+- An **image** is a read-only package: a set of files (your code, the language runtime, the system libraries) plus some settings, such as which command to run.
+- A **container** is a running, or stopped, instance of an image.
+
+It's like the relationship between a class and its objects. You build an image once, then start as many containers from it as you like, and what one container does to its files doesn't affect the image or the other containers.
+
+Images are shared through a **registry**. The default one is [Docker Hub](https://hub.docker.com/), which has official images for most languages and databases.
+
+## Running a container
+
+To try it, install [Docker Desktop](https://docs.docker.com/get-started/get-docker/), or Docker Engine on Linux. Then run a language you may not even have installed:
+
+```console
+$ docker run --rm python:3.14-slim python --version
+Python 3.14.11
+$ docker run --rm node:24-slim node --version
+v24.24.0
+```
+
+The first time, Docker also prints its progress as it downloads each image. The parts of the command are:
+
+- `docker run` creates a container from an image and starts it.
+- `--rm` removes the container when it finishes. Without it, stopped containers stay on your disk.
+- `python:3.14-slim` is the image. The part after the colon is its **tag**, which usually names a version. Leave it out and you get `latest`, which can mean something different next month, so name a version.
+- `python --version` is the command to run inside the container.
+
+Nothing was installed on your own system: the Python and Node you just ran exist only inside their images.
+
+## A container is a process, not a small computer
+
+A container can look like a separate machine. It has its own files, its own network address and its own list of processes. But it's really an ordinary process that the operating system has isolated from the others.
+
+This is the main difference from a **virtual machine**. A virtual machine runs a whole operating system of its own, including the **kernel**, the core part that manages memory, files and hardware. Containers share the kernel of the machine they run on.
+
+```text
+virtual machines                    containers
+
+┌─────────┐ ┌─────────┐             ┌─────────┐ ┌─────────┐
+│  app A  │ │  app B  │             │  app A  │ │  app B  │
+│  files  │ │  files  │             │  files  │ │  files  │
+│ kernel  │ │ kernel  │             └─────────┘ └─────────┘
+└─────────┘ └─────────┘             ┌─────────────────────┐
+┌─────────────────────┐             │    shared kernel    │
+│     hypervisor      │             └─────────────────────┘
+└─────────────────────┘
+```
+
+On Linux, two kernel features do the work. **Namespaces** limit what a process can see, such as its files, network and other processes. **Control groups** limit what it can use, such as memory and processor time.
+
+This explains a few things:
+
+- **Containers start fast**, often in well under a second, because there's no operating system to boot.
+- **A container lives as long as its main process.** When that process exits, the container stops. A container that "stops straight away" usually ran a command that finished or crashed.
+- **Linux containers need a Linux kernel.** On macOS and Windows, Docker Desktop runs a small Linux virtual machine in the background, and your containers share its kernel.
+- **The isolation is weaker than a virtual machine's**, because everything shares one kernel. Don't rely on a container alone to run code you don't trust.
+
+## Packaging your own app
+
+You describe how to build an image in a text file named `Dockerfile`. The example here is a small web app that counts its visits: it listens on port 8000, and keeps the count in the file `/data/visits.txt`. Its code uses one library, Flask in Python or Express in JavaScript. The app's code isn't shown, because Docker doesn't care what's in it. Read along, or try the same steps on a small web app of your own.
+
+If the app is written in Python, as `app.py` with its libraries listed in `requirements.txt`, the `Dockerfile` is:
+
+```dockerfile
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+CMD ["python", "app.py"]
+```
+
+If it's written in JavaScript, as `server.js` with its libraries listed in `package.json` and `package-lock.json`, it has the same shape:
+
+```dockerfile
+FROM node:24-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+CMD ["node", "server.js"]
+```
+
+Each line is an instruction:
+
+- `FROM` picks the **base image** to start from.
+- `WORKDIR` sets the folder that later instructions run in, creating it if needed.
+- `COPY` copies files from your project into the image. The last path is where they go, and `.` means the current folder.
+- `RUN` runs a command **while the image is being built**, such as installing libraries, and saves the result in the image.
+- `CMD` sets the command to run **when a container starts**.
+
+Mixing up those last two is a common mistake.
+
+Build the image from the project's folder. `-t` gives it a name, and the `.` at the end tells Docker which folder to copy files from:
+
+```bash
+docker build -t visits .
+```
+
+## Reaching the app: ports
+
+Start a container from your image:
+
+```console
+$ docker run -d --name web -p 8000:8000 visits
+2ab8c5be655856c032ecd4f7de514af29643ee5d5854ba806e6533a35514d5a4
+$ curl localhost:8000
+Visits: 1
+$ curl localhost:8000
+Visits: 2
+```
+
+`-d` runs it in the background (detached) and prints the container's ID, and `--name` gives it a name to use in other commands.
+
+`-p 8000:8000` **publishes** a port. A container has its own network, so a program listening on port 8000 inside it can't be reached at `localhost:8000` on your computer until you connect the two. The order is `-p <your computer>:<container>`, so `-p 3000:8000` would make the same app available at `localhost:3000`. This can also let other computers on your network connect. To keep the app to your own computer, use `-p 127.0.0.1:8000:8000`.
+
+If you've published the port and still can't connect, check which address the app listens on. Many development servers listen only on `127.0.0.1`, also known as `localhost`. Inside a container, that means "this container only". Set the app to listen on `0.0.0.0`, which means every network address the container has.
+
+## Looking inside
+
+These commands cover most day-to-day work:
+
+```bash
+docker ps                   # List running containers (-a includes stopped ones)
+docker logs web             # Show what the app has printed
+docker exec -it web bash    # Open a shell inside the running container
+docker stop web             # Stop the container
+docker start web            # Start it again
+docker rm web               # Remove it, once it's stopped
+```
+
+When something goes wrong, start with `docker ps -a` to see whether the container is still running, then `docker logs` to find out why not.
+
+## Layers and the build cache
+
+Look at the `Dockerfile` again. Why copy the list of libraries first, instead of copying everything at once? Because of the **build cache**. Docker builds an image as a stack of **layers**, where each layer holds the files that one instruction added or changed. When you build again, it reuses a saved layer if the instruction is the same and, for `COPY`, the copied files are the same too. But each layer builds on the one below it, so once one step has to run again, **every step after it runs again too**.
+
+Here's part of the output from a second build of the Python version, after editing only `app.py`:
+
+```text
+=> CACHED [2/5] WORKDIR /app
+=> CACHED [3/5] COPY requirements.txt .
+=> CACHED [4/5] RUN pip install -r requirements.txt
+=> [5/5] COPY . .
+```
+
+`requirements.txt` hasn't changed, so Docker skips the slow install and only copies the code again. Now imagine a `Dockerfile` that copies everything first:
+
+```dockerfile
+COPY . .
+RUN pip install -r requirements.txt
+```
+
+Every edit to any file changes what `COPY . .` copies, so every build reinstalls every library. The rule is to **put what changes least at the top, and what changes most at the bottom**.
+
+`RUN` has a trap of its own. Docker compares the text of the command, not what it would do today, so a cached `RUN apt-get update` can be months old. To ignore the cache for one build, use `docker build --no-cache`.
+
+### Keep files out of the image
+
+`COPY . .` copies everything in the folder, including things that don't belong in an image. List those in a `.dockerignore` file, next to the `Dockerfile`:
+
+```text
+.git
+**/.env
+**/.venv
+**/__pycache__
+**/node_modules
+```
+
+It works much like the `.gitignore` file from [saving your work with commits](/learn/foundations/version-control/saving-work-with-commits), with one difference to watch for: a plain `.env` matches only at the top of the folder, so you need `**/` to match in every folder below it too.
+
+This makes builds quicker, and stops libraries installed for your own system from overwriting the ones installed in the image. It also protects your secrets: anyone who has the image can read every file in it. Deleting a secret in a later instruction doesn't help, because the earlier layer still contains it.
+
+## Where your data goes
+
+Stop the `web` container, start it again, and the count carries on from where it was. Remove it and run a new one, and the count starts again:
+
+```console
+$ docker rm -f web
+web
+$ docker run -d --name web -p 8000:8000 visits
+90c8bc51f7626b3d511954123300ffc405a8cc880ced6a9e8bcf6af9619af1bb
+$ curl localhost:8000
+Visits: 1
+```
+
+(`rm -f` stops and removes a container in one step.)
+
+An image's layers are read-only, so Docker gives each container a thin **writable layer** of its own on top. Everything the container writes goes there, including `/data/visits.txt`, and removing the container deletes that layer.
+
+That's useful, because every new container starts from the same known state. It also means that data you want to keep must live outside the container, in a **volume**: storage that Docker manages separately. `-v` connects a volume to a folder in the container:
+
+```bash
+docker rm -f web
+docker run -d --name web -p 8000:8000 -v visits-data:/data visits
+```
+
+Now anything the app writes to `/data` goes to the volume named `visits-data`, which Docker creates if it doesn't exist. Run both commands again, and the new container carries on from the old one's count. This matters most for databases: a database in a container without a volume loses everything when the container is removed.
+
+Treat containers as disposable. To change your app, don't edit files inside a running container: change the code, build a new image, and replace the container.
+
+## Check your understanding
+
+<Quiz title="Docker: images and containers">
+  <Question id="image-vs-container">
+    You start three containers from one image, and one of them deletes a file. What happens to the others?
+    <Option>The file disappears from all three, because they share the image</Option>
+    <Option correct>Nothing: each container has its own writable layer</Option>
+    <Option>The file disappears from the image, so only new containers are affected</Option>
+    <Explanation>The image is read-only. A container's changes, including deletions, are recorded only in its own writable layer.</Explanation>
+  </Question>
+
+  <Question id="shared-kernel">
+    Why does a container usually start much faster than a virtual machine?
+    <Option>Its files are compressed</Option>
+    <Option>It keeps running in the background after you stop it</Option>
+    <Option correct>It's a process using a kernel that's already running, so there's no operating system to boot</Option>
+    <Explanation>A virtual machine boots its own kernel and operating system. A container shares the kernel of the machine it runs on, so starting one is close to starting any other program.</Explanation>
+  </Question>
+
+  <Question id="run-vs-cmd">
+    Which instruction should start your web server?
+    <Option>`RUN`</Option>
+    <Option correct>`CMD`</Option>
+    <Option>`COPY`</Option>
+    <Explanation>`CMD` sets what runs when a container starts. `RUN` runs during the build, so a server started there would leave the build waiting for it to finish.</Explanation>
+  </Question>
+
+  <Question id="unreachable-port">
+    Your app's logs say it's listening on `127.0.0.1:8000`. You ran it with `-p 8000:8000`, but can't connect from your browser. What's the fix?
+    <Option correct>Make the app listen on `0.0.0.0`</Option>
+    <Option>Swap the two port numbers</Option>
+    <Option>Add a volume</Option>
+    <Explanation>Inside the container, `127.0.0.1` accepts connections only from that same container. Swapping the numbers changes nothing here, since they're equal.</Explanation>
+  </Question>
+
+  <Question id="keep-data">
+    Which of these keep the data that a container wrote to `/data`?
+    <Option correct>Stopping the container and starting it again</Option>
+    <Option>Removing the container and running a new one from the same image</Option>
+    <Option correct>Removing the container and running a new one, both with `-v app-data:/data`</Option>
+    <Explanation>The writable layer lasts until the container is removed, so stopping is safe. To keep data after that, it has to be in a volume.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="layer-cache">
+
+Work out which steps of a `Dockerfile` run again when some files change, the way Docker's build cache does.
+
+Write `steps_to_rerun(steps, changed)` in Python, or `stepsToRerun(steps, changed)` in JavaScript. `steps` is the list of steps in order. Each has an `instruction`, and `files`, the list of project files it copies (empty if it copies none). `changed` is a list of the file names that changed since the last build.
+
+Return the list of instructions that have to run again, in order. A step runs again if any file it copies has changed, or if any step before it runs again.
+
+```python starter
+def steps_to_rerun(steps, changed):
+    pass
+
+steps = [
+    {"instruction": "COPY requirements.txt .", "files": ["requirements.txt"]},
+    {"instruction": "RUN pip install -r requirements.txt", "files": []},
+    {"instruction": "COPY . .", "files": ["requirements.txt", "app.py"]},
+]
+print(steps_to_rerun(steps, ["app.py"]))
+```
+```python test only the last copy reruns when the code changes
+steps = [
+    {"instruction": "COPY requirements.txt .", "files": ["requirements.txt"]},
+    {"instruction": "RUN pip install -r requirements.txt", "files": []},
+    {"instruction": "COPY . .", "files": ["requirements.txt", "app.py"]},
+]
+assert_equal(steps_to_rerun(steps, ["app.py"]), ["COPY . ."])
+```
+```python test steps after a changed step rerun too
+steps = [
+    {"instruction": "WORKDIR /app", "files": []},
+    {"instruction": "COPY requirements.txt .", "files": ["requirements.txt"]},
+    {"instruction": "RUN pip install -r requirements.txt", "files": []},
+    {"instruction": "COPY static static", "files": ["logo.svg"]},
+    {"instruction": "RUN python check.py", "files": []},
+]
+assert_equal(steps_to_rerun(steps, ["requirements.txt"]), [
+    "COPY requirements.txt .",
+    "RUN pip install -r requirements.txt",
+    "COPY static static",
+    "RUN python check.py",
+])
+```
+```python test any changed file counts, once
+steps = [
+    {"instruction": "COPY a.py b.py .", "files": ["a.py", "b.py"]},
+    {"instruction": "RUN python b.py", "files": []},
+]
+assert_equal(steps_to_rerun(steps, ["notes.txt", "b.py"]), ["COPY a.py b.py .", "RUN python b.py"])
+assert_equal(steps_to_rerun(steps, ["a.py", "b.py"]), ["COPY a.py b.py .", "RUN python b.py"])
+```
+```python test nothing reruns when no copied file changed
+steps = [
+    {"instruction": "COPY app.py .", "files": ["app.py"]},
+    {"instruction": "RUN python app.py", "files": []},
+]
+assert_equal(steps_to_rerun(steps, []), [])
+assert_equal(steps_to_rerun(steps, ["README.md"]), [])
+```
+```js starter
+function stepsToRerun(steps, changed) {
+}
+
+const steps = [
+  { instruction: "COPY package.json package-lock.json ./", files: ["package.json", "package-lock.json"] },
+  { instruction: "RUN npm ci", files: [] },
+  { instruction: "COPY . .", files: ["package.json", "package-lock.json", "server.js"] },
+];
+console.log(stepsToRerun(steps, ["server.js"]));
+```
+```js test only the last copy reruns when the code changes
+const testSteps = [
+  { instruction: "COPY package.json package-lock.json ./", files: ["package.json", "package-lock.json"] },
+  { instruction: "RUN npm ci", files: [] },
+  { instruction: "COPY . .", files: ["package.json", "package-lock.json", "server.js"] },
+];
+assertEqual(stepsToRerun(testSteps, ["server.js"]), ["COPY . ."]);
+```
+```js test steps after a changed step rerun too
+const testSteps = [
+  { instruction: "WORKDIR /app", files: [] },
+  { instruction: "COPY package.json package-lock.json ./", files: ["package.json", "package-lock.json"] },
+  { instruction: "RUN npm ci", files: [] },
+  { instruction: "COPY static static", files: ["logo.svg"] },
+  { instruction: "RUN node check.js", files: [] },
+];
+assertEqual(stepsToRerun(testSteps, ["package.json"]), [
+  "COPY package.json package-lock.json ./",
+  "RUN npm ci",
+  "COPY static static",
+  "RUN node check.js",
+]);
+```
+```js test any changed file counts, once
+const testSteps = [
+  { instruction: "COPY a.js b.js ./", files: ["a.js", "b.js"] },
+  { instruction: "RUN node b.js", files: [] },
+];
+assertEqual(stepsToRerun(testSteps, ["notes.txt", "b.js"]), ["COPY a.js b.js ./", "RUN node b.js"]);
+assertEqual(stepsToRerun(testSteps, ["a.js", "b.js"]), ["COPY a.js b.js ./", "RUN node b.js"]);
+```
+```js test nothing reruns when no copied file changed
+const testSteps = [
+  { instruction: "COPY server.js .", files: ["server.js"] },
+  { instruction: "RUN node server.js", files: [] },
+];
+assertEqual(stepsToRerun(testSteps, []), []);
+assertEqual(stepsToRerun(testSteps, ["README.md"]), []);
+```
+
+<Hint>Go through the steps in order, with a variable that remembers whether an earlier step has had to run again.</Hint>
+
+<Hint>That variable starts as false. When a step copies a changed file, set it to true, and never set it back. While it's true, add each step's instruction to the result.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- An **image** is a read-only package of files and settings. A **container** is an instance of one, with its own thin writable layer.
+- A container is an isolated process that shares the host's kernel. It starts quickly, and stops when its main process exits.
+- In a `Dockerfile`, `RUN` happens while the image is built, and `CMD` happens when a container starts.
+- Once one build step runs again, so does every step after it. Copy the list of libraries and install them before you copy the rest of your code.
+- Keep secrets out of images with `.dockerignore`: every file in every layer can be read by anyone who has the image.
+- Publish ports with `-p <your computer>:<container>`, and make the app listen on `0.0.0.0`.
+- Removing a container deletes what it wrote. Keep data that matters in a volume.

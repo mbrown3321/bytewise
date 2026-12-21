@@ -54,6 +54,7 @@ describe("remarkCodeTabs", () => {
       "console",
       "json",
       "sql",
+      "dockerfile",
     ]) {
       await expect(check(fence(lang).join("\n"))).resolves.toBeDefined();
     }

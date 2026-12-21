@@ -64,6 +64,8 @@ export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   "html",
   "css",
   "sql",
+  // Build files
+  "dockerfile",
 ]);
 
 const PROGRAM_LANGUAGES: Record<string, CodeLanguage> = {
