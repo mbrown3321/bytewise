@@ -1,0 +1,303 @@
+You click a link and a page appears, usually in under a second. In that time your browser has looked up an address, opened an encrypted connection to a computer that may be on another continent, asked for a document, and then asked for everything that document needs. When a page is slow or broken, the problem is in one of those steps, so knowing them tells you where to look.
+
+This lesson follows one page load from the URL to the last file.
+
+## The URL
+
+A URL tells the browser how to reach a server and what to ask it for:
+
+```text
+https://shop.example.com:8443/books/search?q=big+o&page=2#reviews
+```
+
+| Part | Here | What it's for |
+| --- | --- | --- |
+| Scheme | `https` | Which protocol to use |
+| Host | `shop.example.com` | Which server to contact |
+| Port | `8443` | Which program on that server. Usually left out: `https` means 443 and `http` means 80 |
+| Path | `/books/search` | Which resource you want |
+| Query | `q=big+o&page=2` | Extra parameters, as `name=value` pairs joined by `&` |
+| Fragment | `reviews` | A place within the page. The browser keeps this to itself and never sends it to the server |
+
+Characters with a special meaning in a URL have to be encoded. In this query the space in `big o` became `+`, and an `&` inside a value would be written `%26`. Don't build or take apart URLs with string operations. For URLs, as for any standard format, use an existing parser that handles the special cases for you:
+
+<CodeTabs>
+```python
+from urllib.parse import parse_qs, urlsplit
+
+url = urlsplit("https://shop.example.com:8443/books/search?q=big+o&page=2#reviews")
+print(url.hostname)
+print(url.port)
+print(url.path)
+print(url.fragment)
+print(parse_qs(url.query)["q"][0])
+```
+```text python
+shop.example.com
+8443
+/books/search
+reviews
+big o
+```
+```js
+const url = new URL("https://shop.example.com:8443/books/search?q=big+o&page=2#reviews");
+console.log(url.hostname);
+console.log(url.port);
+console.log(url.pathname);
+console.log(url.hash);
+console.log(url.searchParams.get("q"));
+```
+```text js
+shop.example.com
+8443
+/books/search
+#reviews
+big o
+```
+</CodeTabs>
+
+Python's `fragment` leaves out the `#`, and JavaScript's `hash` includes it.
+
+## Finding the server: DNS
+
+Networks deliver data to IP addresses, like `192.0.2.10`, not to names. The **Domain Name System** (DNS) translates one into the other.
+
+Your browser asks a **resolver**, usually run by your internet provider or a company like Google or Cloudflare. If the resolver doesn't know the answer, it works through the name from right to left:
+
+1. A root server says who is in charge of `.com`.
+2. The `.com` servers say who is in charge of `example.com`.
+3. The `example.com` servers give the address of `shop.example.com`.
+
+Most lookups skip all of that, because the answer is cached: in the browser, in the operating system, and in the resolver. Each answer comes with a **time to live** (TTL), which says how long it can be reused. That's why a DNS change can take a while to reach everyone: caches keep giving out the old address until its TTL runs out.
+
+## Opening a connection: TCP and TLS
+
+With an address, the browser can connect. For an `https` page that usually takes two steps:
+
+- **TCP** sets up a reliable connection. The network can lose packets or deliver them out of order, and TCP resends and reorders them so that each side reads exactly the bytes the other sent.
+- **TLS** makes it private. The server proves it really is `shop.example.com` with a **certificate**, and both sides agree on keys to encrypt everything that follows.
+
+Each step costs at least one **round trip**: a message to the server and a reply back. Round trips are limited by distance, not by your bandwidth. TCP, TLS 1.3 and the first request each need one, so if a round trip takes 100 ms, none of the page arrives for at least 300 ms.
+
+That's why browsers keep connections open and reuse them for later requests, and why companies put servers close to their users. The newest version of HTTP, HTTP/3, combines the TCP and TLS steps into one by using a different protocol, QUIC.
+
+## The request and the response
+
+Now the browser can ask for the page, using **HTTP**. A request has a **method** (what to do), a path, some **headers** (details about the request), and sometimes a body:
+
+```text
+GET /books/search?q=big+o&page=2 HTTP/1.1
+Host: shop.example.com:8443
+Accept: text/html
+Accept-Language: en
+```
+
+The fragment, `#reviews`, isn't in the request.
+
+`GET` asks for something without changing it. `POST` sends data for the server to act on, like a new order, and carries that data in its body.
+
+The server sends back a response with a **status code**, headers, and usually a body. A blank line separates the headers from the body:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 25
+Cache-Control: no-cache
+
+<h1>Big O, explained</h1>
+```
+
+`Content-Type` matters more than it looks: the browser uses it, not the file extension in the URL, to decide what to do with the body.
+
+This is HTTP/1.1, which is plain text. HTTP/2 and HTTP/3 send the same information in a compact binary form, and can carry many requests over one connection at the same time.
+
+### Status codes
+
+The first digit tells you who has to act:
+
+| Range | Meaning | Common ones |
+| --- | --- | --- |
+| 2xx | It worked | 200 OK, 201 Created, 204 No Content |
+| 3xx | Look somewhere else, or use the copy you have | 301 Moved Permanently, 302 Found, 304 Not Modified |
+| 4xx | The request was wrong | 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found |
+| 5xx | The server failed | 500 Internal Server Error, 502 Bad Gateway, 503 Service Unavailable |
+
+There's also 1xx, for interim responses you'll rarely deal with directly. Two details are worth knowing:
+
+- **401 or 403:** despite its name, 401 means the server doesn't know who you are, so signing in may help. 403 means it won't let you do this, and signing in again usually won't change that.
+- **Redirects cost time:** a 301 or 302 gives the new URL in a `Location` header, and the browser has to make another request to get it. If the new URL is on a different host, that means a new lookup and connection too.
+
+A 404 or a 500 still means that DNS worked, the connection worked, and a server answered. If the lookup or the connection fails, there's no status code at all.
+
+## One page, many requests
+
+The first response is only the HTML. As the browser reads it, it finds more files to fetch:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Big O, explained</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <h1>Big O, explained</h1>
+    <img src="/cover.jpg" alt="The book's cover" />
+  </body>
+</html>
+```
+
+That's three more requests: the stylesheet, the script and the image. Those can lead to others: a stylesheet can ask for fonts, and a script can request data and add more images. A real page often makes dozens of requests.
+
+What costs time is the **chain**: the browser can't ask for `styles.css` until it has read the HTML, or for a font until it has read `styles.css`. Each link adds at least one round trip, while files found together can download side by side.
+
+## Caching
+
+The fastest request is the one you don't make. The server's `Cache-Control` header says whether the browser may keep a response and reuse it:
+
+- `max-age=3600`: reuse it for an hour without asking.
+- `no-cache`: keep it, but check with the server before each use. The name is misleading.
+- `no-store`: don't keep it at all. Use this for private data.
+
+Checking is cheap when the server labels each version of a file with an `ETag`. The browser sends the label back in an `If-None-Match` header, and if the file hasn't changed, the server replies `304 Not Modified` with no body. That still costs a round trip, but not the download.
+
+This creates a problem: if `app.js` is cached for a year, how do you ship a fix? The usual answer is to put a [hash](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work) of the file's contents in its name, like `app.3f9a1c.js`. Those files never change, so they can be cached for a long time. The HTML that names them uses `no-cache`, so browsers see the new names as soon as you release.
+
+## See it for yourself
+
+Open your browser's developer tools, choose the **Network** tab, and reload this page. The first row is the HTML, and the files it needs come after it. Click a row to see its headers and status code, and look at its timing to see how long the lookup, the connection and the wait for the server took. A reused connection skips the first two.
+
+You can also see a single request and response in a terminal:
+
+```bash
+curl -v https://example.com
+```
+
+## Check your understanding
+
+<Quiz title="What happens when you load a page">
+  <Question id="which-step-failed">
+    A page won't load, and the Network tab shows the request came back with status 502. What do you know?
+    <Option>The DNS lookup failed</Option>
+    <Option>The browser couldn't open a connection</Option>
+    <Option correct>The browser reached a server, and the problem is on the server's side</Option>
+    <Explanation>A status code only exists if a server answered, so the lookup and the connection both worked. 5xx codes mean the server side failed. A 502 usually comes from a proxy that got no valid answer from the application behind it.</Explanation>
+  </Question>
+
+  <Question id="round-trips">
+    A small page is slow for users far from your server, but fast for users nearby. Which change is most likely to help?
+    <Option correct>Serve it from a location closer to those users</Option>
+    <Option>Tell them to get more bandwidth</Option>
+    <Option>Use a shorter domain name</Option>
+    <Explanation>For a small page, most of the time goes on round trips for the connection and the request, and distance sets how long those take. More bandwidth moves large files faster, but doesn't shorten a round trip.</Explanation>
+  </Question>
+
+  <Question id="no-cache">
+    A response has the header `Cache-Control: no-cache`. What can the browser do with it?
+    <Option>It can't store it at all</Option>
+    <Option correct>Store it, but check with the server before using it again</Option>
+    <Option>Reuse it until the user clears the cache</Option>
+    <Explanation>`no-cache` means "check first". If the file hasn't changed, the server can reply 304 with no body. The option that forbids storing is `no-store`.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="parse-response">
+
+Real programs leave this to an HTTP library, but doing it by hand once shows how simple the format is. Write `parse_response(raw)` (`parseResponse` in JavaScript). It takes an HTTP/1.1 response as a string and returns a dictionary (an object in JavaScript) with three keys:
+
+- `status`: the status code, as a number.
+- `headers`: a dictionary (object) of header names and values. Header names aren't case-sensitive, so make them all lowercase. The space after the colon is optional, so remove any spaces around the values.
+- `body`: everything after the first blank line, unchanged.
+
+HTTP ends each line with two characters, a carriage return and a newline: `"\r\n"`. So the blank line that ends the headers looks like `"\r\n\r\n"`. You can assume that no header appears twice.
+
+```python starter
+def parse_response(raw):
+    pass
+
+raw = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>"
+print(parse_response(raw))
+```
+```python test reads the status code as a number
+result = parse_response("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>")
+assert_equal(result["status"], 200)
+result = parse_response("HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\nNo such page")
+assert_equal(result["status"], 404)
+```
+```python test reads every header, with lowercase names
+result = parse_response("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCACHE-CONTROL: no-cache\r\nContent-Length:2\r\netag:   \"A1\"  \r\n\r\nHi")
+assert_equal(result["headers"], {"content-type": "text/html", "cache-control": "no-cache", "content-length": "2", "etag": "\"A1\""})
+```
+```python test keeps colons in header values
+result = parse_response("HTTP/1.1 301 Moved Permanently\r\nLocation: https://example.com:8443/a?t=10: 30\r\n\r\n")
+assert_equal(result["headers"], {"location": "https://example.com:8443/a?t=10: 30"})
+```
+```python test reads the body
+result = parse_response("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>")
+assert_equal(result["body"], "<h1>Hi</h1>")
+```
+```python test leaves blank lines and colons in the body alone
+result = parse_response("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n Note: one\r\n\r\nNote: two\r\n")
+assert_equal(result["body"], " Note: one\r\n\r\nNote: two\r\n")
+assert_equal(result["headers"], {"content-type": "text/plain"})
+```
+```python test handles an empty body
+result = parse_response("HTTP/1.1 304 Not Modified\r\nETag: \"a1\"\r\n\r\n")
+assert_equal(result["status"], 304)
+assert_equal(result["body"], "")
+```
+```js starter
+function parseResponse(raw) {
+}
+
+const raw = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>";
+console.log(parseResponse(raw));
+```
+```js test reads the status code as a number
+let result = parseResponse("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>");
+assertEqual(result.status, 200);
+result = parseResponse("HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\nNo such page");
+assertEqual(result.status, 404);
+```
+```js test reads every header, with lowercase names
+const result = parseResponse("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCACHE-CONTROL: no-cache\r\nContent-Length:2\r\netag:   \"A1\"  \r\n\r\nHi");
+assertEqual(result.headers, { "content-type": "text/html", "cache-control": "no-cache", "content-length": "2", etag: "\"A1\"" });
+```
+```js test keeps colons in header values
+const result = parseResponse("HTTP/1.1 301 Moved Permanently\r\nLocation: https://example.com:8443/a?t=10: 30\r\n\r\n");
+assertEqual(result.headers, { location: "https://example.com:8443/a?t=10: 30" });
+```
+```js test reads the body
+const result = parseResponse("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hi</h1>");
+assertEqual(result.body, "<h1>Hi</h1>");
+```
+```js test leaves blank lines and colons in the body alone
+const result = parseResponse("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n Note: one\r\n\r\nNote: two\r\n");
+assertEqual(result.body, " Note: one\r\n\r\nNote: two\r\n");
+assertEqual(result.headers, { "content-type": "text/plain" });
+```
+```js test handles an empty body
+const result = parseResponse("HTTP/1.1 304 Not Modified\r\nETag: \"a1\"\r\n\r\n");
+assertEqual(result.status, 304);
+assertEqual(result.body, "");
+```
+
+<Hint>Work from the outside in. Find the first `"\r\n\r\n"`: everything before it is the status line and headers, and everything after it is the body. Then split the first part into lines.</Hint>
+
+<Hint>Split only at the first match, since bodies can contain blank lines and header values can contain colons. In Python, `text.split(separator, 1)` does that. In JavaScript, find the position with `indexOf` and use `slice` on each side: the second argument to `split` throws the rest away.</Hint>
+
+<Hint>The status line is `HTTP/1.1 404 Not Found`. Split it at spaces and the code is the second piece, which you still need to convert to a number.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A page load goes: DNS lookup, TCP and TLS connection, request, response, then the files the HTML names.
+- A new connection costs several round trips before any content arrives. Distance sets how long each one takes, so extra bandwidth doesn't help.
+- A request has a method, a path, headers and sometimes a body. A response has a status code, headers and usually a body.
+- 4xx means the request was wrong and 5xx means the server failed. No status code at all means you never got a response.
+- Files that are only discovered inside other files load in a chain, and every link adds at least a round trip.
+- Cache files with a content hash in their name for a long time, and make the browser check the HTML that points to them.

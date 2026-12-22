@@ -242,7 +242,7 @@
     {
       "slug": "cs-for-working-devs",
       "title": "CS for Working Devs",
-      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory and git work under the hood, and how to test it.",
+      "description": "The computer science behind the code you already write: how fast it runs, how data is stored, how memory, git and the web work under the hood, and how to test it.",
       "audience": "Self-taught and bootcamp developers who ship code and want to fill the gaps a CS degree would have covered.",
       "modules": [
         {
@@ -298,6 +298,20 @@
               "summary": "See how hash functions and buckets give dictionaries and sets O(1) average lookups, and when to use Map, Set or a plain object.",
               "minutes": 14,
               "file": "cs-for-working-devs/hash-maps/how-hash-maps-work.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "how-the-web-works",
+          "title": "How the web works",
+          "description": "Follow a page from the URL to the screen, and see how the browser responds to clicks and slow work without freezing.",
+          "lessons": [
+            {
+              "slug": "what-happens-when-you-load-a-page",
+              "title": "What happens when you load a page",
+              "summary": "Follow one page load through the URL, DNS, the connection, HTTP requests and responses, and caching, so you know where to look when a page is slow or broken.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page.mdx"
             }
           ]
         }
