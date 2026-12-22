@@ -286,6 +286,20 @@
               "file": "cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues.mdx"
             }
           ]
+        },
+        {
+          "slug": "hash-maps",
+          "title": "Hash maps",
+          "description": "Learn what makes dictionaries and sets fast, what can make them slow, and how to choose good keys.",
+          "lessons": [
+            {
+              "slug": "how-hash-maps-work",
+              "title": "How hash maps work",
+              "summary": "See how hash functions and buckets give dictionaries and sets O(1) average lookups, and when to use Map, Set or a plain object.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/hash-maps/how-hash-maps-work.mdx"
+            }
+          ]
         }
       ]
     },

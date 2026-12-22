@@ -1,0 +1,456 @@
+Hash maps are everywhere: Python's `dict` and `set`, JavaScript's `Map`, `Set` and plain objects, database indexes, caches, and the counting and grouping code you write every week. You've probably relied on them being O(1) without seeing why. In this lesson you'll build a small one to see where that O(1) comes from and what it depends on.
+
+## The problem
+
+Say you store users as a list of name and email pairs, and need to look up an email by name. With a list, the only way is to check each pair until you find the name: O(n). An array can fetch element `i` in O(1), as you saw in [Arrays and dynamic arrays in memory](/learn/cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays), but only if you know `i`. A name isn't an index.
+
+A hash map bridges that gap. It turns each key into an index, and stores the value at that index in an array.
+
+## Hash functions
+
+A **hash function** takes a key and returns an integer, its **hash**. A useful hash function for a hash map has three properties:
+
+- **Deterministic:** the same key always gives the same hash. Otherwise you'd never find a value again.
+- **Fast:** it runs on every lookup, so it should take time proportional to the key's size, and no more.
+- **Well spread:** different keys should give hashes that look unrelated, even when the keys are similar, like `"user1"` and `"user2"`.
+
+Here's a simple hash function for strings. It goes through the characters, multiplying the running hash by 31 and adding each character's code, and keeps the result manageable with a remainder:
+
+<CodeTabs>
+```python
+def hash_string(text):
+    h = 0
+    for character in text:
+        h = (h * 31 + ord(character)) % 1_000_000_007
+    return h
+
+for key in ["apple", "apples", "banana", "user1", "user2"]:
+    print(key, hash_string(key))
+```
+```js
+function hashString(text) {
+  let h = 0;
+  for (const character of text) {
+    h = (h * 31 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return h;
+}
+
+for (const key of ["apple", "apples", "banana", "user1", "user2"]) {
+  console.log(key, hashString(key));
+}
+```
+</CodeTabs>
+
+```text
+apple 93029210
+apples 883905611
+banana 898612055
+user1 111578566
+user2 111578567
+```
+
+Multiplying by 31 at each step means every character affects the result, and its position matters: `"ab"` and `"ba"` hash differently. Real runtimes use stronger functions, like SipHash in CPython, which spread similar keys out much better: notice that `user1` and `user2` came out next to each other here.
+
+## Buckets
+
+A hash map keeps an array of **buckets**. To find a key's bucket, take its hash modulo the number of buckets:
+
+```text
+bucket index = hash(key) % number of buckets
+```
+
+With 8 buckets, `"apple"` goes in bucket 93029210 % 8 = 2. To store a value, put the key and value in that bucket. To look it up later, hash the key again and go straight to the same bucket.
+
+There's a catch: there are far more possible keys than buckets, so different keys will sometimes land in the same bucket. That's a **collision**. The simplest fix is **chaining**: each bucket holds a small list of `[key, value]` pairs, and a lookup checks the keys in its bucket's list one by one.
+
+Here's a minimal hash map with chaining:
+
+<CodeTabs>
+```python
+def hash_string(text):
+    h = 0
+    for character in text:
+        h = (h * 31 + ord(character)) % 1_000_000_007
+    return h
+
+class HashMap:
+    def __init__(self, bucket_count=8):
+        self.buckets = [[] for _ in range(bucket_count)]
+
+    def bucket_for(self, key):
+        return self.buckets[hash_string(key) % len(self.buckets)]
+
+    def put(self, key, value):
+        bucket = self.bucket_for(key)
+        for pair in bucket:
+            if pair[0] == key:
+                pair[1] = value
+                return
+        bucket.append([key, value])
+
+    def get(self, key):
+        for pair in self.bucket_for(key):
+            if pair[0] == key:
+                return pair[1]
+        return None
+
+emails = HashMap()
+emails.put("ada", "ada@example.com")
+emails.put("alan", "alan@example.com")
+emails.put("ada", "ada@lovelace.dev")
+print(emails.get("ada"))
+print(emails.get("grace"))
+for index, bucket in enumerate(emails.buckets):
+    if bucket:
+        print(index, bucket)
+```
+```text python
+ada@lovelace.dev
+None
+0 [['alan', 'alan@example.com']]
+6 [['ada', 'ada@lovelace.dev']]
+```
+```js
+function hashString(text) {
+  let h = 0;
+  for (const character of text) {
+    h = (h * 31 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return h;
+}
+
+class HashMap {
+  constructor(bucketCount = 8) {
+    this.buckets = Array.from({ length: bucketCount }, () => []);
+  }
+
+  bucketFor(key) {
+    return this.buckets[hashString(key) % this.buckets.length];
+  }
+
+  put(key, value) {
+    const bucket = this.bucketFor(key);
+    for (const pair of bucket) {
+      if (pair[0] === key) {
+        pair[1] = value;
+        return;
+      }
+    }
+    bucket.push([key, value]);
+  }
+
+  get(key) {
+    for (const pair of this.bucketFor(key)) {
+      if (pair[0] === key) {
+        return pair[1];
+      }
+    }
+    return undefined;
+  }
+}
+
+const emails = new HashMap();
+emails.put("ada", "ada@example.com");
+emails.put("alan", "alan@example.com");
+emails.put("ada", "ada@lovelace.dev");
+console.log(emails.get("ada"));
+console.log(emails.get("grace"));
+emails.buckets.forEach((bucket, index) => {
+  if (bucket.length > 0) {
+    console.log(index, bucket);
+  }
+});
+```
+```text js
+ada@lovelace.dev
+undefined
+0 [["alan", "alan@example.com"]]
+6 [["ada", "ada@lovelace.dev"]]
+```
+</CodeTabs>
+
+Putting `"ada"` a second time replaces the value rather than adding a second pair, because `put` checks the bucket for the key first. That's how every hash map keeps keys unique.
+
+## Why lookups are O(1) on average
+
+A lookup does three things: hash the key, index into the bucket array, and scan one bucket. The first two don't depend on how many entries the map holds. The scan depends on how full that bucket is.
+
+If the hash function spreads keys evenly, each bucket holds about n / (number of buckets) entries on average. Real hash maps keep that ratio, the **load factor**, below a small constant by adding buckets as they grow, much like a dynamic array adds capacity. So the average bucket holds a constant number of entries, and the whole lookup is O(1) on average.
+
+"On average" is doing real work there. If many keys land in the same bucket, through a poor hash function or keys chosen to collide, that bucket's scan becomes O(n). The next lesson covers collisions, resizing and that worst case in more detail.
+
+Two rules follow from how lookups work, and every hash map relies on them:
+
+- **Equal keys must have equal hashes.** If two keys count as equal but hash differently, a lookup searches the wrong bucket and misses.
+- **A key mustn't change while it's in the map.** Its hash would change too, and it would be stranded in the bucket for its old hash.
+
+## Python: dict and set
+
+Python's `dict` is a hash map, and a `set` is a hash map with keys but no values.
+
+Python enforces the second rule above for its built-in types: mutable ones, like lists, dicts and sets, aren't **hashable**, so they can't be keys. Strings, numbers, and tuples of hashable values can be:
+
+<CodeTabs>
+```python
+locations = {(51.5, -0.1): "London"}
+print(locations[(51.5, -0.1)])
+locations[[48.9, 2.4]] = "Paris"
+```
+```text python
+London
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 3, in <module>
+    locations[[48.9, 2.4]] = "Paris"
+    ~~~~~~~~~^^^^^^^^^^^^^
+TypeError: cannot use 'list' as a dict key (unhashable type: 'list')
+```
+```js
+const locations = new Map([["51.5,-0.1", "London"]]);
+console.log(locations.get("51.5,-0.1"));
+locations.set([48.9, 2.4], "Paris");
+console.log(locations.get([48.9, 2.4]));
+```
+```text js
+London
+undefined
+```
+</CodeTabs>
+
+JavaScript's `Map` accepts the array as a key, but compares object keys by identity, not contents: the second `[48.9, 2.4]` is a different array, so the lookup misses. To use a compound key in JavaScript, turn it into a string, as the first line does. The next lesson looks at key equality more closely.
+
+Python's built-in `hash()` for strings is randomized each time Python starts, which protects servers from attackers who choose keys that all collide. So don't store `hash()` values or rely on them between runs. A dict keeps its keys in insertion order, whatever their hashes.
+
+## JavaScript: Map, Set and plain objects
+
+JavaScript gives you two ways to map keys to values: plain objects and `Map`. A `Map` is a hash table. Engines optimize plain objects for a fixed set of properties, and fall back to a slower hash table when you use one as a dictionary. They also behave differently:
+
+| | Plain object | `Map` |
+| --- | --- | --- |
+| Key types | Strings and symbols only: `obj[1]` uses the key `"1"` | Any value, including objects, compared by identity |
+| Built-in keys | Inherits keys like `toString` from its prototype | Starts empty |
+| Size | `Object.keys(obj).length`, which is O(n) | `map.size`, O(1) |
+| Order | Integer-like keys first, in number order, then insertion order | Insertion order |
+| Frequent adds and deletes | Can drop the engine's fast path | Designed for it |
+
+So use a plain object for a **record** with a fixed set of known fields, like `{ name, email }`, and a `Map` when you're using it as a **dictionary**: keys that come from data, get added and removed, or aren't strings. A `Set` is the same idea without values, for uniqueness and fast membership checks with `has`.
+
+<CodeTabs>
+```python
+counts = {}
+for word in ["the", "cat", "the", "hat"]:
+    counts[word] = counts.get(word, 0) + 1
+print(counts)
+```
+```text python
+{'the': 2, 'cat': 1, 'hat': 1}
+```
+```js
+const counts = new Map();
+for (const word of ["the", "cat", "the", "hat"]) {
+  counts.set(word, (counts.get(word) ?? 0) + 1);
+}
+console.log(counts);
+```
+```text js
+Map(3) { "the" => 2, "cat" => 1, "hat" => 1 }
+```
+</CodeTabs>
+
+## Check your understanding
+
+<Quiz title="How hash maps work">
+  <Question id="bucket-index">
+    How does a hash map decide which bucket a key belongs in?
+    <Option>It searches the buckets for the first empty one</Option>
+    <Option correct>It takes the key's hash modulo the number of buckets</Option>
+    <Option>It sorts the keys and uses the key's position</Option>
+    <Explanation>The hash turns the key into an integer, and the remainder after dividing by the bucket count picks the bucket. The same key always lands in the same bucket.</Explanation>
+  </Question>
+
+  <Question id="equal-hash-rule">
+    Two keys are equal, but your hash function gives them different hashes. What happens?
+    <Option>Nothing: the map compares keys anyway</Option>
+    <Option correct>Looking one up with the other can miss, because it searches a different bucket</Option>
+    <Option>The map raises an error</Option>
+    <Explanation>The map only compares keys within one bucket. If equal keys hash differently, they can land in different buckets, and the lookup never sees the stored key.</Explanation>
+  </Question>
+
+  <Question id="map-vs-object">
+    You're counting how often each user ID appears in a log, and the IDs come from the data. In JavaScript, which is the better fit?
+    <Option correct>A `Map`</Option>
+    <Option>A plain object</Option>
+    <Option>An array</Option>
+    <Explanation>The keys come from data and keep growing, which is a dictionary, not a record. A `Map` has no inherited keys, an O(1) `size`, and handles frequent additions well.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="chained-hash-map">
+
+Finish a hash map that uses chaining. The starter gives you the hash function and the buckets. Store each entry in its bucket as a `[key, value]` pair. Write:
+
+- `put(key, value)`: store the value under the key, replacing the value if the key is already there.
+- `get(key)`: return the value for the key, or `None` (`undefined` in JavaScript) if it isn't there.
+- `remove(key)`: remove the key and its value if they're there.
+- `size()`: return how many keys are stored.
+
+Don't use a built-in dictionary, `Map` or object to store the entries: use the buckets.
+
+```python starter
+def hash_string(text):
+    h = 0
+    for character in text:
+        h = (h * 31 + ord(character)) % 1_000_000_007
+    return h
+
+class HashMap:
+    def __init__(self, bucket_count=4):
+        self.buckets = [[] for _ in range(bucket_count)]
+
+    def bucket_for(self, key):
+        return self.buckets[hash_string(key) % len(self.buckets)]
+
+    def put(self, key, value):
+        pass
+
+    def get(self, key):
+        pass
+
+    def remove(self, key):
+        pass
+
+    def size(self):
+        pass
+```
+```python test put and get
+m = HashMap()
+m.put("a", 1)
+m.put("b", 2)
+assert_equal(m.get("a"), 1)
+assert_equal(m.get("b"), 2)
+assert_equal(m.get("c"), None)
+```
+```python test put replaces an existing key
+m = HashMap()
+m.put("a", 1)
+m.put("a", 5)
+assert_equal(m.get("a"), 5)
+assert_equal(m.size(), 1)
+```
+```python test more keys than buckets
+m = HashMap()
+names = ["ada", "alan", "grace", "linus", "barbara", "edsger", "donald", "margaret"]
+for index, name in enumerate(names):
+    m.put(name, index)
+for index, name in enumerate(names):
+    assert_equal(m.get(name), index)
+assert_equal(m.size(), 8)
+```
+```python test remove
+m = HashMap()
+m.put("a", 1)
+m.put("e", 2)
+m.remove("e")
+assert_equal(m.get("a"), 1)
+assert_equal(m.get("e"), None)
+assert_equal(m.size(), 1)
+m.remove("missing")
+assert_equal(m.size(), 1)
+```
+```python test entries are stored in the buckets
+m = HashMap()
+m.put("ada", 1)
+m.put("alan", 2)
+assert any(pair[0] == "ada" and pair[1] == 1 for pair in m.bucket_for("ada")), "ada should be in its bucket"
+assert any(pair[0] == "alan" and pair[1] == 2 for pair in m.bucket_for("alan")), "alan should be in its bucket"
+assert_equal(sum(len(bucket) for bucket in m.buckets), 2)
+```
+```js starter
+function hashString(text) {
+  let h = 0;
+  for (const character of text) {
+    h = (h * 31 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return h;
+}
+
+class HashMap {
+  constructor(bucketCount = 4) {
+    this.buckets = Array.from({ length: bucketCount }, () => []);
+  }
+
+  bucketFor(key) {
+    return this.buckets[hashString(key) % this.buckets.length];
+  }
+
+  put(key, value) {
+  }
+
+  get(key) {
+  }
+
+  remove(key) {
+  }
+
+  size() {
+  }
+}
+```
+```js test put and get
+const m = new HashMap();
+m.put("a", 1);
+m.put("b", 2);
+assertEqual(m.get("a"), 1);
+assertEqual(m.get("b"), 2);
+assertEqual(m.get("c"), undefined);
+```
+```js test put replaces an existing key
+const m = new HashMap();
+m.put("a", 1);
+m.put("a", 5);
+assertEqual(m.get("a"), 5);
+assertEqual(m.size(), 1);
+```
+```js test more keys than buckets
+const m = new HashMap();
+const names = ["ada", "alan", "grace", "linus", "barbara", "edsger", "donald", "margaret"];
+names.forEach((name, index) => m.put(name, index));
+names.forEach((name, index) => assertEqual(m.get(name), index));
+assertEqual(m.size(), 8);
+```
+```js test remove
+const m = new HashMap();
+m.put("a", 1);
+m.put("e", 2);
+m.remove("e");
+assertEqual(m.get("a"), 1);
+assertEqual(m.get("e"), undefined);
+assertEqual(m.size(), 1);
+m.remove("missing");
+assertEqual(m.size(), 1);
+```
+```js test entries are stored in the buckets
+const m = new HashMap();
+m.put("ada", 1);
+m.put("alan", 2);
+assert(m.bucketFor("ada").some((pair) => pair[0] === "ada" && pair[1] === 1), "ada should be in its bucket");
+assert(m.bucketFor("alan").some((pair) => pair[0] === "alan" && pair[1] === 2), "alan should be in its bucket");
+assertEqual(m.buckets.reduce((total, bucket) => total + bucket.length, 0), 2);
+```
+
+<Hint>Every method starts the same way: find the key's bucket with `bucket_for` (`bucketFor`), then loop over the pairs in it, comparing each pair's key.</Hint>
+
+<Hint>For `size`, either add up the lengths of all the buckets, or keep a count that `put` increases for new keys and `remove` decreases.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A hash function turns a key into an integer. It must be deterministic, fast, and spread keys out.
+- A hash map stores entries in buckets, at index `hash % bucket count`. A lookup hashes the key and checks only that bucket.
+- Collisions put several keys in one bucket. Chaining keeps a short list per bucket.
+- Lookups are O(1) on average because maps keep the number of entries per bucket below a constant. A bad hash, or keys that all collide, makes them O(n).
+- Equal keys must hash equally, and keys mustn't change while they're in the map. Python refuses mutable built-ins, like lists, as keys.
+- In JavaScript, use `Map` and `Set` for dictionaries and sets, and plain objects for fixed-shape records.
