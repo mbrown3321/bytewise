@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Supabase CLI with ports picked for this checkout, so each git
-# worktree gets its own local stack (experimental.stack in config.jsonc)
+# worktree gets its own local stack (experimental.stack.enabled in config.jsonc)
 # without port clashes. The main checkout keeps the default ports
 # (API 54321); a linked worktree gets a fixed offset derived from its path.
 #   npm run supabase -- start | status | stop | db reset ...
