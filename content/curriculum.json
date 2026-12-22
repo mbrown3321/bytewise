@@ -312,6 +312,13 @@
               "summary": "Follow one page load through the URL, DNS, the connection, HTTP requests and responses, and caching, so you know where to look when a page is slow or broken.",
               "minutes": 16,
               "file": "cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page.mdx"
+            },
+            {
+              "slug": "from-html-to-pixels",
+              "title": "From HTML to pixels",
+              "summary": "See how the browser turns HTML and CSS into a page through the DOM, styles, layout and paint, and why some scripts and style changes slow it down.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/how-the-web-works/from-html-to-pixels.mdx"
             }
           ]
         }

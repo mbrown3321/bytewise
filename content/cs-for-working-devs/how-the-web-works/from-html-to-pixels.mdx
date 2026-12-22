@@ -1,0 +1,305 @@
+Once the HTML arrives, as you saw in [What happens when you load a page](/learn/cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page), the browser still has to turn that text into a grid of colored pixels. It works in stages, each using the result of the one before:
+
+```text
+HTML ──> DOM ──┐
+               ├──> styles ──> layout ──> paint ──> screen
+CSS ──> rules ─┘
+```
+
+Knowing the stages explains things that otherwise look random: why a script can leave the page blank, why one animation is smooth and another stutters, and why the page in your developer tools doesn't match the HTML you wrote.
+
+## HTML becomes a tree
+
+The browser reads the HTML and builds the **Document Object Model** (DOM), its own model of the page in memory. The DOM is a **tree**: every element is a node with one parent, and any number of children nested inside it. Take this page:
+
+```html
+<body>
+  <h1>Shopping</h1>
+  <ul>
+    <li>Milk</li>
+    <li>Eggs &amp; bread</li>
+  </ul>
+</body>
+```
+
+`body` has two children, `h1` and `ul`. The `ul` has two `li` children, and each `li` holds a piece of text, which is a node too.
+
+You can model that with ordinary data: an element has a tag and a list of children, and text is a string. To visit the whole tree, use a **recursive** function, which is one that calls itself. It handles one node, then calls itself for each child. That suits trees because every child is the root of a smaller tree:
+
+<CodeTabs>
+```python
+page = {
+    "tag": "body",
+    "children": [
+        {"tag": "h1", "children": ["Shopping"]},
+        {
+            "tag": "ul",
+            "children": [
+                {"tag": "li", "children": ["Milk"]},
+                {"tag": "li", "children": ["Eggs & bread"]},
+            ],
+        },
+    ],
+}
+
+def print_tree(node, depth=0):
+    indent = "  " * depth
+    if isinstance(node, str):
+        print(f'{indent}"{node}"')
+        return
+    print(indent + node["tag"])
+    for child in node["children"]:
+        print_tree(child, depth + 1)
+
+print_tree(page)
+```
+```js
+const page = {
+  tag: "body",
+  children: [
+    { tag: "h1", children: ["Shopping"] },
+    {
+      tag: "ul",
+      children: [
+        { tag: "li", children: ["Milk"] },
+        { tag: "li", children: ["Eggs & bread"] },
+      ],
+    },
+  ],
+};
+
+function printTree(node, depth = 0) {
+  const indent = "  ".repeat(depth);
+  if (typeof node === "string") {
+    console.log(`${indent}"${node}"`);
+    return;
+  }
+  console.log(indent + node.tag);
+  for (const child of node.children) {
+    printTree(child, depth + 1);
+  }
+}
+
+printTree(page);
+```
+</CodeTabs>
+
+```text
+body
+  h1
+    "Shopping"
+  ul
+    li
+      "Milk"
+    li
+      "Eggs & bread"
+```
+
+Text has no children, so for text the function returns without calling itself. That's what makes it stop.
+
+The real DOM also keeps the spaces and line breaks between tags as text nodes, which this model leaves out. And `&amp;` in the HTML is a plain `&` in the tree, because escaping is only needed in HTML text.
+
+### The DOM isn't your HTML
+
+The HTML is only the starting point. The DOM can differ from it in two ways:
+
+- **The browser repairs mistakes.** HTML with missing or misplaced tags isn't an error. The browser follows fixed rules to build a tree anyway, such as closing an open `<p>` when it meets a `<div>`.
+- **Scripts change it.** Code can add, remove and edit nodes after the page loads, and that never changes the original HTML.
+
+So "View source" shows what the server sent, while the Elements panel in your developer tools shows the DOM as it is now. When they disagree, the DOM is what's on screen.
+
+## Matching styles
+
+Next, the browser works out the value of every CSS property for every element. Several rules can match one element:
+
+```css
+li {
+  color: gray;
+}
+.urgent {
+  color: red;
+}
+```
+
+For `<li class="urgent">` both rules set `color`. The browser picks the one with the higher **specificity**: an ID beats a class, and a class beats a tag name. If they're equal, the later rule wins. So this item is red, whichever order the rules are in.
+
+If no rule sets a property, some are **inherited** from the parent. Text properties like `color` and `font-family` usually are, which is why setting a font on `body` changes most of the text on the page. (Buttons and form fields often keep their own font, because the browser's built-in styles set one.) Box properties like `border` and `margin` aren't.
+
+## Layout
+
+**Layout** works out the size and position of every box. It needs the whole picture, because boxes depend on each other: a paragraph's width comes from its parent, its height depends on how its text wraps at that width, and that height decides where the next paragraph starts.
+
+Elements with `display: none` get no box at all. Elements with `visibility: hidden` do, so they leave a gap.
+
+So one change can move everything after it. A common case is an image without `width` and `height` attributes: the browser doesn't know how much space to leave, so when the image arrives, the text below it jumps down.
+
+## Paint
+
+**Paint** fills in the pixels: text, colors, borders, shadows and images. Browsers can paint parts of the page onto separate **layers**, then combine them into the final picture. That last step is called **compositing**, and it's usually done by the graphics processor, which is very fast at moving and fading whole layers.
+
+## What holds up the first paint
+
+Browsers show content as early as they can, but two things make them wait:
+
+- **Stylesheets.** The browser won't paint until the CSS in the `<head>` has loaded, because it would have to show an unstyled page and then redraw it.
+- **Scripts.** A script can change the page, so when the browser reaches a plain `<script src>`, it stops building the DOM until the script has downloaded and run.
+
+With a slow script in the `<head>`, the reader sees a blank page. You can tell the browser not to wait:
+
+| Tag | Building the DOM stops for | Runs |
+| --- | --- | --- |
+| `<script src="app.js">` | The download and the run | Where it appears, before the browser reads on |
+| `<script src="app.js" defer>` | Neither | After the whole document is read, in order |
+| `<script src="app.js" async>` | The run only | As soon as it's downloaded, in any order |
+
+`defer` is the right choice for most scripts. `async` suits scripts that don't depend on anything else, like analytics. A script with `type="module"` is deferred by default.
+
+## What a change costs
+
+After the first paint, any change to the DOM or its styles goes through the stages again, but only from the first stage it affects:
+
+| You change | Layout | Paint | Composite |
+| --- | --- | --- | --- |
+| `width`, `margin`, `font-size`, the text | Yes | Yes | Yes |
+| `color`, `background-color`, `box-shadow` | No | Yes | Yes |
+| `transform`, `opacity` | No | Often no | Yes |
+
+This matters most for animation. A screen that refreshes 60 times a second gives the browser about 16 ms for each frame. Animating `left` repeats layout for every frame, and on a large page that can take too long. Animating `transform: translateX(...)` moves the element the same way, but can skip straight to compositing.
+
+Browsers also save work by waiting. If your code makes ten changes in a row, the browser does the layout once, before the next frame.
+
+Measuring an element straight after a change, with `offsetHeight` for example, loses that: the browser has to do the layout right away to answer. Code that alternates changes and measurements can force a layout every time, which is called **layout thrashing**:
+
+```text
+Slow:  change A, measure B (layout), change B, measure C (layout), change C ...
+Fast:  measure A, B and C (one layout), then change A, B and C
+```
+
+To see these costs on a real page, record a few seconds in the **Performance** panel of your browser's developer tools while you scroll or open a menu. The recording shows how long the browser spent on scripts, layout and paint.
+
+## Check your understanding
+
+<Quiz title="From HTML to pixels">
+  <Question id="source-vs-dom">
+    A button is on the page and in the Elements panel, but it isn't in "View source". What's the most likely reason?
+    <Option>The browser's cache is out of date</Option>
+    <Option correct>A script added it to the DOM after the HTML arrived</Option>
+    <Option>The button is hidden with CSS</Option>
+    <Explanation>"View source" shows the HTML the server sent. The Elements panel shows the DOM as it is now, including everything scripts have added. CSS changes how an element looks, not whether it's in the source.</Explanation>
+  </Question>
+
+  <Question id="blank-page">
+    A page stays blank for two seconds while `<script src="app.js">` downloads in the `<head>`. The script doesn't need to run until the document is ready. What's the simplest fix?
+    <Option correct>Add `defer` to the script tag</Option>
+    <Option>Add `display: none` to the body until the script loads</Option>
+    <Option>Load the script twice so that it's cached</Option>
+    <Explanation>A plain script stops the browser from building the DOM until it has downloaded and run. With `defer`, the download happens alongside, and the script runs after the whole document has been read.</Explanation>
+  </Question>
+
+  <Question id="cheapest-animation">
+    You want to slide a panel in from the side on a large page. Which property is the best one to animate?
+    <Option>`left`</Option>
+    <Option>`margin-left`</Option>
+    <Option correct>`transform`</Option>
+    <Explanation>`left` and `margin-left` change where the box is, so the browser repeats layout and paint for every frame. `transform` moves the result after layout, and often needs only compositing.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="tree-to-html">
+
+Go the other way from the browser: write `to_html(node)` (`toHtml` in JavaScript), which turns a tree into HTML text. This is what a server does when it builds a page from data.
+
+Nodes look like the ones in the lesson: text is a string, and an element has a `tag` and a list of `children`.
+
+- An element becomes its opening tag, its children in order, then its closing tag: `<p>Hi</p>`. Don't add any spaces or line breaks.
+- In text, `&` becomes `&amp;`, `<` becomes `&lt;` and `>` becomes `&gt;`. Without this, text that a user typed could add its own tags to your page.
+- Some elements, called **void elements**, never have children or a closing tag, like `<br>` and `<img>`. This exercise uses two, `br` and `hr`, which the starter lists in a set.
+
+```python starter
+VOID_TAGS = {"br", "hr"}
+
+def to_html(node):
+    pass
+
+print(to_html({"tag": "p", "children": ["Hi"]}))
+```
+```python test an element with text
+assert_equal(to_html({"tag": "p", "children": ["Hi"]}), "<p>Hi</p>")
+```
+```python test text on its own
+assert_equal(to_html("Hi"), "Hi")
+assert_equal(to_html("Q & A"), "Q &amp; A")
+```
+```python test an element with no children
+assert_equal(to_html({"tag": "div", "children": []}), "<div></div>")
+```
+```python test nested elements stay in order
+tree = {"tag": "ul", "children": [
+    {"tag": "li", "children": ["Milk"]},
+    {"tag": "li", "children": ["Eggs ", {"tag": "b", "children": ["now"]}, " please"]},
+]}
+assert_equal(to_html(tree), "<ul><li>Milk</li><li>Eggs <b>now</b> please</li></ul>")
+```
+```python test special characters in text are escaped
+assert_equal(to_html({"tag": "p", "children": ["<b>1 < 2</b> & 3 > 2 & so on"]}), "<p>&lt;b&gt;1 &lt; 2&lt;/b&gt; &amp; 3 &gt; 2 &amp; so on</p>")
+```
+```python test text that looks escaped is escaped again
+assert_equal(to_html({"tag": "p", "children": ["Type &lt; for <"]}), "<p>Type &amp;lt; for &lt;</p>")
+```
+```python test br and hr have no closing tag
+tree = {"tag": "div", "children": ["one", {"tag": "br", "children": []}, "two", {"tag": "hr", "children": []}]}
+assert_equal(to_html(tree), "<div>one<br>two<hr></div>")
+```
+```js starter
+const VOID_TAGS = new Set(["br", "hr"]);
+
+function toHtml(node) {
+}
+
+console.log(toHtml({ tag: "p", children: ["Hi"] }));
+```
+```js test an element with text
+assertEqual(toHtml({ tag: "p", children: ["Hi"] }), "<p>Hi</p>");
+```
+```js test text on its own
+assertEqual(toHtml("Hi"), "Hi");
+assertEqual(toHtml("Q & A"), "Q &amp; A");
+```
+```js test an element with no children
+assertEqual(toHtml({ tag: "div", children: [] }), "<div></div>");
+```
+```js test nested elements stay in order
+const tree = { tag: "ul", children: [
+  { tag: "li", children: ["Milk"] },
+  { tag: "li", children: ["Eggs ", { tag: "b", children: ["now"] }, " please"] },
+] };
+assertEqual(toHtml(tree), "<ul><li>Milk</li><li>Eggs <b>now</b> please</li></ul>");
+```
+```js test special characters in text are escaped
+assertEqual(toHtml({ tag: "p", children: ["<b>1 < 2</b> & 3 > 2 & so on"] }), "<p>&lt;b&gt;1 &lt; 2&lt;/b&gt; &amp; 3 &gt; 2 &amp; so on</p>");
+```
+```js test text that looks escaped is escaped again
+assertEqual(toHtml({ tag: "p", children: ["Type &lt; for <"] }), "<p>Type &amp;lt; for &lt;</p>");
+```
+```js test br and hr have no closing tag
+const tree = { tag: "div", children: ["one", { tag: "br", children: [] }, "two", { tag: "hr", children: [] }] };
+assertEqual(toHtml(tree), "<div>one<br>two<hr></div>");
+```
+
+<Hint>Follow the shape of `print_tree` (`printTree`): deal with text first and return, then handle elements. The difference is that this function returns a string instead of printing.</Hint>
+
+<Hint>For the children, call `to_html` (`toHtml`) on each one and join the results with nothing between them.</Hint>
+
+<Hint>Escape `&` before the other two. If you do it last, it also changes the `&` in the `&lt;` you just added. In JavaScript use `replaceAll`, since `replace` with a string changes only the first match.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- The browser turns HTML into the DOM, a tree of nodes, then goes through styles, layout, paint and compositing.
+- The DOM isn't your HTML: the browser repairs mistakes, and scripts change it. The Elements panel shows the DOM.
+- Stylesheets hold up the first paint, and plain scripts stop the browser from building the DOM. Use `defer` for most scripts.
+- Changing a size or position repeats layout and paint. Changing a color only repaints. `transform` and `opacity` can often skip both.
+- Measuring an element straight after a change forces an extra layout, so measure first and change afterwards.
