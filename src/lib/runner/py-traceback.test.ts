@@ -90,4 +90,38 @@ RuntimeError: bad`;
       summary: "MemoryError",
     });
   });
+
+  it("keeps a source line that starts like a group's margin", () => {
+    const tb = `Traceback (most recent call last):
+  File "main.py", line 2, in <module>
+    | missing
+      ^^^^^^^
+NameError: name 'missing' is not defined`;
+    expect(trimTraceback(tb)).toEqual({
+      text: tb,
+      summary: "NameError: name 'missing' is not defined (line 2)",
+    });
+  });
+
+  it("summarizes the exception raised after a group", () => {
+    const tb = `  + Exception Group Traceback (most recent call last):
+  |   File "main.py", line 3, in <module>
+  |     work()
+  | ExceptionGroup: failed (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | ValueError: inner
+    +------------------------------------
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "main.py", line 5, in <module>
+    1 / 0
+    ~~^~~
+ZeroDivisionError: division by zero`;
+    expect(trimTraceback(tb)).toEqual({
+      text: tb,
+      summary: "ZeroDivisionError: division by zero (line 5)",
+    });
+  });
 });

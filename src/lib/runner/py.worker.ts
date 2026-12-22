@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
 import type { PyodideAPI } from "pyodide";
+import type { PyProxy } from "pyodide/ffi";
 import pyodidePackage from "pyodide/package.json";
 import { waitForInput } from "./input-channel";
 import type { PyWorkerMessage, RunRequest } from "./protocol";
+import { HARNESS } from "./py-harness";
 import { createOutput } from "./py-output";
 import { USER_FILE, trimTraceback } from "./py-traceback";
 import { blockGlobal, lockDown } from "./sandbox";
@@ -25,45 +27,10 @@ const post = scope.postMessage.bind(scope) as (
 const NO_INPUT =
   "input() isn't available here: this page can't pause the program to wait for typing.";
 
-// Runs once after loading, with `read_input` bound to readInput below. Each
-// run gets fresh globals, pristine builtins, the original standard streams and
-// recursion limit, and none of the previous run's imports, so nothing the
-// reader changes carries over to the next run.
-const HARNESS = `
-import builtins, linecache, sys
-
-def input(prompt=""):
-    sys.stdout.flush()
-    ok, text = read_input(str(prompt)).to_py()
-    if not ok:
-        raise RuntimeError(text)
-    return text
-
-builtins.input = input
-_pristine_builtins = dict(builtins.__dict__)
-_streams = (sys.stdin, sys.stdout, sys.stderr)
-_recursion_limit = sys.getrecursionlimit()
-_modules = set(sys.modules)
-
-def _prepare(code):
-    builtins.__dict__.clear()
-    builtins.__dict__.update(_pristine_builtins)
-    sys.stdin, sys.stdout, sys.stderr = _streams
-    sys.setrecursionlimit(_recursion_limit)
-    for name in set(sys.modules) - _modules:
-        del sys.modules[name]
-    # Lets tracebacks show the reader's source lines.
-    linecache.cache[${JSON.stringify(USER_FILE)}] = (len(code), None, code.splitlines(True), ${JSON.stringify(USER_FILE)})
-    return {"__name__": "__main__", "__builtins__": builtins}
-
-def _flush():
-    for stream in _streams[1:]:
-        stream.flush()
-`;
-
 type Harness = {
-  prepare(code: string): { destroy(): void };
+  prepare(code: string): PyProxy;
   flush(): void;
+  finish(): void;
 };
 
 const output = createOutput((line) => post({ type: "output", line }));
@@ -100,6 +67,7 @@ async function load(): Promise<{ pyodide: PyodideAPI; harness: Harness }> {
   const harness: Harness = {
     prepare: pyodide.globals.get("_prepare"),
     flush: pyodide.globals.get("_flush"),
+    finish: pyodide.globals.get("_finish"),
   };
   // After loading, since Pyodide fetches its own files.
   lockDown(scope);
@@ -145,21 +113,22 @@ scope.addEventListener("message", async (event: MessageEvent<RunRequest>) => {
   let error: string | undefined;
   const globals = harness.prepare(code);
   try {
-    pyodide.runPython(code, { globals: globals as never, filename: USER_FILE });
+    pyodide.runPython(code, { globals, filename: USER_FILE });
   } catch (err) {
     // Show what the program printed before its traceback.
-    flush(harness);
+    flush(harness.flush);
     error = describeError(err);
   } finally {
     globals.destroy();
   }
-  flush(harness);
+  flush(harness.finish);
   post(error === undefined ? { type: "done" } : { type: "done", error });
 });
 
-function flush(harness: Harness) {
+/** Sends any unfinished output, after running the harness step that flushes Python's streams. */
+function flush(step: () => void) {
   try {
-    harness.flush();
+    step();
   } catch {
     // Nothing more to show.
   }

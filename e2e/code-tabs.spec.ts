@@ -41,3 +41,29 @@ test("the code language applies to every example and survives a reload", async (
   await page.reload();
   await expect(selected("JavaScript")).toHaveCount(count);
 });
+
+test("Python code can use asyncio", async ({ page }) => {
+  // The first Python run downloads Pyodide.
+  test.setTimeout(60_000);
+  await openLesson(page);
+
+  const example = page.getByRole("tabpanel").first();
+  await example
+    .getByRole("group", { name: "Python editor" })
+    .getByRole("textbox")
+    .fill(
+      [
+        "import asyncio",
+        "async def job(name, seconds):",
+        "    await asyncio.sleep(seconds)",
+        "    print(name)",
+        "async def main():",
+        '    await asyncio.gather(job("slow", 0.1), job("quick", 0))',
+        "asyncio.run(main())",
+      ].join("\n"),
+    );
+  await example.getByRole("button", { name: "Run" }).click();
+  await expect(
+    example.getByRole("region", { name: "Console" }).getByRole("log"),
+  ).toHaveText(/quick\s*slow/, { timeout: 30_000 });
+});
