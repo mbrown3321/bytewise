@@ -277,6 +277,13 @@
               "summary": "See how arrays sit in memory, why indexing is O(1) and inserting in the middle is O(n), and how dynamic arrays grow with amortized O(1) appends.",
               "minutes": 14,
               "file": "cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays.mdx"
+            },
+            {
+              "slug": "linked-lists-stacks-and-queues",
+              "title": "Linked lists, stacks, and queues",
+              "summary": "Weigh linked lists against arrays, see why arrays usually win anyway, and build stacks and queues that stay fast.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues.mdx"
             }
           ]
         }

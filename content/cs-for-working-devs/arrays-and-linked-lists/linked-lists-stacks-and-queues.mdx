@@ -1,0 +1,339 @@
+In [Arrays and dynamic arrays in memory](/learn/cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays), you saw that arrays pay for their fast indexing by keeping every element side by side, so inserting or removing anywhere but the end moves everything after it. A **linked list** makes the opposite trade. This lesson covers how linked lists work, why you'll rarely want one in Python or JavaScript anyway, and how stacks and queues fit in.
+
+## Singly linked lists
+
+A linked list doesn't keep its elements together. Each element lives in its own small object, a **node**, which holds a value and a reference to the next node. The list itself only needs to remember the first node, the **head**. The last node's `next` is empty: `None` in Python, `null` in JavaScript.
+
+```text
+head
+ │
+ ▼
+┌────┬───┐    ┌────┬───┐    ┌────┬──────┐
+│ 42 │ ●─┼───▶│  7 │ ●─┼───▶│ 19 │  ∅   │
+└────┴───┘    └────┴───┘    └────┴──────┘
+```
+
+The nodes can be anywhere in memory. What holds the list together is the chain of references. To visit every element, start at the head and follow `next` until there isn't one:
+
+<CodeTabs>
+```python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+head = Node(42, Node(7, Node(19)))
+
+node = head
+while node is not None:
+    print(node.value)
+    node = node.next
+```
+```js
+class Node {
+  constructor(value, next = null) {
+    this.value = value;
+    this.next = next;
+  }
+}
+
+const head = new Node(42, new Node(7, new Node(19)));
+
+let node = head;
+while (node !== null) {
+  console.log(node.value);
+  node = node.next;
+}
+```
+</CodeTabs>
+
+```text
+42
+7
+19
+```
+
+The trade-offs fall out of that structure:
+
+- **Adding at the front is O(1).** Make a new node whose `next` is the old head, and make it the new head. Nothing moves.
+- **Inserting after a node you already have is O(1).** Point the new node at the old node's `next`, then point the old node at the new one. Two references change, however long the list is. Finding that node first still costs O(n), though.
+- **Getting the element at index `i` is O(i).** There's no address arithmetic, because the nodes aren't side by side. The only way to reach the 500th node is to follow 499 references.
+- **Searching is O(n)**, the same as an array.
+
+## Doubly linked lists
+
+In a singly linked list, a node knows what comes after it, but not what came before. To remove a node, you need its predecessor, so that you can point it past the node, and finding the predecessor means walking from the head.
+
+A **doubly linked list** gives each node a `prev` reference too, and usually keeps a **tail** reference to the last node as well as the head. That makes a few more operations O(1):
+
+- **Removing a node you hold:** point its predecessor's `next` at its successor, and its successor's `prev` back at its predecessor: `node.prev.next = node.next` and `node.next.prev = node.prev`.
+- **Adding or removing at either end**, using the head or the tail.
+
+The price is an extra reference in every node, and more references to keep consistent on every change, which is where linked-list bugs come from.
+
+## Arrays vs. linked lists
+
+| Operation | Dynamic array | Linked list |
+| --- | --- | --- |
+| Read or write element `i` | O(1) | O(i) |
+| Add at the end | O(1) amortized | O(1), with a tail reference |
+| Remove at the end | O(1) | O(1) only if doubly linked; O(n) otherwise, to find the new last node |
+| Add or remove at the front | O(n) | O(1) |
+| Insert after, or remove, a node you hold | O(n) | O(1) (removing the node itself needs a doubly linked list) |
+| Search by value | O(n) | O(n) |
+| Memory per element | One reference, plus spare capacity | A whole node: the value, one or two references, and the object's own overhead |
+
+On paper, linked lists win two rows. In practice, they rarely do.
+
+## Why linked lists are rarely the right choice
+
+In Python and JavaScript, three things work against linked lists:
+
+- **Native code.** Lists and arrays are built into the runtime, while a linked list is objects you write. An array insert's O(n) moves are one tight native copy, and for lists of thousands of elements, that copy often beats walking even part of a linked list to find the insertion point.
+- **Cache locality.** Nodes are the fully scattered case from the last lesson: following `next` can mean a trip to main memory for every node.
+- **Allocation.** Every node is a separate object that has to be allocated and, later, garbage collected. An array allocates rarely, and in large blocks.
+
+So reach for a list or array by default, even when you're inserting in the middle now and then. Linked lists earn their place when you hold references to nodes and need O(1) removal or insertion right there. The classic case is an **LRU cache**: a hash map from each key to its node in a doubly linked list, so a cache hit can move that node to the front in O(1), and the least recently used entry is always at the tail. You rarely need to build one yourself: Python's `functools.lru_cache` and `OrderedDict.move_to_end` do it for you, and in JavaScript, a `Map` keeps insertion order, so deleting a key and setting it again moves it to the most recent end.
+
+## Stacks and queues
+
+A **stack** and a **queue** aren't data structures so much as **interfaces**: promises about which element comes out next. How they're built is a separate question.
+
+- A **stack** is last in, first out (LIFO), like a pile of plates. You **push** onto the top and **pop** from the top. Undo history, the call stack, and matching brackets are all stacks.
+- A **queue** is first in, first out (FIFO), like a line at a shop. You **enqueue** at the back and **dequeue** from the front. Job queues, breadth-first search, and buffering messages all use queues.
+
+A stack is easy: `append`/`push` and `pop()` on a list or array are already O(1).
+
+A queue is where people get caught out. The obvious version enqueues with `append`/`push` and dequeues with `pop(0)`/`shift()`, which, as the last lesson showed, moves every remaining element, so draining n items is O(n²). Here's what that looks like:
+
+<CodeTabs>
+```python
+import time
+
+n = 50_000
+queue = list(range(n))
+start = time.perf_counter()
+while queue:
+    queue.pop(0)
+print(f"pop(0): {(time.perf_counter() - start) * 1000:.0f} ms")
+```
+```js
+const n = 50_000;
+const queue = Array.from({ length: n }, (_, i) => i);
+const start = performance.now();
+while (queue.length > 0) {
+  queue.shift();
+}
+console.log(`shift(): ${(performance.now() - start).toFixed(0)} ms`);
+```
+</CodeTabs>
+
+Double `n` and the time roughly quadruples, the sign of O(n²). JavaScript adds a twist: for arrays up to somewhere between 10,000 and 30,000 elements, depending on the build, V8 can often make `shift()` cheap by moving where the array starts instead of moving its elements. That stops working for large arrays, which is exactly when it matters, so code that was fast in testing can slow to a crawl in production.
+
+The fixes:
+
+- **Python:** use `collections.deque`, which adds and removes at both ends in O(1). `append` to enqueue, `popleft()` to dequeue.
+- **JavaScript:** there's no built-in queue. Keep an index of the front instead of removing from it, and drop the used part now and then (say, `queue = queue.slice(head); head = 0` once `head` passes half the length), or use a linked list like the one in the exercise below.
+
+## Check your understanding
+
+<Quiz title="Linked lists, stacks, and queues">
+  <Question id="linked-index">
+    How long does it take to get the element at index `i` in a linked list?
+    <Option>O(1)</Option>
+    <Option>O(log n)</Option>
+    <Option correct>O(i)</Option>
+    <Explanation>There's no address arithmetic: you have to follow `next` from the head `i` times.</Explanation>
+  </Question>
+
+  <Question id="lru-structure">
+    Why does an LRU cache pair a hash map with a doubly linked list, rather than an array?
+    <Option correct>The map finds an entry's node in O(1), and the list can move or remove that node in O(1)</Option>
+    <Option>Linked lists use less memory than arrays</Option>
+    <Option>Linked lists have better cache locality</Option>
+    <Explanation>Holding a reference to the node is what makes linked-list updates O(1). With an array, moving an entry to the front would be O(n).</Explanation>
+  </Question>
+
+  <Question id="remove-held-node">
+    You hold a reference to a node in the middle of a singly linked list. Why is removing it O(n), when it's O(1) in a doubly linked list?
+    <Option correct>You need the node before it, and a singly linked node doesn't know its predecessor, so you walk from the head to find it</Option>
+    <Option>Every later node has to move one place left</Option>
+    <Option>The list has to be copied into a new block</Option>
+    <Explanation>Removing a node means pointing its predecessor past it. Only a `prev` reference gives you the predecessor without walking from the head.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="linked-queue">
+
+Build a queue on a singly linked list, so that both enqueue and dequeue are O(1). Keep a reference to the head (the front, where you dequeue) and the tail (the back, where you enqueue).
+
+- `enqueue(value)` adds `value` at the back.
+- `dequeue()` removes and returns the value at the front, or returns `None` (`undefined` in JavaScript) if the queue is empty.
+- `size()` returns how many values are in the queue.
+
+Don't use a list or array to hold the values.
+
+```python starter
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.next = None
+
+class Queue:
+    def __init__(self):
+        self.head = None
+        self.tail = None
+        self.count = 0
+
+    def enqueue(self, value):
+        pass
+
+    def dequeue(self):
+        pass
+
+    def size(self):
+        pass
+```
+```python test values come out in the order they went in
+queue = Queue()
+queue.enqueue("a")
+queue.enqueue("b")
+queue.enqueue("c")
+assert_equal(queue.dequeue(), "a")
+assert_equal(queue.dequeue(), "b")
+assert_equal(queue.dequeue(), "c")
+```
+```python test size and empty queues
+queue = Queue()
+assert_equal(queue.size(), 0)
+assert_equal(queue.dequeue(), None)
+queue.enqueue(1)
+queue.enqueue(2)
+assert_equal(queue.size(), 2)
+queue.dequeue()
+assert_equal(queue.size(), 1)
+```
+```python test the queue works again after emptying
+queue = Queue()
+queue.enqueue(1)
+queue.dequeue()
+queue.enqueue(2)
+queue.enqueue(3)
+assert_equal(queue.dequeue(), 2)
+assert_equal(queue.dequeue(), 3)
+assert_equal(queue.dequeue(), None)
+```
+```python test enqueue and dequeue can mix
+queue = Queue()
+queue.enqueue(1)
+queue.enqueue(2)
+assert_equal(queue.dequeue(), 1)
+queue.enqueue(3)
+assert_equal(queue.dequeue(), 2)
+assert_equal(queue.dequeue(), 3)
+assert_equal(queue.size(), 0)
+```
+```python test the nodes link from head to tail
+queue = Queue()
+queue.enqueue("a")
+queue.enqueue("b")
+assert_equal(queue.head.value, "a")
+assert_equal(queue.head.next.value, "b")
+assert queue.tail is queue.head.next, "tail should be the last node"
+assert queue.tail.next is None, "the last node's next should be None"
+queue.dequeue()
+queue.dequeue()
+assert queue.head is None and queue.tail is None, "an empty queue should have no head or tail"
+```
+```js starter
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.next = null;
+  }
+}
+
+class Queue {
+  constructor() {
+    this.head = null;
+    this.tail = null;
+    this.count = 0;
+  }
+
+  enqueue(value) {
+  }
+
+  dequeue() {
+  }
+
+  size() {
+  }
+}
+```
+```js test values come out in the order they went in
+const queue = new Queue();
+queue.enqueue("a");
+queue.enqueue("b");
+queue.enqueue("c");
+assertEqual(queue.dequeue(), "a");
+assertEqual(queue.dequeue(), "b");
+assertEqual(queue.dequeue(), "c");
+```
+```js test size and empty queues
+const queue = new Queue();
+assertEqual(queue.size(), 0);
+assertEqual(queue.dequeue(), undefined);
+queue.enqueue(1);
+queue.enqueue(2);
+assertEqual(queue.size(), 2);
+queue.dequeue();
+assertEqual(queue.size(), 1);
+```
+```js test the queue works again after emptying
+const queue = new Queue();
+queue.enqueue(1);
+queue.dequeue();
+queue.enqueue(2);
+queue.enqueue(3);
+assertEqual(queue.dequeue(), 2);
+assertEqual(queue.dequeue(), 3);
+assertEqual(queue.dequeue(), undefined);
+```
+```js test enqueue and dequeue can mix
+const queue = new Queue();
+queue.enqueue(1);
+queue.enqueue(2);
+assertEqual(queue.dequeue(), 1);
+queue.enqueue(3);
+assertEqual(queue.dequeue(), 2);
+assertEqual(queue.dequeue(), 3);
+assertEqual(queue.size(), 0);
+```
+```js test the nodes link from head to tail
+const queue = new Queue();
+queue.enqueue("a");
+queue.enqueue("b");
+assertEqual(queue.head.value, "a");
+assertEqual(queue.head.next.value, "b");
+assert(queue.tail === queue.head.next, "tail should be the last node");
+assert(queue.tail.next === null, "the last node's next should be null");
+queue.dequeue();
+queue.dequeue();
+assert(queue.head === null && queue.tail === null, "an empty queue should have no head or tail");
+```
+
+<Hint>To enqueue, make a new node. If the queue is empty, it's both the head and the tail. Otherwise, point the current tail's `next` at it, and make it the new tail.</Hint>
+
+<Hint>To dequeue, take the head's value and move the head to `head.next`. If that leaves the head empty, the queue is empty, so clear the tail too, so it doesn't keep pointing at the removed node.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A linked list chains nodes together with references. Adding at the front, or next to a node you hold, is O(1); reaching index `i` is O(i).
+- A doubly linked list adds `prev` references and a tail, making removal of a held node, and both ends, O(1).
+- In Python and JavaScript, arrays usually win anyway, thanks to native code, cache locality and fewer allocations. Use a linked list when you hold node references and need O(1) updates there, as in an LRU cache.
+- Stacks (LIFO) and queues (FIFO) are interfaces. A list or array makes a fine stack.
+- Don't build a queue on `pop(0)` or `shift()`: draining it is O(n²) for large inputs. Use `collections.deque` in Python, and a front index or linked list in JavaScript.

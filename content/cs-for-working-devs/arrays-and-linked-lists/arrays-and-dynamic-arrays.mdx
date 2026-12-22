@@ -75,7 +75,7 @@ console.log(items);
 ```
 </CodeTabs>
 
-Done once, that's harmless. Done in a loop, it's O(n²): building a list of n items by inserting each at the front moves 0 + 1 + 2 + … + (n − 1) elements, about n²/2 in total. Processing a queue with `pop(0)` or `shift()` has the same problem. If you need to add or remove at the front a lot, use a structure built for it. Python has `collections.deque`. JavaScript has no built-in deque, but a queue can keep an index of its front instead of calling `shift()`. (V8 sometimes optimizes `shift()` on mid-sized arrays, but don't rely on it.) Or append, and reverse once at the end.
+Done once, that's harmless. Done in a loop, it's O(n²): building a list of n items by inserting each at the front moves 0 + 1 + 2 + … + (n − 1) elements, about n²/2 in total. Processing a queue with `pop(0)` or `shift()` has the same problem. If you need to add or remove at the front a lot, use a structure built for it. Python has `collections.deque`. JavaScript has no built-in deque, but a queue can keep an index of its front instead of calling `shift()`. (V8 can often make `shift()` cheap for arrays up to 10,000 to 30,000 elements, but don't rely on it.) Or append, and reverse once at the end.
 
 ## How a dynamic array grows
 
