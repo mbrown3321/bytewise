@@ -319,6 +319,13 @@
               "summary": "See how the browser turns HTML and CSS into a page through the DOM, styles, layout and paint, and why some scripts and style changes slow it down.",
               "minutes": 15,
               "file": "cs-for-working-devs/how-the-web-works/from-html-to-pixels.mdx"
+            },
+            {
+              "slug": "events",
+              "title": "Events",
+              "summary": "Follow a click through the page as it bubbles, handle many elements with one handler, and avoid the bugs that come from stopping events or never removing handlers.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/how-the-web-works/events.mdx"
             }
           ]
         }

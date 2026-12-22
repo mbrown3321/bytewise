@@ -1,0 +1,483 @@
+A page mostly waits. Nothing happens until someone clicks, types or scrolls, or until an image finishes loading. Your code can't know when that will be, so it doesn't ask. It tells the browser what to run when something happens, and the browser calls it.
+
+This lesson covers how that works, and where the click goes when the thing you clicked is inside something else.
+
+## Handlers, not polling
+
+One way to notice a change is **polling**: check again and again in a loop. That wastes work when nothing has changed, and reacts late when something has.
+
+With **events**, you register a function, called a **handler** or a listener, for a type of event. When an event of that type happens, every handler registered for it runs. The idea isn't specific to browsers, and it takes very little code:
+
+<CodeTabs>
+```python
+class Emitter:
+    def __init__(self):
+        self.handlers = {}
+
+    def on(self, event_type, handler):
+        self.handlers.setdefault(event_type, []).append(handler)
+
+    def off(self, event_type, handler):
+        handlers = self.handlers.get(event_type, [])
+        self.handlers[event_type] = [other for other in handlers if other != handler]
+
+    def emit(self, event_type, event):
+        for handler in self.handlers.get(event_type, []):
+            handler(event)
+
+def show_message(event):
+    print("Saved", event["file"])
+
+def back_up(event):
+    print("Backed up", event["file"])
+
+editor = Emitter()
+editor.on("save", show_message)
+editor.on("save", back_up)
+editor.emit("save", {"file": "notes.txt"})
+
+editor.off("save", back_up)
+editor.emit("save", {"file": "todo.txt"})
+```
+```js
+class Emitter {
+  constructor() {
+    this.handlers = {};
+  }
+
+  on(eventType, handler) {
+    this.handlers[eventType] ??= [];
+    this.handlers[eventType].push(handler);
+  }
+
+  off(eventType, handler) {
+    const handlers = this.handlers[eventType] ?? [];
+    this.handlers[eventType] = handlers.filter((other) => other !== handler);
+  }
+
+  emit(eventType, event) {
+    for (const handler of this.handlers[eventType] ?? []) {
+      handler(event);
+    }
+  }
+}
+
+function showMessage(event) {
+  console.log("Saved", event.file);
+}
+
+function backUp(event) {
+  console.log("Backed up", event.file);
+}
+
+const editor = new Emitter();
+editor.on("save", showMessage);
+editor.on("save", backUp);
+editor.emit("save", { file: "notes.txt" });
+
+editor.off("save", backUp);
+editor.emit("save", { file: "todo.txt" });
+```
+</CodeTabs>
+
+```text
+Saved notes.txt
+Backed up notes.txt
+Saved todo.txt
+```
+
+The code that saves the file doesn't know what happens afterwards, and the handlers don't know what triggered them. You can add a third handler without touching either.
+
+## Events in the browser
+
+In the browser, the elements on the page do the emitting. You register a handler with `addEventListener`:
+
+```html
+<form id="search">
+  <input name="q" aria-label="Search" />
+  <button>Search</button>
+</form>
+
+<script>
+  const form = document.querySelector("#search");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    showResults(form.elements.q.value);
+  });
+</script>
+```
+
+The browser passes the handler an **event object** that describes what happened. Every event has a `type` and a `target`, which is where it happened: usually an element, but it can be `window` or `document`. Other properties depend on the type: a `keydown` event has the `key`, and a `click` has the pointer's position.
+
+Choose the event that matches what the user means, not how they did it. Listening for `submit` on the form handles both a click on the button and pressing Enter in the text box. In the same way, a real `<button>` gets a `click` event when someone presses it from the keyboard, but a `<div>` made to look like a button doesn't.
+
+## An event travels through the tree
+
+The DOM is a tree, as you saw in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels). If you click a button inside a list item inside a list, you've clicked all three. So the browser sends the event along the whole path between the top of the page and the button, in three phases:
+
+```text
+1. capture   document -> ... -> ul -> li
+2. target    button
+3. bubble    li -> ul -> ... -> document
+```
+
+1. **Capture:** down from the top of the document towards the target.
+2. **Target:** the element itself.
+3. **Bubble:** back up through each parent to the top.
+
+Handlers run in the bubble phase unless you ask for capture with `{ capture: true }`. So by default, the button's handlers run first, then the list item's, then the list's.
+
+As the event travels, `event.target` stays the same: it's always the element that was clicked. `event.currentTarget` changes: it's the element whose handler is running now. Mixing them up is a common bug. If a button contains an icon, a click on the icon has the icon as its `target`, even though your handler is on the button.
+
+## Stopping an event
+
+Two methods sound alike and do completely different things:
+
+| Method | What it stops |
+| --- | --- |
+| `event.stopPropagation()` | The event going any further along its path. Handlers on the remaining elements don't run |
+| `event.preventDefault()` | What the browser would normally do, like following a link or submitting a form. The event keeps traveling |
+
+You'll need `preventDefault` often, as in the form above: without it, the browser would load a new page.
+
+Be careful with `stopPropagation`. Code higher up may depend on seeing the event, such as a menu that closes when you click anywhere else, or analytics. Stopping a click breaks them in a way that's hard to track down. It's usually better for the outer handler to check whether `event.target` is inside an element it should ignore, using the walk in the next section.
+
+## One handler for many elements
+
+Because clicks bubble, you can add one handler to a list instead of one to every item, and work out which item was clicked. That's called **event delegation**.
+
+The target may be something inside the item, so the handler walks up from the target until it finds an item. Here's that walk, with each node modeled as data that knows its parent:
+
+<CodeTabs>
+```python
+shopping_list = {"tag": "ul", "id": "shopping", "parent": None}
+
+def add_item_button(item_id):
+    item = {"tag": "li", "id": item_id, "parent": shopping_list}
+    return {"tag": "button", "parent": item}
+
+def closest(node, tag):
+    while node is not None and node["tag"] != tag:
+        node = node["parent"]
+    return node
+
+def on_list_click(event):
+    item = closest(event["target"], "li")
+    if item is None:
+        print("Not on an item")
+    else:
+        print("Remove", item["id"])
+
+milk_button = add_item_button("milk")
+on_list_click({"target": milk_button})
+on_list_click({"target": shopping_list})
+
+bread_button = add_item_button("bread")
+on_list_click({"target": bread_button})
+```
+```js
+const shoppingList = { tag: "ul", id: "shopping", parent: null };
+
+function addItemButton(itemId) {
+  const item = { tag: "li", id: itemId, parent: shoppingList };
+  return { tag: "button", parent: item };
+}
+
+function closest(node, tag) {
+  while (node !== null && node.tag !== tag) {
+    node = node.parent;
+  }
+  return node;
+}
+
+function onListClick(event) {
+  const item = closest(event.target, "li");
+  if (item === null) {
+    console.log("Not on an item");
+  } else {
+    console.log("Remove", item.id);
+  }
+}
+
+const milkButton = addItemButton("milk");
+onListClick({ target: milkButton });
+onListClick({ target: shoppingList });
+
+const breadButton = addItemButton("bread");
+onListClick({ target: breadButton });
+```
+</CodeTabs>
+
+```text
+Remove milk
+Not on an item
+Remove bread
+```
+
+The bread item was added later, and the list's handler covered it without any new registration. That's the main reason to delegate.
+
+In the browser, elements have this walk built in, as `event.target.closest("li")`. It doesn't stop at your list, so if lists can be nested, check that the item it finds is inside yours: `list.contains(item)`.
+
+Delegation needs events that bubble, and a few don't, including `focus`, `blur` and `mouseenter`. For focus, use `focusin` and `focusout` instead, which do bubble. You can also listen with `{ capture: true }`, because the capture phase happens for every event.
+
+## Removing handlers
+
+A handler keeps running until its element goes away or you remove it. When an element is removed from the page and nothing refers to it any more, its handlers go with it.
+
+The trouble comes from handlers on things that live as long as the page, like `window` and `document`. Say a chart adds a `resize` handler to `window` each time it opens, and never removes it. After ten openings, ten handlers run on every resize, and each one keeps its old chart in memory.
+
+To remove a handler, `removeEventListener` needs the same function you registered, just as `off` does in the emitter above. A second function with identical code is a different function, so this doesn't remove anything:
+
+```html
+<script>
+  window.addEventListener("resize", () => chart.draw());
+  window.removeEventListener("resize", () => chart.draw());
+</script>
+```
+
+Keep the function in a variable and pass that to both calls. If you registered it with `{ capture: true }`, pass that when removing it too. For a handler that should run only once, pass `{ once: true }` and the browser removes it for you.
+
+## Check your understanding
+
+<Quiz title="Events">
+  <Question id="stop-or-prevent">
+    You want a click on a link to open a panel instead of going to the link's address. What should the handler call?
+    <Option>`event.stopPropagation()`</Option>
+    <Option correct>`event.preventDefault()`</Option>
+    <Option>`removeEventListener`</Option>
+    <Explanation>Following the link is the browser's default action, and `preventDefault` cancels it. `stopPropagation` only keeps the event from reaching other elements, so the browser would still follow the link.</Explanation>
+  </Question>
+
+  <Question id="new-rows">
+    A page adds a click handler to every row of a table when it loads. Rows added later don't respond to clicks. What's the best fix?
+    <Option correct>Put one handler on the table and find the row from `event.target`</Option>
+    <Option>Check for new rows every second and add handlers to them</Option>
+    <Option>Use `{ capture: true }` on the existing handlers</Option>
+    <Explanation>Clicks on any row bubble up to the table, including rows that were added after the handler. That's event delegation.</Explanation>
+  </Question>
+
+  <Question id="target-or-current">
+    A handler is registered on a button that contains an icon. Someone clicks the icon. What are `event.target` and `event.currentTarget` inside the handler?
+    <Option>Both are the button</Option>
+    <Option>Both are the icon</Option>
+    <Option correct>`target` is the icon and `currentTarget` is the button</Option>
+    <Explanation>`target` is where the event happened, and it doesn't change. `currentTarget` is the element whose handler is running.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="event-bubbling">
+
+Write the bubbling part of an event system. The starter gives you a `Node` with a parent and a way to register handlers. Write `dispatch(target, event)`, which:
+
+- Sets the event's `target` to the node you were given.
+- Visits that node, then its parent, and so on up to the top.
+- At each node, sets the event's `current_target` (`currentTarget` in JavaScript) to that node, then calls each of its handlers for the event's `type` with the event, in the order they were added.
+- Stops going up if a handler has set the event's `stopped` to true. The other handlers on the same node still run, as they do in the browser.
+
+The event is a dictionary (an object in JavaScript) that starts with at least a `type`.
+
+```python starter
+class Node:
+    def __init__(self, name, parent=None):
+        self.name = name
+        self.parent = parent
+        self.handlers = {}
+
+    def on(self, event_type, handler):
+        self.handlers.setdefault(event_type, []).append(handler)
+
+def dispatch(target, event):
+    pass
+
+page = Node("page")
+button = Node("button", page)
+page.on("click", lambda event: print("The page saw a click on", event["target"].name))
+dispatch(button, {"type": "click"})
+```
+```python test runs the target's handlers in order
+seen = []
+box = Node("box")
+box.on("click", lambda event: seen.append("first"))
+box.on("click", lambda event: seen.append("second"))
+dispatch(box, {"type": "click"})
+assert_equal(seen, ["first", "second"])
+```
+```python test bubbles from the target to the top
+seen = []
+top = Node("top")
+middle = Node("middle", top)
+bottom = Node("bottom", middle)
+for node in [top, middle, bottom]:
+    node.on("click", lambda event, name=node.name: seen.append(name))
+dispatch(bottom, {"type": "click"})
+assert_equal(seen, ["bottom", "middle", "top"])
+```
+```python test passes nodes with no matching handlers
+seen = []
+top = Node("top")
+middle = Node("middle", top)
+bottom = Node("bottom", middle)
+top.on("click", lambda event: seen.append("top click"))
+middle.on("keydown", lambda event: seen.append("middle keydown"))
+dispatch(bottom, {"type": "click"})
+assert_equal(seen, ["top click"])
+```
+```python test sets target and current_target
+seen = []
+top = Node("top")
+bottom = Node("bottom", top)
+for node in [top, bottom]:
+    node.on("click", lambda event: seen.append([event["target"].name, event["current_target"].name]))
+dispatch(bottom, {"type": "click"})
+assert_equal(seen, [["bottom", "bottom"], ["bottom", "top"]])
+```
+```python test stops going up, but finishes the current node
+seen = []
+def stop(event):
+    seen.append("stop")
+    event["stopped"] = True
+top = Node("top")
+middle = Node("middle", top)
+bottom = Node("bottom", middle)
+bottom.on("click", lambda event: seen.append("bottom"))
+middle.on("click", stop)
+middle.on("click", lambda event: seen.append("middle"))
+top.on("click", lambda event: seen.append("top"))
+dispatch(bottom, {"type": "click"})
+assert_equal(seen, ["bottom", "stop", "middle"])
+```
+```python test can stop at the target
+seen = []
+def stop(event):
+    seen.append("stop")
+    event["stopped"] = True
+top = Node("top")
+bottom = Node("bottom", top)
+bottom.on("click", stop)
+top.on("click", lambda event: seen.append("top"))
+dispatch(bottom, {"type": "click"})
+assert_equal(seen, ["stop"])
+```
+```python test passes on the event's other data
+seen = []
+top = Node("top")
+bottom = Node("bottom", top)
+top.on("keydown", lambda event: seen.append(event["key"]))
+dispatch(bottom, {"type": "keydown", "key": "Enter"})
+assert_equal(seen, ["Enter"])
+```
+```js starter
+class Node {
+  constructor(name, parent = null) {
+    this.name = name;
+    this.parent = parent;
+    this.handlers = {};
+  }
+
+  on(eventType, handler) {
+    this.handlers[eventType] ??= [];
+    this.handlers[eventType].push(handler);
+  }
+}
+
+function dispatch(target, event) {
+}
+
+const page = new Node("page");
+const button = new Node("button", page);
+page.on("click", (event) => console.log("The page saw a click on", event.target.name));
+dispatch(button, { type: "click" });
+```
+```js test runs the target's handlers in order
+const seen = [];
+const box = new Node("box");
+box.on("click", () => seen.push("first"));
+box.on("click", () => seen.push("second"));
+dispatch(box, { type: "click" });
+assertEqual(seen, ["first", "second"]);
+```
+```js test bubbles from the target to the top
+const seen = [];
+const top = new Node("top");
+const middle = new Node("middle", top);
+const bottom = new Node("bottom", middle);
+for (const node of [top, middle, bottom]) {
+  node.on("click", () => seen.push(node.name));
+}
+dispatch(bottom, { type: "click" });
+assertEqual(seen, ["bottom", "middle", "top"]);
+```
+```js test passes nodes with no matching handlers
+const seen = [];
+const top = new Node("top");
+const middle = new Node("middle", top);
+const bottom = new Node("bottom", middle);
+top.on("click", () => seen.push("top click"));
+middle.on("keydown", () => seen.push("middle keydown"));
+dispatch(bottom, { type: "click" });
+assertEqual(seen, ["top click"]);
+```
+```js test sets target and currentTarget
+const seen = [];
+const top = new Node("top");
+const bottom = new Node("bottom", top);
+for (const node of [top, bottom]) {
+  node.on("click", (event) => seen.push([event.target.name, event.currentTarget.name]));
+}
+dispatch(bottom, { type: "click" });
+assertEqual(seen, [["bottom", "bottom"], ["bottom", "top"]]);
+```
+```js test stops going up, but finishes the current node
+const seen = [];
+const top = new Node("top");
+const middle = new Node("middle", top);
+const bottom = new Node("bottom", middle);
+bottom.on("click", () => seen.push("bottom"));
+middle.on("click", (event) => {
+  seen.push("stop");
+  event.stopped = true;
+});
+middle.on("click", () => seen.push("middle"));
+top.on("click", () => seen.push("top"));
+dispatch(bottom, { type: "click" });
+assertEqual(seen, ["bottom", "stop", "middle"]);
+```
+```js test can stop at the target
+const seen = [];
+const top = new Node("top");
+const bottom = new Node("bottom", top);
+bottom.on("click", (event) => {
+  seen.push("stop");
+  event.stopped = true;
+});
+top.on("click", () => seen.push("top"));
+dispatch(bottom, { type: "click" });
+assertEqual(seen, ["stop"]);
+```
+```js test passes on the event's other data
+const seen = [];
+const top = new Node("top");
+const bottom = new Node("bottom", top);
+top.on("keydown", (event) => seen.push(event.key));
+dispatch(bottom, { type: "keydown", key: "Enter" });
+assertEqual(seen, ["Enter"]);
+```
+
+<Hint>Keep the current node in a variable that starts at `target`. Loop while it isn't `None` (`null` in JavaScript), and move to its parent at the end of each pass.</Hint>
+
+<Hint>A node may have no handlers for this type. In Python, `node.handlers.get(event["type"], [])` gives you an empty list in that case. In JavaScript, use `node.handlers[event.type] ?? []`.</Hint>
+
+<Hint>Check `stopped` after the loop over a node's handlers, not inside it. The event may not have that key at all: in Python, use `event.get("stopped")`.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Register a handler and let the browser call it, instead of checking for changes in a loop.
+- An event goes down to its target (capture), then back up through the parents (bubble). Handlers run on the way up by default.
+- `target` is where the event happened. `currentTarget` is the element whose handler is running.
+- `preventDefault` cancels what the browser would do. `stopPropagation` keeps the event from other elements, and you rarely need it.
+- With delegation, one handler on a parent covers all its children, including ones added later.
+- Remove handlers from `window` and `document` when you're done with them, using the same function you registered.
