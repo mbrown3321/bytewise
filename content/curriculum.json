@@ -433,6 +433,20 @@
               "file": "cs-for-working-devs/recursion/memoization-and-recursion-vs-loops.mdx"
             }
           ]
+        },
+        {
+          "slug": "memory",
+          "title": "Memory: stack vs. heap",
+          "description": "Learn where a running program keeps its data, how long it lives, and what that means for speed and errors.",
+          "lessons": [
+            {
+              "slug": "the-stack-and-the-heap",
+              "title": "The stack and the heap",
+              "summary": "See what the call stack and the heap each hold, why the stack is fast but small, and how Python and JavaScript decide where values live.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/memory/the-stack-and-the-heap.mdx"
+            }
+          ]
         }
       ]
     },

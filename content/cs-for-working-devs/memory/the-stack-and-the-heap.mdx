@@ -1,0 +1,289 @@
+A running program keeps its data in two main places. The **stack** holds the bookkeeping for the function calls in progress. The **heap** holds everything else: lists, objects, strings, anything that grows or has to outlive the call that made it. In Python and JavaScript, the runtime decides what goes where, so you never write the words "stack" or "heap" in your code. But knowing how they work explains stack overflow errors, why some code allocates its way into slowness, and how a function's variables can live on after it returns.
+
+## What the stack holds
+
+[Thinking recursively](/learn/cs-for-working-devs/recursion/thinking-recursively) introduced stack frames: one per call in progress, holding its arguments, its local variables, and the **return address**, where in the caller to carry on once the call returns.
+
+Take an online shop's checkout, where `checkout` calls `order_total`, which calls `add_tax`:
+
+<CodeTabs>
+```python
+def add_tax(amount, rate):
+    return round(amount * (1 + rate), 2)
+
+def order_total(prices):
+    subtotal = sum(prices)
+    return add_tax(subtotal, 0.2)
+
+def checkout(cart):
+    prices = [item["price"] for item in cart]
+    total = order_total(prices)
+    return f"Total: {total:.2f}"
+
+print(checkout([{"price": 12.5}, {"price": 7.5}]))
+```
+```js
+function addTax(amount, rate) {
+  return Math.round(amount * (1 + rate) * 100) / 100;
+}
+
+function orderTotal(prices) {
+  const subtotal = prices.reduce((sum, price) => sum + price, 0);
+  return addTax(subtotal, 0.2);
+}
+
+function checkout(cart) {
+  const prices = cart.map((item) => item.price);
+  const total = orderTotal(prices);
+  return `Total: ${total.toFixed(2)}`;
+}
+
+console.log(checkout([{ price: 12.5 }, { price: 7.5 }]));
+```
+</CodeTabs>
+
+```text
+Total: 24.00
+```
+
+(The prose uses the Python names. The JavaScript ones are the same in camelCase.) At the moment `add_tax` is running, the stack looks like this, newest frame on top:
+
+```text
+┌──────────────────────────────────────────────┐
+│ add_tax      amount = 20, rate = 0.2         │  ◀ running
+│              returns to: order_total         │
+├──────────────────────────────────────────────┤
+│ order_total  prices = ──▶ (a list)           │
+│              subtotal = 20                   │
+│              returns to: checkout            │
+├──────────────────────────────────────────────┤
+│ checkout     cart = ──▶ (a list)             │
+│              prices = ──▶ (a list)           │
+│              total = (not set yet)           │
+│              returns to: the top level       │
+└──────────────────────────────────────────────┘
+```
+
+When `add_tax` returns, its frame is popped, its result goes back to `order_total`, and `order_total` carries on from the return address. Notice that the lists aren't in the frames: each frame holds only a reference to a list (the arrow), and the lists themselves are on the heap. (The diagram shows the numbers inside the frames to keep it simple. V8 does keep small whole numbers there, but CPython stores a reference to a number object, just as it does for a list.)
+
+## Why the stack is fast, and small
+
+Making room for a frame is just moving a pointer: the "top of the stack" goes up by the frame's size. Freeing it is moving the pointer back. There's no searching for space and no bookkeeping, and because the frames in use are always next to each other at the top, they're almost always in the CPU's cache. It's about as cheap as memory gets.
+
+The price is that the stack only works for data that lives exactly as long as a call, in strict last-in, first-out order. It's also small and fixed: each thread gets its own stack when it starts, usually somewhere from a few hundred KB to 8 MB depending on the operating system, and V8 limits JavaScript's own stack to about 1 MB. That's plenty for frames, which are usually a few dozen to a few hundred bytes each, but it's why JavaScript's recursion depth is limited, as you saw in [Thinking recursively](/learn/cs-for-working-devs/recursion/thinking-recursively). (Python's limit works differently, as the end of this lesson explains.)
+
+## What lives on the heap
+
+The heap is a large pool of memory for data that doesn't fit the stack's pattern:
+
+- **Data whose size isn't known in advance**, like a list that grows as you append to it, or a string read from a file.
+- **Data that outlives the call that made it**, like an object a function creates and returns.
+- **Data that's shared**, where several frames or objects refer to the same thing.
+
+Allocating on the heap means finding room for a block, and freeing it later means giving that block back. Because blocks are freed in any order, not just from the top, the allocator has to keep track of which parts are free. Runtimes work hard to make allocating fast (V8 hands out space for new objects just by moving a pointer), but the cost comes back later, when the garbage collector has to find and free what's no longer used.
+
+Who frees heap memory, and when, depends on the language:
+
+- In **C**, you do: `malloc` allocates and `free` frees. Forget to free, and memory leaks. Free too early, and the program later reads memory that's been reused, one of the most common sources of security bugs.
+- In **Rust**, the compiler tracks which variable **owns** each heap value, and frees it when the owner goes out of scope.
+- In **Python and JavaScript**, a **garbage collector** frees heap objects once the program can no longer reach them. The next lesson covers how it finds them.
+
+## Lifetimes
+
+A local variable's **lifetime** ends when its function returns and the frame is popped. A heap object's lifetime ends only when the program can no longer reach it. Those are different, and that difference is what lets a function hand data back:
+
+<CodeTabs>
+```python
+def make_order(name):
+    order = {"customer": name, "items": []}
+    return order
+
+saved = make_order("Ada")
+saved["items"].append("keyboard")
+print(saved)
+```
+```text python
+{'customer': 'Ada', 'items': ['keyboard']}
+```
+```js
+function makeOrder(name) {
+  const order = { customer: name, items: [] };
+  return order;
+}
+
+const saved = makeOrder("Ada");
+saved.items.push("keyboard");
+console.log(saved);
+```
+```text js
+{ customer: "Ada", items: ["keyboard"] }
+```
+</CodeTabs>
+
+When `make_order` returns, its frame, including the local variable `order`, is gone. But the dict (object in JavaScript) was never in the frame. It's on the heap, and `saved` now refers to it, so it lives on. Nothing was copied: returning hands back a reference, however big the object is.
+
+### When locals outlive their call
+
+There's one case where a function's local variables have to outlive the call: when an inner function uses them and is still around afterwards. That's a **closure**:
+
+<CodeTabs>
+```python
+def make_counter():
+    count = 0
+
+    def increment():
+        nonlocal count
+        count += 1
+        return count
+
+    return increment
+
+counter = make_counter()
+print(counter(), counter(), counter())
+
+other = make_counter()
+print(other())
+```
+```js
+function makeCounter() {
+  let count = 0;
+
+  function increment() {
+    count += 1;
+    return count;
+  }
+
+  return increment;
+}
+
+const counter = makeCounter();
+console.log(counter(), counter(), counter());
+
+const other = makeCounter();
+console.log(other());
+```
+</CodeTabs>
+
+```text
+1 2 3
+1
+```
+
+`make_counter` has returned, but `count` keeps counting, because `increment` still uses it. A frame can't outlive its call, so the runtime keeps a captured variable on the heap instead, for as long as the function that uses it exists. (`create_state` in [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity) worked the same way.) Each call to `make_counter` makes a fresh `count`, which is why `other` starts again from 1.
+
+## How Python and JavaScript decide
+
+The two runtimes make different choices:
+
+- **CPython** puts every value on the heap, even the number `1`: every value is an object. Its frames for Python functions hold only references to those objects. This makes everything uniform and flexible, at the cost of some speed and memory per value. Since Python 3.11, CPython also keeps the frames of Python functions in chunks of heap memory of its own, not on the thread's stack. That's why Python's recursion limit is a count it keeps, not the stack running out.
+- **V8**, the JavaScript engine in Chrome and Node, keeps small whole numbers directly in the frame, with no heap object at all. Objects, arrays, most strings, and variables captured by closures go on the heap. Its optimizing compiler can also spot objects that never leave a function, and skip allocating them on the heap entirely.
+
+C, C++, Rust and Go can put whole structures on the stack, which is part of why they can be faster: no heap allocation and no garbage collection.
+
+For your Python and JavaScript code, the practical upshot is that allocation has a cost. Creating a new object or list in a hot loop, millions of times, gives the allocator and the garbage collector work to do. If profiling shows that, reuse objects or build fewer of them.
+
+## Check your understanding
+
+<Quiz title="The stack and the heap">
+  <Question id="frame-contents">
+    Which of these is not kept in a function's stack frame?
+    <Option>Its arguments</Option>
+    <Option>The address to return to in the caller</Option>
+    <Option correct>A list the function creates and returns</Option>
+    <Explanation>The frame only holds a reference to the list. The list itself is on the heap, which is how it survives when the frame is popped on return.</Explanation>
+  </Question>
+
+  <Question id="stack-fast">
+    Why is allocating on the stack so cheap?
+    <Option correct>Making room for a frame is just moving the top-of-stack pointer, and freeing it moves the pointer back</Option>
+    <Option>The stack is stored on disk, which has more space</Option>
+    <Option>The garbage collector runs more often on the stack</Option>
+    <Explanation>The stack only grows and shrinks at the top, in last-in, first-out order, so there's no free space to search for and nothing to clean up.</Explanation>
+  </Question>
+
+  <Question id="closure-lifetime">
+    `make_counter` returns an inner function that changes the local variable `count`. Where does `count` live?
+    <Option>In `make_counter`'s stack frame, which stays on the stack until the program ends</Option>
+    <Option correct>On the heap, because the inner function needs it after `make_counter` returns</Option>
+    <Option>Nowhere: it's reset to 0 every time the inner function runs</Option>
+    <Explanation>A frame is popped when its function returns, so a variable that a closure captures has to live somewhere longer-lived. The runtime keeps it on the heap, for as long as the inner function is around.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="stack-simulator">
+
+Simulate a call stack. You're given a list of events: a function name means that function was called, and `"return"` means the function on top of the stack returned. You're also given `frame_sizes`, a dict (an object in JavaScript) from each function name to the bytes its frame uses. The events are always valid: there's never a `"return"` with nothing on the stack.
+
+- `peak_usage(events, frame_sizes)` (`peakUsage` in JavaScript) returns the most bytes the stack uses at any moment.
+- `overflow_at(events, frame_sizes, limit)` (`overflowAt` in JavaScript) returns the index in `events` of the first call that takes the stack past `limit` bytes, or `None` (`null` in JavaScript) if it never does. Using exactly `limit` bytes is fine.
+
+```python starter
+def peak_usage(events, frame_sizes):
+    pass
+
+def overflow_at(events, frame_sizes, limit):
+    pass
+```
+```python test finds the peak usage
+sizes = {"main": 100, "checkout": 64, "total": 48, "tax": 32, "log": 200}
+events = ["main", "checkout", "total", "tax", "return", "return", "log", "return", "return", "return"]
+assert_equal(peak_usage(events, sizes), 364)
+assert_equal(peak_usage([], sizes), 0)
+assert_equal(peak_usage(["main", "return", "log"], sizes), 200)
+```
+```python test counts every frame of a recursive function
+sizes = {"walk": 50}
+events = ["walk", "walk", "walk", "return", "walk", "return", "return", "return"]
+assert_equal(peak_usage(events, sizes), 150)
+```
+```python test finds where the stack overflows
+sizes = {"main": 100, "checkout": 64, "total": 48, "tax": 32, "log": 200}
+events = ["main", "checkout", "total", "tax", "return", "return", "log", "return", "return", "return"]
+assert_equal(overflow_at(events, sizes, 300), 6)
+assert_equal(overflow_at(events, sizes, 364), None)
+assert_equal(overflow_at(events, sizes, 200), 2)
+assert_equal(overflow_at(["walk"] * 10, {"walk": 50}, 300), 6)
+```
+```js starter
+function peakUsage(events, frameSizes) {
+}
+
+function overflowAt(events, frameSizes, limit) {
+}
+```
+```js test finds the peak usage
+const sizes = { main: 100, checkout: 64, total: 48, tax: 32, log: 200 };
+const events = ["main", "checkout", "total", "tax", "return", "return", "log", "return", "return", "return"];
+assertEqual(peakUsage(events, sizes), 364);
+assertEqual(peakUsage([], sizes), 0);
+assertEqual(peakUsage(["main", "return", "log"], sizes), 200);
+```
+```js test counts every frame of a recursive function
+const sizes = { walk: 50 };
+const events = ["walk", "walk", "walk", "return", "walk", "return", "return", "return"];
+assertEqual(peakUsage(events, sizes), 150);
+```
+```js test finds where the stack overflows
+const sizes = { main: 100, checkout: 64, total: 48, tax: 32, log: 200 };
+const events = ["main", "checkout", "total", "tax", "return", "return", "log", "return", "return", "return"];
+assertEqual(overflowAt(events, sizes, 300), 6);
+assertEqual(overflowAt(events, sizes, 364), null);
+assertEqual(overflowAt(events, sizes, 200), 2);
+assertEqual(overflowAt(Array(10).fill("walk"), { walk: 50 }, 300), 6);
+```
+
+<Hint>Keep a stack of the frame sizes currently in use, and a running total. A call pushes its size and adds it to the total. A return pops the top size and subtracts it.</Hint>
+
+<Hint>`peak_usage` tracks the largest total seen. `overflow_at` checks the total after each call, and returns that call's index as soon as it goes past the limit.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- The stack holds one frame per call in progress: its arguments, local variables and return address. Frames are pushed on call and popped on return.
+- Stack allocation is just moving a pointer, so it's very fast, but the stack is small and only fits data that lives exactly as long as a call.
+- The heap holds data that grows, is shared, or outlives its call. Allocating there costs more, and something has to free it: you in C, the owner in Rust, the garbage collector in Python and JavaScript.
+- A local variable dies with its frame, but a heap object lives as long as the program can reach it, which is how functions return data. Variables captured by closures move to the heap.
+- In Python and JavaScript the runtime decides where values live. CPython puts every value on the heap. V8 keeps small integers in frames and can skip heap allocation for objects that never escape a function.
