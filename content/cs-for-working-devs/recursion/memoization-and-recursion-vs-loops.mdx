@@ -1,0 +1,367 @@
+[Big-O in everyday code](/learn/cs-for-working-devs/big-o/big-o-in-everyday-code) showed a naive Fibonacci that takes O(2ⁿ) time, and promised a way to bring it down to O(n). This lesson delivers: first by caching results, then by dropping recursion for a loop. It also covers the other problem from [Thinking recursively](/learn/cs-for-working-devs/recursion/thinking-recursively): data too deep for the call stack.
+
+## Overlapping subproblems
+
+Here's the naive Fibonacci again, with a counter for how many times it's called:
+
+<CodeTabs>
+```python
+calls = 0
+
+def fib(n):
+    global calls
+    calls += 1
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+for n in [10, 20, 25]:
+    calls = 0
+    result = fib(n)
+    print(f"fib({n}) = {result}, {calls} calls")
+```
+```js
+let calls = 0;
+
+function fib(n) {
+  calls += 1;
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+
+for (const n of [10, 20, 25]) {
+  calls = 0;
+  const result = fib(n);
+  console.log(`fib(${n}) = ${result}, ${calls} calls`);
+}
+```
+</CodeTabs>
+
+```text
+fib(10) = 55, 177 calls
+fib(20) = 6765, 21891 calls
+fib(25) = 75025, 242785 calls
+```
+
+Drawing the calls for `fib(5)` shows where they come from:
+
+```text
+                 fib(5)
+               /        \
+          fib(4)          fib(3)
+         /      \         /     \
+     fib(3)    fib(2)  fib(2)  fib(1)
+     /    \     ...     ...
+  fib(2) fib(1)
+   ...
+```
+
+`fib(3)` is computed twice, `fib(2)` three times, and further down it gets worse. That's called **overlapping subproblems**: the recursion breaks the problem into smaller ones, but keeps meeting the same smaller ones again. There are only `n + 1` different questions to answer, `fib(0)` up to `fib(n)`, but the naive version answers them an exponential number of times.
+
+## Memoization
+
+The fix is to remember each answer the first time you compute it, and look it up after that. That's **memoization**: a cache, usually a hash map, from a function's arguments to its result.
+
+<CodeTabs>
+```python
+calls = 0
+memo = {}
+
+def fib(n):
+    global calls
+    calls += 1
+    if n < 2:
+        return n
+    if n not in memo:
+        memo[n] = fib(n - 1) + fib(n - 2)
+    return memo[n]
+
+for n in [10, 20, 25, 70]:
+    calls = 0
+    memo.clear()
+    result = fib(n)
+    print(f"fib({n}) = {result}, {calls} calls")
+```
+```js
+let calls = 0;
+const memo = new Map();
+
+function fib(n) {
+  calls += 1;
+  if (n < 2) return n;
+  if (!memo.has(n)) {
+    memo.set(n, fib(n - 1) + fib(n - 2));
+  }
+  return memo.get(n);
+}
+
+for (const n of [10, 20, 25, 70]) {
+  calls = 0;
+  memo.clear();
+  const result = fib(n);
+  console.log(`fib(${n}) = ${result}, ${calls} calls`);
+}
+```
+</CodeTabs>
+
+```text
+fib(10) = 55, 19 calls
+fib(20) = 6765, 39 calls
+fib(25) = 75025, 49 calls
+fib(70) = 190392490709135, 139 calls
+```
+
+Each value from 2 to `n` is now computed once, and each computation makes two calls, one of which is answered straight from the cache. So it's O(n) calls, each doing O(1) work: **O(n) time**, and O(n) space for the cache. `fib(70)` takes 139 calls, where the naive version would make about 6 × 10¹⁴, which would take about two weeks in JavaScript and over a year in Python.
+
+Python has memoization built in: put `@functools.cache` above a function, and it caches every result by its arguments. JavaScript has nothing built in, so you write the cache yourself, as above, or wrap the function in a small helper.
+
+### When memoization helps
+
+Memoization only pays off when the same arguments come up more than once. Counting the comments in a thread, in Thinking recursively, visits each comment once, so a cache would only cost memory. Fibonacci and problems like it are different: the recursion fans out, and the branches meet again.
+
+It also needs a **pure function**: one whose result depends only on its arguments, with no side effects. Caching a function that reads the clock or a database would serve stale answers. And the arguments have to work as cache keys, which, as [Collisions, resizing, and choosing keys](/learn/cs-for-working-devs/hash-maps/collisions-resizing-and-choosing-keys) showed, means hashable values in Python, and in JavaScript primitives or a string built from the arguments, since a `Map` compares objects by identity.
+
+Memoizing a recursive function is often called **top-down dynamic programming**. **Dynamic programming** is the general name for solving a problem from the answers to its overlapping subproblems, and it's behind diff tools, spell checkers' "did you mean", and route planning.
+
+## From recursion to a loop
+
+Memoized `fib` is fast, but it's still recursive: `fib(n)` calls `fib(n - 1)`, which calls `fib(n - 2)`, all the way down, so it needs `n` stack frames at once. `fib(5000)` would pass Python's recursion limit, even though it only does 5,000 steps of work.
+
+You can avoid that by turning the order around. Instead of starting from `n` and recursing down, start from the base cases and build up. Each Fibonacci number only needs the two before it, so two variables are enough:
+
+<CodeTabs>
+```python
+def fib(n):
+    previous, current = 0, 1
+    for _ in range(n):
+        previous, current = current, previous + current
+    return previous
+
+print([fib(n) for n in range(10)])
+print(len(str(fib(5000))), "digits")
+```
+```js
+function fib(n) {
+  let previous = 0n;
+  let current = 1n;
+  for (let i = 0; i < n; i++) {
+    [previous, current] = [current, previous + current];
+  }
+  return previous;
+}
+
+console.log(Array.from({ length: 10 }, (_, n) => Number(fib(n))));
+console.log(fib(5000).toString().length, "digits");
+```
+</CodeTabs>
+
+```text
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+1045 digits
+```
+
+That's O(n) time, O(1) space, and no recursion at all. (The JavaScript version uses `BigInt`, written with an `n` suffix, so the large values stay exact.) Building answers up from the smallest subproblems like this is **bottom-up dynamic programming**.
+
+### Using an explicit stack
+
+Not every recursive function turns into a simple counting loop. Walking a tree branches: a folder can have several subfolders. But the call stack was only ever keeping a list of work still to do, so you can keep that list yourself, as a stack, the way depth-first search did in [Breadth-first and depth-first search](/learn/cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search).
+
+Here's `folder_size` from Thinking recursively, rewritten that way, and run on a folder nested 100,000 levels deep, far past any call stack:
+
+<CodeTabs>
+```python
+def folder_size(folder):
+    total = 0
+    stack = [folder]
+    while stack:
+        current = stack.pop()
+        for entry in current.values():
+            if isinstance(entry, dict):
+                stack.append(entry)
+            else:
+                total += entry
+    return total
+
+deep = {"file.txt": 1}
+for _ in range(100_000):
+    deep = {"file.txt": 1, "inner": deep}
+
+print(folder_size(deep))
+```
+```js
+function folderSize(folder) {
+  let total = 0;
+  const stack = [folder];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    for (const entry of Object.values(current)) {
+      if (typeof entry === "object") {
+        stack.push(entry);
+      } else {
+        total += entry;
+      }
+    }
+  }
+  return total;
+}
+
+let deep = { "file.txt": 1 };
+for (let i = 0; i < 100_000; i++) {
+  deep = { "file.txt": 1, inner: deep };
+}
+
+console.log(folderSize(deep));
+```
+</CodeTabs>
+
+```text
+100001
+```
+
+The recursive version would raise a stack overflow error on this folder. The loop's stack is an ordinary list on the heap, which can hold millions of entries. Here it never holds more than one, because each folder has only one subfolder.
+
+The recipe works for any recursive walk: push the starting item, then loop while the stack isn't empty, popping an item, handling it, and pushing its children where the recursive version would have called itself. It's harder when the function has to do something *after* its recursive calls return, like `path_to` in Thinking recursively, which builds the path on the way back up. Then the stack has to remember where each item came from, too.
+
+## Tail calls don't help
+
+A **tail call** is a call that's the very last thing a function does, like `return countdown(n - 1)`. Since nothing is left to do in the caller's frame, a language could reuse that frame instead of pushing a new one, so a tail-recursive function would run in constant stack space. That's **tail-call optimization**.
+
+Some languages, like Scheme, guarantee it, so you can write loops as recursion there. Python and JavaScript, in practice, don't:
+
+- Python deliberately doesn't do it, partly so that tracebacks show every call.
+- The JavaScript standard has required it in strict mode since 2015, but only Safari implements it. Chrome, Node and Firefox don't.
+
+So writing a function in tail-recursive style doesn't protect it from a stack overflow in either language. Write the loop.
+
+## Which to use
+
+Recursion and loops can express the same things, so the choice is about clarity and limits:
+
+- **Recursion** is clearer for data shaped like a tree with limited depth: nested comments, JSON, the DOM, a project's folders, parsing nested expressions. The code mirrors the data.
+- **A loop** is clearer for anything linear, like walking a list or counting up to `n`, where recursion only adds stack frames.
+- **A loop with an explicit stack** is safer when the depth isn't under your control: data from users, files from the outside world, long linked chains. A malicious input nested 100,000 levels deep shouldn't be able to crash your server.
+- **Memoization** fits when a natural recursive solution recomputes the same subproblems. If it then needs too much depth, rewrite it bottom-up.
+
+Start with whichever reads more clearly, and switch when the stack or the running time tells you to.
+
+## Check your understanding
+
+<Quiz title="Memoization, and recursion vs. loops">
+  <Question id="memo-helps">
+    Which of these would memoization speed up?
+    <Option correct>A recursive function counting the ways to make change for an amount, which reaches the same smaller amounts from many directions</Option>
+    <Option>A recursive function adding up a folder tree, which visits each folder once</Option>
+    <Option>A function that returns the current time</Option>
+    <Explanation>Memoization only helps when the same arguments come up repeatedly, as with overlapping subproblems. A tree walk visits each node once, so nothing repeats, and the time function isn't pure, so caching it would return stale results.</Explanation>
+  </Question>
+
+  <Question id="memo-fib-cost">
+    What does memoization change about recursive Fibonacci?
+    <Option>It makes it O(1) time</Option>
+    <Option correct>It brings it from O(2ⁿ) to O(n) time, but it still needs O(n) stack depth</Option>
+    <Option>It removes the need for a base case</Option>
+    <Explanation>Each value is computed once, so the time drops to O(n). The calls still nest down to the base case, so the stack depth is still about `n`, which is why a bottom-up loop is better for large `n`.</Explanation>
+  </Question>
+
+  <Question id="tail-call">
+    You rewrite a recursive JavaScript function so that the recursive call is the last thing it does. What happens on very deep input in Chrome or Node?
+    <Option>It runs in constant stack space, because the call is in tail position</Option>
+    <Option correct>It still overflows the stack, because V8 doesn't do tail-call optimization</Option>
+    <Option>It throws a syntax error</Option>
+    <Explanation>Only Safari's engine implements proper tail calls. Elsewhere, and in Python, each call still gets its own frame, so you need a loop for deep input.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="memo-and-loop">
+
+Write two functions:
+
+- `count_ways(n, steps)` (`countWays` in JavaScript) returns how many different ways there are to climb a staircase of `n` stairs, taking any of the step sizes in the list `steps` at each move. Order matters: with `steps` of `[1, 2]`, 3 stairs can be climbed as 1+1+1, 1+2 or 2+1, so there are 3 ways. There's 1 way to climb 0 stairs: do nothing. It must handle `n` up to 80 quickly, which the naive recursion can't.
+- `total_size(folder)` (`totalSize` in JavaScript) adds up every file size in a folder, using the same folder data as in the lesson, without recursion, so it works on folders nested 100,000 levels deep.
+
+```python starter
+def count_ways(n, steps):
+    pass
+
+def total_size(folder):
+    pass
+```
+```python test counts small staircases
+assert_equal(count_ways(0, [1, 2]), 1)
+assert_equal(count_ways(3, [1, 2]), 3)
+assert_equal(count_ways(4, [1, 3]), 3)
+assert_equal(count_ways(5, [2]), 0)
+assert_equal(count_ways(4, [1, 2, 3]), 7)
+assert_equal(count_ways(80, [5, 10, 25]), 3142)
+```
+```python test counts large staircases quickly
+assert_equal(count_ways(70, [1, 2]), 308061521170129)
+```
+```python test adds up a folder
+project = {
+    "README.md": 1200,
+    "src": {"app.py": 5400, "utils": {"dates.py": 800, "text.py": 650}},
+    "empty": {},
+    "tests": {"test_app.py": 2100},
+}
+assert_equal(total_size(project), 10150)
+assert_equal(total_size({}), 0)
+```
+```python test handles very deep folders
+deep = {"a.txt": 2}
+for _ in range(100_000):
+    deep = {"a.txt": 2, "inner": deep}
+assert_equal(total_size(deep), 200_002)
+```
+```js starter
+function countWays(n, steps) {
+}
+
+function totalSize(folder) {
+}
+```
+```js test counts small staircases
+assertEqual(countWays(0, [1, 2]), 1);
+assertEqual(countWays(3, [1, 2]), 3);
+assertEqual(countWays(4, [1, 3]), 3);
+assertEqual(countWays(5, [2]), 0);
+assertEqual(countWays(4, [1, 2, 3]), 7);
+assertEqual(countWays(80, [5, 10, 25]), 3142);
+```
+```js test counts large staircases quickly
+assertEqual(countWays(70, [1, 2]), 308061521170129);
+```
+```js test adds up a folder
+const project = {
+  "README.md": 1200,
+  src: { "app.js": 5400, utils: { "dates.js": 800, "text.js": 650 } },
+  empty: {},
+  tests: { "app.test.js": 2100 },
+};
+assertEqual(totalSize(project), 10150);
+assertEqual(totalSize({}), 0);
+```
+```js test handles very deep folders
+let deep = { "a.txt": 2 };
+for (let i = 0; i < 100_000; i++) {
+  deep = { "a.txt": 2, inner: deep };
+}
+assertEqual(totalSize(deep), 200_002);
+```
+
+<Hint>The ways to climb `n` stairs are the ways to climb `n - s` stairs, for each step size `s` that fits, added up. That recursion recomputes the same smaller staircases over and over, so cache the answer for each number of stairs, or build the answers up in a list from 0 to `n`. (In Python, `@functools.cache` can't go on `count_ways` itself, because a list can't be a cache key. Put it on an inner function of the number of stairs.)</Hint>
+
+<Hint>For `total_size`, keep a stack of folders still to visit, starting with `folder`. Pop one at a time, add up its files, and push its subfolders.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- When a recursive function keeps solving the same subproblems, its running time can blow up exponentially, as naive Fibonacci does.
+- Memoization caches each result by its arguments, so each subproblem is solved once. It brings Fibonacci from O(2ⁿ) to O(n), and it only works for pure functions with arguments that can be cache keys.
+- Memoized recursion still needs one stack frame per level. Building the answers bottom-up in a loop avoids that.
+- Any recursive walk can become a loop with an explicit stack, which handles data far deeper than the call stack allows.
+- Python and JavaScript engines (except Safari's) don't optimize tail calls, so tail recursion doesn't prevent stack overflows.
+- Use recursion for tree-shaped data of limited depth, and loops for linear work or depth you don't control.

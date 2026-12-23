@@ -424,6 +424,13 @@
               "summary": "Write recursive functions with a base case and a recursive case, trust the recursive call, and see how the call stack runs them and overflows.",
               "minutes": 15,
               "file": "cs-for-working-devs/recursion/thinking-recursively.mdx"
+            },
+            {
+              "slug": "memoization-and-recursion-vs-loops",
+              "title": "Memoization, and recursion vs. loops",
+              "summary": "Cache overlapping subproblems to take naive Fibonacci from O(2ⁿ) to O(n), rewrite recursion as loops, and choose the clearer style.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/recursion/memoization-and-recursion-vs-loops.mdx"
             }
           ]
         }

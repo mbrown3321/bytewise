@@ -277,7 +277,7 @@ function fib(n) {
 ```
 </CodeTabs>
 
-Each call makes two more calls, so the call tree roughly doubles with each increase in `n`. (The precise rate is about 1.6ⁿ, so O(2ⁿ) is a slightly loose upper bound.) `fib(30)` makes over a million calls and `fib(50)` makes tens of billions. Exponential algorithms only work on very small inputs. Caching each result the first time it's computed, called memoization, brings this down to O(n). You'll see how later in this track.
+Each call makes two more calls, so the call tree roughly doubles with each increase in `n`. (The precise rate is about 1.6ⁿ, so O(2ⁿ) is a slightly loose upper bound.) `fib(30)` makes over a million calls and `fib(50)` makes tens of billions. Exponential algorithms only work on very small inputs. Caching each result the first time it's computed, called memoization, brings this down to O(n). [Memoization, and recursion vs. loops](/learn/cs-for-working-devs/recursion/memoization-and-recursion-vs-loops) shows how.
 
 ## Space complexity
 
