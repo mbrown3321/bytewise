@@ -1,0 +1,362 @@
+[Git's object model](/learn/cs-for-working-devs/git-internals/gits-object-model) showed that commits are objects named by their hashes, and that they never change. But you don't type hashes all day: you type `main`, `HEAD`, `v1.0` and `origin/main`. Those names are **refs**, and they're the only part of a repository that does change. This lesson looks at what they are, how git moves them, and how that explains detached `HEAD`, tags, remote branches, and getting "lost" commits back.
+
+## A branch is a file with a hash in it
+
+[Branches and merging](/learn/foundations/version-control/branches-and-merging) said a branch is a name that points at a commit. Concretely, it's a file in `.git/refs/heads` holding that commit's hash. Here's the cookbook repository from the last lesson:
+
+```console
+$ cat .git/refs/heads/main
+0483f0da37de0ee757de020398612e640c3a4648
+```
+
+That's the whole branch: 41 bytes, naming the commit "Add garlic to the soup". The rest of the line of work comes from following that commit's parents.
+
+Creating a branch writes a new file with the same hash. Committing on it makes the new commit, with the old one as its parent, then writes the new commit's hash into the branch's file:
+
+```console
+$ git switch -c desserts
+Switched to a new branch 'desserts'
+
+$ git commit -m "Add a cake recipe"
+[desserts 18aeee3] Add a cake recipe
+ 1 file changed, 1 insertion(+)
+ create mode 100644 desserts/cake.md
+
+$ cat .git/refs/heads/desserts
+18aeee3c0eccb15f9280285f02b98d6c491867be
+
+$ cat .git/refs/heads/main
+0483f0da37de0ee757de020398612e640c3a4648
+```
+
+`desserts` moved forward and `main` stayed where it was. That's why branches are cheap in git: making one writes one small file, and switching between them is just checking out a different commit's tree. (Not every ref has its own file: `git clone` and `git gc` move refs into a single `.git/packed-refs` file, one name and hash per line. The idea is the same.)
+
+## HEAD
+
+`HEAD` answers "where am I?". It's a file too, but it usually doesn't hold a hash. It holds the name of a branch:
+
+```console
+$ cat .git/HEAD
+ref: refs/heads/main
+```
+
+That's a **symbolic ref**: a ref that points to another ref. When you commit, git follows `HEAD` to the current branch and moves that branch; `HEAD` itself still names the same branch. Switching branches rewrites `HEAD` to name a different one.
+
+### Detached HEAD
+
+You can also check out a commit directly, instead of a branch. Then `HEAD` holds a hash instead of a branch name, and git calls that a **detached HEAD**:
+
+```console
+$ git switch --detach 678763b
+HEAD is now at 678763b Add first recipes
+
+$ cat .git/HEAD
+678763b2b3e02c81d0db7fa7a2cade324f33bd19
+```
+
+It's a normal state for looking around an old version, and `git checkout` with a hash, a tag, or a remote branch puts you there too. You can even commit. But a new commit only moves `HEAD`, since there's no branch to move. Switch away, and nothing points to it anymore. Git warns you:
+
+```console
+$ git commit -qam "Try oat milk"
+
+$ git switch main
+Warning: you are leaving 1 commit behind, not connected to
+any of your branches:
+
+  2e00b7c Try oat milk
+
+If you want to keep it by creating a new branch, this may be a good time
+to do so with:
+
+ git branch <new-branch-name> 2e00b7c
+
+Switched to branch 'main'
+```
+
+The commit isn't deleted, only unreferenced; the reflog section below shows how to get such commits back. To keep work done while detached, run `git switch -c <name>` before you switch away.
+
+## Naming commits relative to others
+
+Many commands take a commit, and you can name one relative to a ref:
+
+- `name~n` is the commit `n` steps back, following first parents: `HEAD~1` is the commit before `HEAD`, and `HEAD~2` the one before that.
+- `name^` is the first parent, the same as `name~1`. On a merge commit, `name^2` is the second parent, the branch that was merged in.
+- `name@{n}` is where the ref pointed `n` moves ago, from the reflog, covered at the end of this lesson.
+
+`git rev-parse` shows what any name resolves to:
+
+```console
+$ git rev-parse desserts~2 desserts^
+678763b2b3e02c81d0db7fa7a2cade324f33bd19
+0483f0da37de0ee757de020398612e640c3a4648
+```
+
+## Tags
+
+A **tag** is a ref under `refs/tags` that names a commit and, unlike a branch, isn't meant to move. Tags mark releases and other fixed points. There are two kinds:
+
+```console
+$ git tag v1.0
+
+$ git tag -a v1.1 -m "First release"
+
+$ git rev-parse v1.0 v1.1
+0483f0da37de0ee757de020398612e640c3a4648
+cb2b54e9f1a9dcabedb7cfa37be058102e848fd5
+```
+
+- A **lightweight tag**, like `v1.0`, is just a ref holding the commit's hash: a branch that doesn't move.
+- An **annotated tag**, made with `-a`, is an object in its own right, the fourth object type from the last lesson. The ref points to the tag object, which records the commit, who tagged it and when, and a message:
+
+```console
+$ git cat-file -p v1.1
+object 0483f0da37de0ee757de020398612e640c3a4648
+type commit
+tag v1.1
+tagger Ada Lovelace <ada@example.com> 1772712000 +0000
+
+First release
+```
+
+Use annotated tags for releases, since they record that and can be signed. `git push` doesn't send tags unless you ask, with `git push origin v1.1` or `git push --tags`.
+
+## Remote-tracking refs
+
+When you clone or fetch, git records where the other repository's branches were, as **remote-tracking refs** under `refs/remotes`. Say the cookbook was pushed to a remote called `origin` with both its branches:
+
+```console
+$ git branch -r
+  origin/HEAD -> origin/main
+  origin/desserts
+  origin/main
+```
+
+`origin/main` is your clone's copy of where `main` was on `origin` the last time you talked to it. It's not a live view: it only moves when you `git fetch` or `git pull`, or when your own `git push` succeeds. You don't commit to it, either. You commit to your own `main` and push.
+
+Comparing the two is how `git status` knows where you stand. After one more commit on `main`:
+
+```console
+$ git status
+On branch main
+Your branch is ahead of 'origin/main' by 1 commit.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+```
+
+If someone else had pushed and you'd fetched, you could be behind as well. Then the two have diverged, which the next lesson's merges and rebases deal with.
+
+## The commit graph
+
+Put the commits and refs together, and you get a graph. Each commit points to its parents, and since a commit can't be its own ancestor, it's a directed acyclic graph, a DAG, like the dependency graphs in [Graphs and how to represent them](/learn/cs-for-working-devs/trees-and-graphs/graphs-and-how-to-represent-them). The refs are entry points into it:
+
+```console
+$ git log --oneline --graph --all
+* 0e4b540 (HEAD -> main) Salt the pancakes
+| * 18aeee3 (origin/desserts, desserts) Add a cake recipe
+|/
+* 0483f0d (tag: v1.1, tag: v1.0, origin/main, origin/HEAD) Add garlic to the soup
+* 678763b Add first recipes
+```
+
+Parent links only point back in time, so a branch's history is every commit **reachable** from it by following parents. That one idea explains a lot of git:
+
+- `git log main` lists the commits reachable from `main`.
+- A branch is **merged** when its commit is reachable from your current branch. That's the check behind `git branch -d`'s "not fully merged" refusal (against the branch's upstream, if it has one).
+- "Ahead" and "behind" count the commits reachable from one ref but not the other.
+- A commit that no ref can reach, like "Try oat milk" above, is garbage, in the sense of [References, copies, and garbage collection](/learn/cs-for-working-devs/memory/references-copies-and-garbage-collection). `git gc` can eventually delete it.
+
+## The reflog
+
+Each time a ref moves, git appends a line to a log for it, in `.git/logs`: the old hash, the new hash, and why it moved. That's the **reflog**, and it makes almost any mistake recoverable. Here, `git reset --hard` moves `main` back one commit, so "Salt the pancakes" seems to vanish:
+
+```console
+$ git reset --hard HEAD~1
+HEAD is now at 0483f0d Add garlic to the soup
+
+$ git reflog -3
+0483f0d HEAD@{0}: reset: moving to HEAD~1
+0e4b540 HEAD@{1}: commit: Salt the pancakes
+0483f0d HEAD@{2}: checkout: moving from 2e00b7c7797018d57c2cee8f279278c0f1c63f37 to main
+```
+
+Each line is a place `HEAD` was, newest first, and `HEAD@{1}` is where it was one move ago: the lost commit. The commit object was never deleted, only the ref moved, so a new ref brings it back:
+
+```console
+$ git branch rescued HEAD@{1}
+
+$ git log --oneline --graph --all
+* 0e4b540 (rescued) Salt the pancakes
+| * 18aeee3 (origin/desserts, desserts) Add a cake recipe
+|/
+* 0483f0d (HEAD -> main, tag: v1.1, tag: v1.0, origin/main, origin/HEAD) Add garlic to the soup
+* 678763b Add first recipes
+```
+
+Every branch has a reflog of its own too, like `git reflog show desserts`. The [Recover a lost commit](/git/recover-lost-commit) recipe has the steps for when you need them.
+
+The reflog has limits. It's local to your clone and never pushed. Changes you never committed aren't in it, because it only records commits. (Staged changes were saved as blobs, which `git fsck --lost-found` can sometimes dig up.) And it expires: by default, entries for commits that are no longer reachable are kept for 30 days, and the rest for 90. After that, `git gc` can delete the commits for good.
+
+## Check your understanding
+
+<Quiz title="Branches, HEAD, and refs">
+  <Question id="branch-is">
+    What does git store for a branch?
+    <Option>A copy of every commit on the branch</Option>
+    <Option correct>A small file holding the hash of one commit</Option>
+    <Option>A list of the files that differ from `main`</Option>
+    <Explanation>A branch is a ref: a name for one commit's hash. Its history comes from following that commit's parents, and committing moves the ref to the new commit.</Explanation>
+  </Question>
+
+  <Question id="detached-commit">
+    You commit while `HEAD` is detached, then switch to `main`. What happens to the commit?
+    <Option>Git deletes it immediately</Option>
+    <Option correct>It still exists, but no branch points to it; the reflog remembers it until the entry expires</Option>
+    <Option>It's added to `main` automatically</Option>
+    <Explanation>A detached commit only moves `HEAD`. Once `HEAD` moves away, no ref reaches it. Make a branch on it, from the hash or the reflog, to keep it.</Explanation>
+  </Question>
+
+  <Question id="origin-main">
+    A teammate pushes to `main` on GitHub. What happens to your `origin/main`?
+    <Option>It updates straight away</Option>
+    <Option correct>Nothing, until you fetch or pull</Option>
+    <Option>It's deleted, because it's out of date</Option>
+    <Explanation>A remote-tracking ref records where the remote's branch was the last time your clone talked to it. Fetching or pulling updates it.</Explanation>
+  </Question>
+
+  <Question id="reflog-recover">
+    After `git reset --hard HEAD~3`, how can you get the three commits back?
+    <Option correct>Find the commit you were on in `git reflog`, and make a branch there or reset back to it</Option>
+    <Option>You can't: `--hard` deletes the commits</Option>
+    <Option>Run `git reset --soft HEAD~3`</Option>
+    <Explanation>Reset only moves the branch. The commits are still objects, and the reflog records where `HEAD` and the branch pointed before the reset.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="resolve-refs">
+
+Model a repository as two dicts (objects in JavaScript). `refs` maps full ref names, like `"refs/heads/main"`, to a commit id, and `"HEAD"` to either a commit id (detached) or `"ref: "` followed by a ref name. `commits` maps each commit id to a list of its parent ids, first parent first. Write two functions:
+
+- `resolve(refs, commits, name)` returns the commit id a name refers to, or `None` (`null` in JavaScript). Try the name as given, then with `refs/tags/`, `refs/heads/` and `refs/remotes/` in front, in that order, as git does. If no ref matches, a commit id resolves to itself. Follow `"ref: "` values. The name may end in `~n` (go back `n` first parents) or `^` (the same as `~1`). Return `None` if any step doesn't exist.
+- `unreachable(refs, commits)` returns the sorted ids of the commits that no ref can reach, through any parent: the ones `git gc` would eventually delete.
+
+```python starter
+def resolve(refs, commits, name):
+    pass
+
+def unreachable(refs, commits):
+    pass
+```
+```python test resolves refs and names
+commits = {"a": [], "b": ["a"], "c": ["b"], "d": ["b"], "e": ["c", "d"], "x": ["a"]}
+refs = {
+    "HEAD": "ref: refs/heads/main",
+    "refs/heads/main": "e",
+    "refs/heads/feature": "d",
+    "refs/tags/v1": "b",
+    "refs/remotes/origin/main": "c",
+}
+assert_equal(resolve(refs, commits, "HEAD"), "e")
+assert_equal(resolve(refs, commits, "main"), "e")
+assert_equal(resolve(refs, commits, "refs/heads/feature"), "d")
+assert_equal(resolve(refs, commits, "v1"), "b")
+assert_equal(resolve(refs, commits, "origin/main"), "c")
+assert_equal(resolve(refs, commits, "x"), "x")
+assert_equal(resolve(refs, commits, "nope"), None)
+```
+```python test follows first parents
+commits = {"a": [], "b": ["a"], "c": ["b"], "d": ["b"], "e": ["c", "d"], "x": ["a"]}
+refs = {"HEAD": "ref: refs/heads/main", "refs/heads/main": "e"}
+assert_equal(resolve(refs, commits, "main~1"), "c")
+assert_equal(resolve(refs, commits, "main^"), "c")
+assert_equal(resolve(refs, commits, "HEAD~2"), "b")
+assert_equal(resolve(refs, commits, "main~3"), "a")
+assert_equal(resolve(refs, commits, "main~0"), "e")
+assert_equal(resolve(refs, commits, "main~4"), None)
+assert_equal(resolve(refs, commits, "nope~1"), None)
+```
+```python test prefers tags and handles detached HEAD
+commits = {"a": [], "b": ["a"]}
+refs = {"HEAD": "a", "refs/tags/release": "a", "refs/heads/release": "b"}
+assert_equal(resolve(refs, commits, "release"), "a")
+assert_equal(resolve(refs, commits, "HEAD"), "a")
+refs = {"HEAD": "ref: refs/heads/a", "refs/heads/a": "b"}
+assert_equal(resolve(refs, commits, "a"), "b")
+```
+```python test finds unreachable commits
+commits = {"x": ["a"], "e": ["c", "d"], "c": ["b"], "a": [], "d": ["b"], "b": ["a"]}
+refs = {"HEAD": "ref: refs/heads/main", "refs/heads/main": "e"}
+assert_equal(unreachable(refs, commits), ["x"])
+refs = {"HEAD": "x", "refs/heads/main": "e"}
+assert_equal(unreachable(refs, commits), [])
+refs = {"HEAD": "ref: refs/heads/feature", "refs/heads/feature": "d", "refs/tags/v1": "b"}
+assert_equal(unreachable(refs, commits), ["c", "e", "x"])
+```
+```js starter
+function resolve(refs, commits, name) {
+}
+
+function unreachable(refs, commits) {
+}
+```
+```js test resolves refs and names
+const commits = { a: [], b: ["a"], c: ["b"], d: ["b"], e: ["c", "d"], x: ["a"] };
+const refs = {
+  HEAD: "ref: refs/heads/main",
+  "refs/heads/main": "e",
+  "refs/heads/feature": "d",
+  "refs/tags/v1": "b",
+  "refs/remotes/origin/main": "c",
+};
+assertEqual(resolve(refs, commits, "HEAD"), "e");
+assertEqual(resolve(refs, commits, "main"), "e");
+assertEqual(resolve(refs, commits, "refs/heads/feature"), "d");
+assertEqual(resolve(refs, commits, "v1"), "b");
+assertEqual(resolve(refs, commits, "origin/main"), "c");
+assertEqual(resolve(refs, commits, "x"), "x");
+assertEqual(resolve(refs, commits, "nope"), null);
+```
+```js test follows first parents
+const commits = { a: [], b: ["a"], c: ["b"], d: ["b"], e: ["c", "d"], x: ["a"] };
+const refs = { HEAD: "ref: refs/heads/main", "refs/heads/main": "e" };
+assertEqual(resolve(refs, commits, "main~1"), "c");
+assertEqual(resolve(refs, commits, "main^"), "c");
+assertEqual(resolve(refs, commits, "HEAD~2"), "b");
+assertEqual(resolve(refs, commits, "main~3"), "a");
+assertEqual(resolve(refs, commits, "main~0"), "e");
+assertEqual(resolve(refs, commits, "main~4"), null);
+assertEqual(resolve(refs, commits, "nope~1"), null);
+```
+```js test prefers tags and handles detached HEAD
+const commits = { a: [], b: ["a"] };
+const refs = { HEAD: "a", "refs/tags/release": "a", "refs/heads/release": "b" };
+assertEqual(resolve(refs, commits, "release"), "a");
+assertEqual(resolve(refs, commits, "HEAD"), "a");
+assertEqual(resolve({ HEAD: "ref: refs/heads/a", "refs/heads/a": "b" }, commits, "a"), "b");
+```
+```js test finds unreachable commits
+const commits = { x: ["a"], e: ["c", "d"], c: ["b"], a: [], d: ["b"], b: ["a"] };
+assertEqual(unreachable({ HEAD: "ref: refs/heads/main", "refs/heads/main": "e" }, commits), ["x"]);
+assertEqual(unreachable({ HEAD: "x", "refs/heads/main": "e" }, commits), []);
+assertEqual(
+  unreachable({ HEAD: "ref: refs/heads/feature", "refs/heads/feature": "d", "refs/tags/v1": "b" }, commits),
+  ["c", "e", "x"],
+);
+```
+
+<Hint>Split off the suffix first: `~` followed by digits, or a single `^`. Then look up the base name, following `"ref: "` values until you reach a commit id, and finally step back through first parents (`commits[id][0]`) as many times as the suffix says.</Hint>
+
+<Hint>`unreachable` is a graph search, as in [Breadth-first and depth-first search](/learn/cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search): start from every ref's commit, follow every parent, not just the first, and collect what you visit. The answer is the commits you never visited, sorted.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A ref is a name for a commit's hash. A branch is a ref in `refs/heads` that moves forward when you commit on it, so making one is nearly free.
+- `HEAD` names the current branch. When it holds a commit's hash instead, it's detached, and new commits there belong to no branch.
+- `~n`, `^` and `@{n}` name commits relative to a ref: back through first parents, or back through the ref's own history.
+- Tags are refs that don't move. Annotated tags are objects with a tagger, date and message.
+- Remote-tracking refs like `origin/main` record where the remote's branches were at your last fetch, pull or push.
+- History is a DAG of commits, and a branch's history is what's reachable from it. Unreachable commits are kept by the reflog for a while, then garbage collected, so `git reflog` can undo almost any mistake in the meantime.

@@ -466,6 +466,13 @@
               "summary": "Look inside .git to see how content-addressed blobs, trees and commits make every commit a cheap snapshot of the whole project.",
               "minutes": 15,
               "file": "cs-for-working-devs/git-internals/gits-object-model.mdx"
+            },
+            {
+              "slug": "branches-head-and-refs",
+              "title": "Branches, HEAD, and refs",
+              "summary": "See that branches, HEAD, tags and origin/main are just names for commits, and use the reflog to get back commits that seem lost.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/git-internals/branches-head-and-refs.mdx"
             }
           ]
         }
