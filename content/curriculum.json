@@ -298,6 +298,13 @@
               "summary": "See how hash functions and buckets give dictionaries and sets O(1) average lookups, and when to use Map, Set or a plain object.",
               "minutes": 14,
               "file": "cs-for-working-devs/hash-maps/how-hash-maps-work.mdx"
+            },
+            {
+              "slug": "collisions-resizing-and-choosing-keys",
+              "title": "Collisions, resizing, and choosing keys",
+              "summary": "Learn how hash maps handle collisions and grow, why every key colliding makes them O(n), and how to choose keys that work.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/hash-maps/collisions-resizing-and-choosing-keys.mdx"
             }
           ]
         },

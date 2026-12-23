@@ -1,0 +1,330 @@
+In [How hash maps work](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work), you built a hash map with chaining and saw why lookups are O(1) on average. This lesson looks at what that average depends on: how maps handle collisions, how they grow, what happens when every key collides, and how to choose keys that behave.
+
+## Collisions are unavoidable
+
+A map with 8 buckets can hold far more than 8 keys, so some keys must share a bucket. Collisions also start sooner than you might expect. It's the birthday problem: in a room of just 23 people, two probably share a birthday, even though there are 365 days to choose from. Put 23 keys in 365 buckets and two probably collide.
+
+A hash map can't avoid collisions, only handle them cheaply, and there are two main ways.
+
+**Chaining**, which you built in the last exercise, keeps a small list in each bucket. A collision just makes that list one entry longer.
+
+**Open addressing** keeps every entry in the bucket array itself, one per slot. When a key's slot is taken, the map tries other slots in a fixed order until it finds a free one. The simplest order, **linear probing**, tries the next slot, then the one after, wrapping around at the end:
+
+```text
+"cat" hashes to slot 2: free, so it goes there
+"dog" hashes to slot 2: taken, try 3: free, so it goes there
+"owl" hashes to slot 3: taken, try 4: free, so it goes there
+
+slot:   0     1     2       3       4       5
+      [   ] [   ] ["cat"] ["dog"] ["owl"] [   ]
+```
+
+A lookup follows the same path. Looking up `"owl"` checks slot 3, finds `"dog"`, moves on to slot 4, and finds it. A lookup for a missing key stops at the first empty slot, because the key would have gone there.
+
+That rule makes deleting tricky. If you delete `"dog"` by emptying slot 3, a lookup for `"owl"` stops at the empty slot 3 and wrongly reports it missing. So open addressing marks deleted slots with a **tombstone**: a marker that says "keep probing past me", which an insert can reuse.
+
+Both designs are in everyday use. CPython's `dict` uses open addressing, with a probe order that jumps around rather than stepping to the next slot. V8, the engine in Chrome and Node, uses chaining for `Map` and `Set`. Open addressing avoids a separate list per bucket, and its probes often stay in nearby memory.
+
+## Load factor and resizing
+
+Either way, collisions get more likely as the map fills up. The **load factor** measures how full it is:
+
+```text
+load factor = number of entries / number of buckets
+```
+
+When the load factor passes a limit, the map allocates a bigger bucket array, usually about twice the size, and moves every entry across. Open addressing needs some empty slots, so it keeps the load factor well below 1: Python's `dict` grows once it's about two-thirds full. Chaining can run fuller, since a bucket's list can always grow.
+
+Moving an entry isn't a copy, though. A key's bucket is `hash % number of buckets`, so when the number of buckets changes, many keys belong somewhere new:
+
+<CodeTabs>
+```python
+def hash_string(text):
+    h = 0
+    for character in text:
+        h = (h * 31 + ord(character)) % 1_000_000_007
+    return h
+
+for bucket_count in [8, 16, 32]:
+    print(bucket_count, "buckets:", hash_string("apple") % bucket_count, hash_string("banana") % bucket_count)
+```
+```js
+function hashString(text) {
+  let h = 0;
+  for (const character of text) {
+    h = (h * 31 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return h;
+}
+
+for (const bucketCount of [8, 16, 32]) {
+  console.log(bucketCount, "buckets:", hashString("apple") % bucketCount, hashString("banana") % bucketCount);
+}
+```
+</CodeTabs>
+
+```text
+8 buckets: 2 7
+16 buckets: 10 7
+32 buckets: 26 23
+```
+
+`"apple"` moves at every step. `"banana"` happens to stay in bucket 7 when the map grows to 16 buckets, then moves too. Doubling moves about half the keys each time, and the only way to know which is to recompute every key's bucket. So resizing **rehashes** every key into the new array, which is O(n). That sounds expensive, but it's the same trade as a dynamic array growing: doubling means each resize is twice as far apart as the last, so the cost spread over all the inserts is O(1) amortized. The occasional insert that triggers a resize is slow, and the rest are fast.
+
+## The worst case: everything in one bucket
+
+O(1) on average assumes the hash function spreads keys out. If every key lands in the same bucket, a chained map turns into one long list, and an open-addressed map into one long probe sequence. Every lookup is then O(n), and inserting n keys is O(n²).
+
+You don't need bad luck for that, only keys chosen to collide. With the hash function from the last lesson, `"Aa"` and `"BB"` have the same hash, and so does any string built from those two pieces, as long as the strings are the same length:
+
+<CodeTabs>
+```python
+def hash_string(text):
+    h = 0
+    for character in text:
+        h = (h * 31 + ord(character)) % 1_000_000_007
+    return h
+
+keys = [""]
+for _ in range(3):
+    keys = [key + piece for key in keys for piece in ["Aa", "BB"]]
+
+print(keys)
+print({hash_string(key) for key in keys})
+```
+```text python
+['AaAaAa', 'AaAaBB', 'AaBBAa', 'AaBBBB', 'BBAaAa', 'BBAaBB', 'BBBBAa', 'BBBBBB']
+{952508089}
+```
+```js
+function hashString(text) {
+  let h = 0;
+  for (const character of text) {
+    h = (h * 31 + character.charCodeAt(0)) % 1_000_000_007;
+  }
+  return h;
+}
+
+let keys = [""];
+for (let i = 0; i < 3; i++) {
+  keys = keys.flatMap((key) => [key + "Aa", key + "BB"]);
+}
+
+console.log(keys);
+console.log(new Set(keys.map(hashString)));
+```
+```text js
+["AaAaAa", "AaAaBB", "AaBBAa", "AaBBBB", "BBAaAa", "BBAaBB", "BBBBAa", "BBBBBB"]
+Set(1) { 952508089 }
+```
+</CodeTabs>
+
+Eight keys, one hash. Ten rounds would give 1,024 keys, and twenty a million, all in one bucket.
+
+In 2011, researchers showed that many web frameworks put request parameters straight into hash maps, so one request with thousands of carefully colliding parameter names could keep a server's CPU busy for minutes. The attack is called **hash flooding**. The fix was to make string hashes unpredictable: Python and V8 both mix a random **seed**, chosen when the process starts, into every string hash. An attacker who can't predict the hashes can't pick colliding keys. That's why Python's `hash()` for a string changes between runs.
+
+## Choosing keys
+
+A hash map finds a key by its hash, then confirms it with an equality check. So which keys count as the same depends on the language's equality, and Python and JavaScript differ.
+
+Python compares keys with `==`, and equal numbers have equal hashes. So `1`, `1.0` and `True` are all the same key. In JavaScript, a `Map` treats keys as the same only if they're the same value with the same type (with one exception: `NaN` matches `NaN`), so `1` and `"1"` are different keys. A plain object turns every key into a string, so `1` and `"1"` collide:
+
+<CodeTabs>
+```python
+labels = {1: "int", 1.0: "float", True: "bool"}
+print(labels)
+print(len({1: "number", "1": "string"}))
+```
+```text python
+{1: 'bool'}
+2
+```
+```js
+const map = new Map([[1, "number"], ["1", "string"]]);
+console.log(map.size);
+const object = { 1: "number", "1": "string" };
+console.log(Object.keys(object).length);
+```
+```text js
+2
+1
+```
+</CodeTabs>
+
+For your own types, the rules from the last lesson apply: equal keys need equal hashes, and keys mustn't change while they're in the map.
+
+- **Python** uses your class's `__eq__` and `__hash__` methods. If you define `__eq__` without `__hash__`, Python makes the class unhashable, rather than let equal objects hash differently. The easy way to get both right is a frozen dataclass, `@dataclass(frozen=True)`, whose fields can't change after it's created.
+- **JavaScript** compares object keys by identity, and has no way to override it. To key by contents, build a string (or a number) from the parts that matter, like `` `${x},${y}` `` for a point, and use that as the key.
+
+<CodeTabs>
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Point:
+    x: int
+    y: int
+
+visited = {Point(0, 0), Point(1, 2)}
+print(Point(1, 2) in visited)
+```
+```text python
+True
+```
+```js
+const pointKey = (x, y) => `${x},${y}`;
+
+const visited = new Set([pointKey(0, 0), pointKey(1, 2)]);
+console.log(visited.has(pointKey(1, 2)));
+```
+```text js
+true
+```
+</CodeTabs>
+
+A string key needs care: it must be unambiguous. Joining `"a,b"` and `"c"` with a comma gives the same key as joining `"a"` and `"b,c"`. Pick a separator that can't appear in the parts, or use `JSON.stringify` on an array of them.
+
+## What hash maps are for
+
+Most everyday uses come down to a few patterns, each O(1) per item where a list-based version would be O(n):
+
+- **Counting:** a map from each item to how many times it's appeared. Python's `collections.Counter` does this for you.
+- **Grouping:** a map from a group's key to the items in it.
+- **Caching:** a map from a function's input to its result, so repeated calls skip the work. Python's `functools.cache` wraps a function in one.
+- **Seen before:** a set of items already handled, to skip duplicates or detect cycles.
+
+Grouping is the one people most often write by hand. Here's a list of words grouped by first letter:
+
+<CodeTabs>
+```python
+from collections import defaultdict
+
+words = ["apple", "avocado", "banana", "blueberry", "cherry"]
+by_letter = defaultdict(list)
+for word in words:
+    by_letter[word[0]].append(word)
+print(dict(by_letter))
+```
+```text python
+{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}
+```
+```js
+const words = ["apple", "avocado", "banana", "blueberry", "cherry"];
+const byLetter = Map.groupBy(words, (word) => word[0]);
+console.log(byLetter);
+```
+```text js
+Map(3) { "a" => ["apple", "avocado"], "b" => ["banana", "blueberry"], "c" => ["cherry"] }
+```
+</CodeTabs>
+
+The hard part of grouping is usually choosing the key: something every item in a group shares, and no item outside it does.
+
+## Check your understanding
+
+<Quiz title="Collisions, resizing, and choosing keys">
+  <Question id="rehash-on-resize">
+    Why does a hash map have to rehash every key when it grows, rather than copy the buckets across?
+    <Option>Because the hash function changes when the map grows</Option>
+    <Option correct>Because a key's bucket depends on the number of buckets, so many keys belong in a different bucket</Option>
+    <Option>Because the old bucket array is too small to copy</Option>
+    <Explanation>The bucket is `hash % number of buckets`. The hash stays the same, but changing the number of buckets changes the remainder, so each key has to be placed again.</Explanation>
+  </Question>
+
+  <Question id="tombstones">
+    In open addressing, why can't a delete just empty the key's slot?
+    <Option correct>A lookup for a later key in the same probe sequence would stop at the empty slot and miss it</Option>
+    <Option>Emptying a slot would change the hashes of the other keys</Option>
+    <Option>The load factor would go below zero</Option>
+    <Explanation>Lookups stop at the first empty slot. Keys placed after the deleted one, further along its probe sequence, would become unreachable, so the slot is marked with a tombstone instead.</Explanation>
+  </Question>
+
+  <Question id="all-collide">
+    An attacker sends a server thousands of keys that all have the same hash. What happens to inserting them into a hash map?
+    <Option>Each insert stays O(1), because the map resizes</Option>
+    <Option correct>Each insert becomes O(n), so inserting them all is O(n²)</Option>
+    <Option>The map rejects the duplicate hashes</Option>
+    <Explanation>Resizing doesn't help: keys with the same hash land in the same bucket however many buckets there are. Each insert has to check every key already there, which is why runtimes seed their string hashes randomly.</Explanation>
+  </Question>
+
+  <Question id="python-true-key">
+    In Python, what does `{1: "a", True: "b"}` evaluate to?
+    <Option>`{1: 'a', True: 'b'}`</Option>
+    <Option correct>`{1: 'b'}`</Option>
+    <Option>`{True: 'b'}`</Option>
+    <Explanation>`True == 1` and they hash equally, so they're the same key. The dict keeps the first key it saw, `1`, and the last value assigned to it, `"b"`.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="group-anagrams">
+
+Two words are **anagrams** if they use exactly the same letters, the same number of times, like "listen" and "silent". Write `group_anagrams(words)` (`groupAnagrams(words)` in JavaScript), which groups a list of lowercase words into lists of anagrams.
+
+- Return a list of groups. Order the groups by where their first word appears, and keep each group's words in their original order.
+- Every word belongs to exactly one group, even if it has no anagrams.
+
+What could every anagram of a word share as a key, that no other word does?
+
+```python starter
+def group_anagrams(words):
+    pass
+```
+```python test groups anagrams in order of first appearance
+assert_equal(
+    group_anagrams(["listen", "google", "silent", "enlist", "banana"]),
+    [["listen", "silent", "enlist"], ["google"], ["banana"]],
+)
+```
+```python test counts repeated letters
+assert_equal(
+    group_anagrams(["aab", "abb", "aba", "bab"]),
+    [["aab", "aba"], ["abb", "bab"]],
+)
+```
+```python test different letters never share a group
+assert_equal(group_anagrams(["ad", "bc", "da"]), [["ad", "da"], ["bc"]])
+```
+```python test handles empty input and repeated words
+assert_equal(group_anagrams([]), [])
+assert_equal(group_anagrams(["a", "a", "b"]), [["a", "a"], ["b"]])
+```
+```js starter
+function groupAnagrams(words) {
+}
+```
+```js test groups anagrams in order of first appearance
+assertEqual(
+  groupAnagrams(["listen", "google", "silent", "enlist", "banana"]),
+  [["listen", "silent", "enlist"], ["google"], ["banana"]],
+);
+```
+```js test counts repeated letters
+assertEqual(
+  groupAnagrams(["aab", "abb", "aba", "bab"]),
+  [["aab", "aba"], ["abb", "bab"]],
+);
+```
+```js test different letters never share a group
+assertEqual(groupAnagrams(["ad", "bc", "da"]), [["ad", "da"], ["bc"]]);
+```
+```js test handles empty input and repeated words
+assertEqual(groupAnagrams([]), []);
+assertEqual(groupAnagrams(["a", "a", "b"]), [["a", "a"], ["b"]]);
+```
+
+<Hint>Anagrams have the same letters once you sort them: "listen" and "silent" both become "eilnst".</Hint>
+
+<Hint>A list can't be a Python dict key, and a JavaScript `Map` compares arrays by identity, so turn the sorted letters back into a string before using them as a key. A dict or `Map` keeps keys in insertion order, which gives you the groups in the right order.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Collisions are unavoidable and start early. Chaining keeps a list per bucket. Open addressing probes for a free slot and needs tombstones for deletes.
+- The load factor is entries per bucket. Past a limit, the map roughly doubles its buckets and rehashes every key: O(n) for that insert, O(1) amortized.
+- If every key collides, lookups become O(n). Runtimes seed their string hashes randomly so attackers can't choose colliding keys.
+- Key equality follows the language: in Python `1`, `1.0` and `True` are one key. A JavaScript `Map` compares by value and type, objects by identity, and plain objects turn keys into strings.
+- For your own keys, use a frozen dataclass in Python, and an unambiguous string in JavaScript.
+- Counting, grouping, caching and "seen before" are the everyday uses, and picking the right key is most of the work.
