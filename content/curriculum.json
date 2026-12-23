@@ -354,6 +354,13 @@
               "summary": "See how keeping a page in step with its data by hand goes wrong as an app grows, what a framework takes over, and when you can do without one.",
               "minutes": 14,
               "file": "cs-for-working-devs/front-end-frameworks/why-frameworks-exist.mdx"
+            },
+            {
+              "slug": "ui-as-a-function-of-state",
+              "title": "UI as a function of state",
+              "summary": "Describe what the page looks like instead of the steps to change it, keep side effects out of your views, and decide what belongs in the state.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state.mdx"
             }
           ]
         },

@@ -1,0 +1,442 @@
+In [Why frameworks exist](/learn/cs-for-working-devs/front-end-frameworks/why-frameworks-exist), one `render` function set every part of the page from the state. Frameworks take that idea one step further: your function doesn't touch the page at all. It returns a description of what the page should look like, and the framework does the rest.
+
+People often write this as `UI = f(state)`. This lesson covers what that function looks like, what it must not do, and what belongs in the state.
+
+## Describe the result, not the steps
+
+Say a to-do list shows "Nothing to do" when it's empty. Someone adds the first task. You could write down the steps:
+
+```text
+If "Nothing to do" is showing, remove it.
+If there's no list yet, create one.
+Create a list item with the task's name.
+Add it to the end of the list.
+Add 1 to the number in the heading.
+```
+
+That's the **imperative** style: how to get from the old page to the new one. Each kind of change needs its own steps, and they only work if the page is in the state you expect.
+
+Or you could describe the result:
+
+```text
+The heading shows the number of tasks.
+If there are no tasks, there's a message saying "Nothing to do".
+Otherwise, there's a list with one item for each task.
+```
+
+That's the **declarative** style. It says nothing about adding, removing or what was there before, so it covers every change at once. You already use declarative languages: an SQL query says which rows you want, not how to find them, and a CSS rule says how a heading looks, not when to paint it.
+
+## A view is a function
+
+To describe the result in code, use a tree of plain data, as in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels): text is a string, and an element has a tag and a list of children. A **view** is a function that takes the state and returns that tree. Here, `to_html` (`toHtml` in JavaScript) turns the tree into HTML so you can see it. It's a shorter version of the one in that lesson's exercise, without the escaping:
+
+<CodeTabs>
+```python
+def element(tag, *children):
+    return {"tag": tag, "children": list(children)}
+
+def view(state):
+    tasks = state["tasks"]
+    heading = element("h2", f"Tasks: {len(tasks)}")
+    if not tasks:
+        return element("section", heading, element("p", "Nothing to do"))
+    items = [element("li", task) for task in tasks]
+    return element("section", heading, element("ul", *items))
+
+def to_html(node):
+    if isinstance(node, str):
+        return node
+    inside = "".join(to_html(child) for child in node["children"])
+    return f"<{node['tag']}>{inside}</{node['tag']}>"
+
+print(to_html(view({"tasks": []})))
+print(to_html(view({"tasks": ["Water plants", "Call Sam"]})))
+```
+```js
+function element(tag, ...children) {
+  return { tag, children };
+}
+
+function view(state) {
+  const tasks = state.tasks;
+  const heading = element("h2", `Tasks: ${tasks.length}`);
+  if (tasks.length === 0) {
+    return element("section", heading, element("p", "Nothing to do"));
+  }
+  const items = tasks.map((task) => element("li", task));
+  return element("section", heading, element("ul", ...items));
+}
+
+function toHtml(node) {
+  if (typeof node === "string") {
+    return node;
+  }
+  const inside = node.children.map(toHtml).join("");
+  return `<${node.tag}>${inside}</${node.tag}>`;
+}
+
+console.log(toHtml(view({ tasks: [] })));
+console.log(toHtml(view({ tasks: ["Water plants", "Call Sam"] })));
+```
+</CodeTabs>
+
+```text
+<section><h2>Tasks: 0</h2><p>Nothing to do</p></section>
+<section><h2>Tasks: 2</h2><ul><li>Water plants</li><li>Call Sam</li></ul></section>
+```
+
+`view` reads just like the description of the result. It uses an ordinary `if` and an ordinary loop, and there's no code for going from one page to the other.
+
+The frameworks give you a more comfortable way to write this. React has JSX, and Vue and Angular have templates. All of them look like HTML and get turned into code.
+
+A tree like this is only data, so making a new one is cheap compared with changing the real page. That's what makes it practical to describe the whole result after every change and let the framework work out what to update.
+
+Real elements also have attributes and [event handlers](/learn/cs-for-working-devs/how-the-web-works/events), left out here to keep the tree small. A handler never touches the page. It changes the state, the framework calls the view again, and the page is updated to match. Every change goes around the same loop:
+
+```text
+event → new state → view(state) → updated page
+```
+
+## Same state, same view
+
+`view` is a **pure function**: its result depends only on its input, and calling it changes nothing else. That gives you a lot:
+
+- **Bugs are easy to reproduce.** If you know the state, you know what was on the screen. It doesn't matter which clicks led there.
+- **Tests are simple.** Call the function with a state and check what comes back. You don't need a browser.
+- **The framework can call it whenever it likes**, as often as it likes, or skip a call when nothing changed.
+
+Anything else the view reads breaks that. A view that checks the clock to show "5 minutes ago" gives a different answer each time, and nothing tells the framework when to run it again. Put the current time in the state instead, and update it with a timer.
+
+## Keep side effects out
+
+The other half of being pure is having no **side effects**. A side effect is anything a function does besides returning its result: changing a variable outside it, saving a file, sending a request. In a view they cause trouble, because the framework decides when it runs and how often.
+
+Some are easy to spot. A view that sends a request sends one every time it runs, and if the answer changes the state, the view runs again and sends another. Others are easy to miss. This one wants to show names in alphabetical order:
+
+<CodeTabs>
+```python
+def view(state):
+    names = state["names"]
+    names.sort()
+    return "Guests: " + ", ".join(names)
+
+state = {"names": ["Mia", "Ben", "Ana"]}
+print("Last to arrive:", state["names"][-1])
+print(view(state))
+print("Last to arrive:", state["names"][-1])
+```
+```js
+function view(state) {
+  const names = state.names;
+  names.sort();
+  return "Guests: " + names.join(", ");
+}
+
+const state = { names: ["Mia", "Ben", "Ana"] };
+console.log("Last to arrive:", state.names.at(-1));
+console.log(view(state));
+console.log("Last to arrive:", state.names.at(-1));
+```
+</CodeTabs>
+
+```text
+Last to arrive: Ana
+Guests: Ana, Ben, Mia
+Last to arrive: Mia
+```
+
+Showing the page changed the data. `sort` reorders the list in place, and `names` is the same list that's in the state, not a copy. The fix is to sort a copy: `sorted(names)` in Python, or `names.toSorted()` or `[...names].sort()` in JavaScript.
+
+React's Strict Mode helps you find side effects by calling your components (React's name for views) twice during development. If a view adds an item to a list in the state, you see the item twice. It won't catch everything, though: sorting a list twice looks the same as sorting it once, so the bug above would slip through.
+
+So where do side effects go? Usually in an event handler: the click on "Save" sends the request. For work that isn't tied to an event, such as starting a timer when a clock appears, each framework has a place for code that runs after the page has been updated.
+
+## Store the minimum, work out the rest
+
+If the page depends only on the state, what goes in the state? **Don't store anything you can work out from the rest of it.**
+
+Storing it creates a second copy, and then you're back to keeping two things the same by hand. Here, someone selects a task and then renames it. The state holds the selection in two ways, as a copy of the task and as its id:
+
+<CodeTabs>
+```python
+state = {
+    "tasks": [{"id": 1, "name": "Buy milk"}, {"id": 2, "name": "Call Sam"}],
+    "selected_copy": {"id": 1, "name": "Buy milk"},
+    "selected_id": 1,
+}
+
+def find_task(state, task_id):
+    for task in state["tasks"]:
+        if task["id"] == task_id:
+            return task
+
+state["tasks"][0]["name"] = "Buy oat milk"
+
+print("From the copy:", state["selected_copy"]["name"])
+print("From the id:", find_task(state, state["selected_id"])["name"])
+```
+```js
+const state = {
+  tasks: [{ id: 1, name: "Buy milk" }, { id: 2, name: "Call Sam" }],
+  selectedCopy: { id: 1, name: "Buy milk" },
+  selectedId: 1,
+};
+
+function findTask(state, taskId) {
+  return state.tasks.find((task) => task.id === taskId);
+}
+
+state.tasks[0].name = "Buy oat milk";
+
+console.log("From the copy:", state.selectedCopy.name);
+console.log("From the id:", findTask(state, state.selectedId).name);
+```
+</CodeTabs>
+
+```text
+From the copy: Buy milk
+From the id: Buy oat milk
+```
+
+The copy is out of date. The id gives the right name, because it's looked up each time, so the id is all you need to store.
+
+For each value, ask whether you could calculate it if you lost it:
+
+| Value | Store it? |
+| --- | --- |
+| The text in the search box | Yes, only the user knows it |
+| The search results in a list you already have | No, filter the list |
+| The number of tasks left | No, count them |
+| Which task is selected | Yes, but only its id |
+| Whether the form is valid | No, check the fields |
+
+Working values out again is usually fast enough. For the rare slow one, frameworks can remember the last answer until the state it depends on changes.
+
+The same thinking helps with values that only make sense together. Three separate flags, `loading`, `failed` and `done`, allow eight combinations, and most of them are nonsense, like loading and failed at once. A single `status` that is `"loading"`, `"failed"` or `"done"` can't be in two of them.
+
+## Check your understanding
+
+<Quiz title="UI as a function of state">
+  <Question id="what-to-store">
+    A page shows a list of orders, a box for filtering them by customer, the filtered orders, and the total of the filtered orders. The list of orders has already been loaded. What else needs to be in the state?
+    <Option correct>Only the text in the filter box</Option>
+    <Option>The filter text and the filtered orders</Option>
+    <Option>The filter text, the filtered orders and the total</Option>
+    <Explanation>The filtered orders come from the orders and the filter text, and the total comes from the filtered orders. Storing either one creates a copy that can go out of date.</Explanation>
+  </Question>
+
+  <Question id="declarative">
+    Which of these is declarative?
+    <Option>When the user logs in, hide the login button and add their name to the header</Option>
+    <Option correct>The header shows the user's name if there is a user, and a login button if there isn't</Option>
+    <Option>Find the header, remove its last child, then add a new one</Option>
+    <Explanation>It describes the header for any state, without mentioning what was there before or what just happened. The other two are steps.</Explanation>
+  </Question>
+
+  <Question id="request-in-view">
+    A view adds 1 to a "page views" counter on the server each time it runs. Why will the count be wrong?
+    <Option>Views can't send requests</Option>
+    <Option>The server is too slow to keep up with the view</Option>
+    <Option correct>The view can run many times while someone looks at the page once</Option>
+    <Explanation>A view runs whenever the framework needs a new description, for example after every change to the state. Each run would be counted as another visit.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="search-view">
+
+Write the view for a shop's search page. `view(state)` takes a state with two things in it:
+
+- `query`: the text in the search box.
+- `products`: a list of products, each with a `name` and `in_stock` (`inStock` in JavaScript), which is true or false.
+
+A product matches if its name contains the query, ignoring upper and lower case. An empty query matches everything.
+
+Return a `section` element with two children:
+
+1. A `p` with the number of matches: `"0 results"`, `"1 result"`, `"2 results"` and so on.
+2. A `ul` with one `li` for each match, in alphabetical order by name. If a product isn't in stock, add `" (sold out)"` after its name. If nothing matches, return a `p` instead of the `ul`, with the text `No matches for "tent"`, using the query as it was typed.
+
+Elements look like the ones in the lesson, and the starter gives you `element` to make them. Remember that a view mustn't change the state.
+
+```python starter
+def element(tag, *children):
+    return {"tag": tag, "children": list(children)}
+
+def view(state):
+    pass
+
+shop = {
+    "query": "mug",
+    "products": [
+        {"name": "Travel mug", "in_stock": True},
+        {"name": "Teapot", "in_stock": True},
+        {"name": "Blue mug", "in_stock": False},
+    ],
+}
+print(view(shop))
+```
+```python test lists the matches in alphabetical order
+state = {"query": "mug", "products": [
+    {"name": "Travel mug", "in_stock": True},
+    {"name": "Teapot", "in_stock": True},
+    {"name": "Blue mug", "in_stock": True},
+    {"name": "Mug rack", "in_stock": True},
+]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["3 results"]},
+    {"tag": "ul", "children": [
+        {"tag": "li", "children": ["Blue mug"]},
+        {"tag": "li", "children": ["Mug rack"]},
+        {"tag": "li", "children": ["Travel mug"]},
+    ]},
+]})
+```
+```python test an empty query matches everything
+state = {"query": "", "products": [{"name": "Teapot", "in_stock": True}, {"name": "Bowl", "in_stock": True}]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["2 results"]},
+    {"tag": "ul", "children": [{"tag": "li", "children": ["Bowl"]}, {"tag": "li", "children": ["Teapot"]}]},
+]})
+```
+```python test one match, ignoring case
+state = {"query": "TEA", "products": [{"name": "Steamer", "in_stock": True}, {"name": "Bowl", "in_stock": True}]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["1 result"]},
+    {"tag": "ul", "children": [{"tag": "li", "children": ["Steamer"]}]},
+]})
+```
+```python test marks products that are sold out
+state = {"query": "mug", "products": [{"name": "Travel mug", "in_stock": True}, {"name": "Blue mug", "in_stock": False}]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["2 results"]},
+    {"tag": "ul", "children": [{"tag": "li", "children": ["Blue mug (sold out)"]}, {"tag": "li", "children": ["Travel mug"]}]},
+]})
+```
+```python test searches names, not the sold out label
+state = {"query": "sold", "products": [{"name": "Blue mug", "in_stock": False}]}
+assert_equal(view(state)["children"][0], {"tag": "p", "children": ["0 results"]})
+```
+```python test says when nothing matches
+state = {"query": "Tent", "products": [{"name": "Teapot", "in_stock": True}]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["0 results"]},
+    {"tag": "p", "children": ['No matches for "Tent"']},
+]})
+```
+```python test treats symbols in the query as plain text
+state = {"query": "c++", "products": [{"name": "Learn C++", "in_stock": True}, {"name": "Cookbook", "in_stock": True}]}
+assert_equal(view(state), {"tag": "section", "children": [
+    {"tag": "p", "children": ["1 result"]},
+    {"tag": "ul", "children": [{"tag": "li", "children": ["Learn C++"]}]},
+]})
+```
+```python test doesn't change the state
+from copy import deepcopy as _deepcopy
+state = {"query": "", "products": [{"name": "Teapot", "in_stock": False}, {"name": "Bowl", "in_stock": True}]}
+before = _deepcopy(state)
+first = view(state)
+assert first is not None, "view returned nothing"
+assert_equal(state, before)
+assert_equal(view(state), first)
+```
+```js starter
+function element(tag, ...children) {
+  return { tag, children };
+}
+
+function view(state) {
+}
+
+const shop = {
+  query: "mug",
+  products: [
+    { name: "Travel mug", inStock: true },
+    { name: "Teapot", inStock: true },
+    { name: "Blue mug", inStock: false },
+  ],
+};
+console.log(view(shop));
+```
+```js test lists the matches in alphabetical order
+const state = { query: "mug", products: [
+  { name: "Travel mug", inStock: true },
+  { name: "Teapot", inStock: true },
+  { name: "Blue mug", inStock: true },
+  { name: "Mug rack", inStock: true },
+] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["3 results"] },
+  { tag: "ul", children: [
+    { tag: "li", children: ["Blue mug"] },
+    { tag: "li", children: ["Mug rack"] },
+    { tag: "li", children: ["Travel mug"] },
+  ] },
+] });
+```
+```js test an empty query matches everything
+const state = { query: "", products: [{ name: "Teapot", inStock: true }, { name: "Bowl", inStock: true }] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["2 results"] },
+  { tag: "ul", children: [{ tag: "li", children: ["Bowl"] }, { tag: "li", children: ["Teapot"] }] },
+] });
+```
+```js test one match, ignoring case
+const state = { query: "TEA", products: [{ name: "Steamer", inStock: true }, { name: "Bowl", inStock: true }] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["1 result"] },
+  { tag: "ul", children: [{ tag: "li", children: ["Steamer"] }] },
+] });
+```
+```js test marks products that are sold out
+const state = { query: "mug", products: [{ name: "Travel mug", inStock: true }, { name: "Blue mug", inStock: false }] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["2 results"] },
+  { tag: "ul", children: [{ tag: "li", children: ["Blue mug (sold out)"] }, { tag: "li", children: ["Travel mug"] }] },
+] });
+```
+```js test searches names, not the sold out label
+const state = { query: "sold", products: [{ name: "Blue mug", inStock: false }] };
+assertEqual(view(state).children[0], { tag: "p", children: ["0 results"] });
+```
+```js test says when nothing matches
+const state = { query: "Tent", products: [{ name: "Teapot", inStock: true }] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["0 results"] },
+  { tag: "p", children: ['No matches for "Tent"'] },
+] });
+```
+```js test treats symbols in the query as plain text
+const state = { query: "c++", products: [{ name: "Learn C++", inStock: true }, { name: "Cookbook", inStock: true }] };
+assertEqual(view(state), { tag: "section", children: [
+  { tag: "p", children: ["1 result"] },
+  { tag: "ul", children: [{ tag: "li", children: ["Learn C++"] }] },
+] });
+```
+```js test doesn't change the state
+const state = { query: "", products: [{ name: "Teapot", inStock: false }, { name: "Bowl", inStock: true }] };
+const before = structuredClone(state);
+const first = view(state);
+assert(first !== undefined, "view returned nothing");
+assertEqual(state, before);
+assertEqual(view(state), first);
+```
+
+<Hint>Work out the matches first, then build the tree from them. The count, the list and the "No matches" message all come from the same list of matches.</Hint>
+
+<Hint>To ignore case, compare the lower-case name with the lower-case query. Keep the original query for the message.</Hint>
+
+<Hint>In Python, `sorted(matches, key=lambda product: product["name"])` returns a new list. In JavaScript, `filter` already gives you a new array, so sorting that one leaves the state alone.</Hint>
+
+<Hint>`element` takes any number of children. To pass a list of them, use `element("ul", *items)` in Python or `element("ul", ...items)` in JavaScript.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Describe what the page looks like for a given state, not the steps to get there. One description covers every change.
+- A view is a function that takes the state and returns a tree of plain data. The framework turns that into a page.
+- Keep views pure: the same state gives the same result, and running the view changes nothing.
+- Side effects belong in event handlers, or in the place your framework has for code that runs after an update.
+- Store only what you can't work out. Filtered lists, counts and totals come from the rest of the state.
