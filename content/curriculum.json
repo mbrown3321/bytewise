@@ -412,6 +412,20 @@
               "file": "cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search.mdx"
             }
           ]
+        },
+        {
+          "slug": "recursion",
+          "title": "Recursion",
+          "description": "Solve problems by solving smaller copies of them, and know when the call stack can't keep up.",
+          "lessons": [
+            {
+              "slug": "thinking-recursively",
+              "title": "Thinking recursively",
+              "summary": "Write recursive functions with a base case and a recursive case, trust the recursive call, and see how the call stack runs them and overflows.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/recursion/thinking-recursively.mdx"
+            }
+          ]
         }
       ]
     },

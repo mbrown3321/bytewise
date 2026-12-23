@@ -1,0 +1,502 @@
+A **recursive** function is one that calls itself. You've already used a few: [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels) walked the DOM by calling the same function on each child, and [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) inserted into a tree the same way. This lesson is about how to write one yourself: how to spot a recursive problem, how to think about the code without tracing every call in your head, and what actually happens when a function calls itself.
+
+## Base case and recursive case
+
+Recursion fits data that contains smaller copies of itself. A comment thread is a good example: each comment has a list of replies, and each reply is a comment, with replies of its own.
+
+```text
+Ada: "Has anyone tried the new API?"
+  Grace: "Yes, it's fast."
+    Ada: "Faster than v1?"
+      Grace: "About twice as fast."
+  Linus: "Not yet."
+```
+
+To count every comment in a thread, notice that a thread's count is 1 (the comment itself) plus the count of each reply's thread. That's the same question, asked about something smaller. Every recursive function has the same two parts:
+
+- The **base case** answers directly, without calling itself. A comment with no replies counts as 1.
+- The **recursive case** answers by calling the function on smaller pieces, and combining the results.
+
+<CodeTabs>
+```python
+thread = {"author": "Ada", "replies": [
+    {"author": "Grace", "replies": [
+        {"author": "Ada", "replies": [
+            {"author": "Grace", "replies": []},
+        ]},
+    ]},
+    {"author": "Linus", "replies": []},
+]}
+
+def count_comments(comment):
+    total = 1
+    for reply in comment["replies"]:
+        total += count_comments(reply)
+    return total
+
+print(count_comments(thread))
+```
+```js
+const thread = { author: "Ada", replies: [
+  { author: "Grace", replies: [
+    { author: "Ada", replies: [
+      { author: "Grace", replies: [] },
+    ] },
+  ] },
+  { author: "Linus", replies: [] },
+] };
+
+function countComments(comment) {
+  let total = 1;
+  for (const reply of comment.replies) {
+    total += countComments(reply);
+  }
+  return total;
+}
+
+console.log(countComments(thread));
+```
+</CodeTabs>
+
+```text
+5
+```
+
+The base case is hidden in the loop: when `replies` is empty, the loop doesn't run, and the function returns 1 without calling itself. What matters is that each call works on something smaller than its caller, so every chain of calls reaches a base case.
+
+## Trust the recursive call
+
+The hard way to read `count_comments` is to trace it: it's called on Ada's comment, which calls it on Grace's, which calls it on Ada's reply, which calls it on Grace's... Four levels deep, that's already a lot to hold in your head, and real threads go deeper.
+
+The easier way is to **trust the recursive call**. When you write `count_comments(reply)`, assume it already works and returns the right count for that reply's thread. Then the only question is whether *this* call does the right thing with those answers: 1 for itself, plus each reply's count. If the base case is right, and each call combines correct answers correctly, the whole thing is right. It's the same reasoning as a proof by induction.
+
+So, to write a recursive function:
+
+1. **Find the base case:** the smallest input, which you can answer directly.
+2. **Find the smaller problem:** how the input contains smaller inputs of the same kind.
+3. **Combine:** assuming the calls on the smaller inputs return the right answers, build this input's answer from them.
+
+Here's that recipe applied to collecting every author who took part in a thread. The base case is a single comment's author. The smaller problems are the replies. The combination adds each reply's authors to this comment's.
+
+<CodeTabs>
+```python
+thread = {"author": "Ada", "replies": [
+    {"author": "Grace", "replies": [
+        {"author": "Ada", "replies": [
+            {"author": "Grace", "replies": []},
+        ]},
+    ]},
+    {"author": "Linus", "replies": []},
+]}
+
+def authors(comment):
+    found = {comment["author"]}
+    for reply in comment["replies"]:
+        found |= authors(reply)
+    return found
+
+print(sorted(authors(thread)))
+```
+```text python
+['Ada', 'Grace', 'Linus']
+```
+```js
+const thread = { author: "Ada", replies: [
+  { author: "Grace", replies: [
+    { author: "Ada", replies: [
+      { author: "Grace", replies: [] },
+    ] },
+  ] },
+  { author: "Linus", replies: [] },
+] };
+
+function authors(comment) {
+  const found = new Set([comment.author]);
+  for (const reply of comment.replies) {
+    for (const name of authors(reply)) {
+      found.add(name);
+    }
+  }
+  return found;
+}
+
+console.log([...authors(thread)].sort());
+```
+```text js
+["Ada", "Grace", "Linus"]
+```
+</CodeTabs>
+
+## Flattening nested data
+
+Not all nested data is a tree of objects. A list can hold numbers and other lists, which hold more lists, to any depth. To **flatten** it into one list of values, apply the recipe:
+
+1. **Base case:** an item that isn't a list is a value. Keep it.
+2. **Smaller problem:** an item that is a list is a smaller nested list.
+3. **Combine:** flatten it, and add its values to the result.
+
+<CodeTabs>
+```python
+def flatten(items):
+    result = []
+    for item in items:
+        if isinstance(item, list):
+            result.extend(flatten(item))
+        else:
+            result.append(item)
+    return result
+
+print(flatten([1, [2, 3], [[4], [5, [6, 7]]], 8]))
+```
+```js
+function flatten(items) {
+  const result = [];
+  for (const item of items) {
+    if (Array.isArray(item)) {
+      result.push(...flatten(item));
+    } else {
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+console.log(flatten([1, [2, 3], [[4], [5, [6, 7]]], 8]));
+```
+</CodeTabs>
+
+```text
+[1, 2, 3, 4, 5, 6, 7, 8]
+```
+
+JavaScript has this built in, as `items.flat(Infinity)`. Python doesn't, so this function is the usual way to do it there.
+
+## Walking a directory tree
+
+Folders are recursive too: a folder holds files and more folders. Here's a project modeled as data, with each file's size in bytes, and a function that adds up the size of a folder and everything inside it:
+
+<CodeTabs>
+```python
+project = {
+    "README.md": 1200,
+    "src": {
+        "app.py": 5400,
+        "utils": {"dates.py": 800, "text.py": 650},
+    },
+    "tests": {"test_app.py": 2100},
+}
+
+def folder_size(folder):
+    total = 0
+    for entry in folder.values():
+        if isinstance(entry, dict):
+            total += folder_size(entry)
+        else:
+            total += entry
+    return total
+
+print(folder_size(project))
+print(folder_size(project["src"]))
+```
+```js
+const project = {
+  "README.md": 1200,
+  src: {
+    "app.js": 5400,
+    utils: { "dates.js": 800, "text.js": 650 },
+  },
+  tests: { "app.test.js": 2100 },
+};
+
+function folderSize(folder) {
+  let total = 0;
+  for (const entry of Object.values(folder)) {
+    if (typeof entry === "object") {
+      total += folderSize(entry);
+    } else {
+      total += entry;
+    }
+  }
+  return total;
+}
+
+console.log(folderSize(project));
+console.log(folderSize(project.src));
+```
+</CodeTabs>
+
+```text
+10150
+6850
+```
+
+That's what `du` on the command line does, and what a disk-usage viewer does to draw its chart. A real one reads the disk instead of a dict, and skips symbolic links to folders, for the reason in [Breadth-first and depth-first search](/learn/cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search): a link can make a folder appear inside itself.
+
+## The call stack
+
+Recursion works because every call to a function gets its own **stack frame**: a record of that call's arguments, its local variables, and where to return to when it's done. [Async and the event loop](/learn/cs-for-working-devs/how-the-web-works/async-and-the-event-loop) introduced the call stack: a call pushes a frame, and returning pops it. When `count_comments` calls itself, the new frame has its own `comment` and its own `total`, so the inner call can't disturb the outer one's.
+
+You can watch the frames pile up and come off by printing on the way in and on the way out:
+
+<CodeTabs>
+```python
+thread = {"author": "Ada", "replies": [
+    {"author": "Grace", "replies": [
+        {"author": "Ada", "replies": [
+            {"author": "Grace", "replies": []},
+        ]},
+    ]},
+    {"author": "Linus", "replies": []},
+]}
+
+def count_traced(comment, depth=0):
+    indent = "  " * depth
+    print(f"{indent}start {comment['author']}")
+    total = 1
+    for reply in comment["replies"]:
+        total += count_traced(reply, depth + 1)
+    print(f"{indent}{comment['author']} returns {total}")
+    return total
+
+count_traced(thread)
+```
+```js
+const thread = { author: "Ada", replies: [
+  { author: "Grace", replies: [
+    { author: "Ada", replies: [
+      { author: "Grace", replies: [] },
+    ] },
+  ] },
+  { author: "Linus", replies: [] },
+] };
+
+function countTraced(comment, depth = 0) {
+  const indent = "  ".repeat(depth);
+  console.log(`${indent}start ${comment.author}`);
+  let total = 1;
+  for (const reply of comment.replies) {
+    total += countTraced(reply, depth + 1);
+  }
+  console.log(`${indent}${comment.author} returns ${total}`);
+  return total;
+}
+
+countTraced(thread);
+```
+</CodeTabs>
+
+```text
+start Ada
+  start Grace
+    start Ada
+      start Grace
+      Grace returns 1
+    Ada returns 2
+  Grace returns 3
+  start Linus
+  Linus returns 1
+Ada returns 5
+```
+
+At the deepest point, four frames are on the stack, one per level of the thread, each paused partway through its loop and waiting for the call it made to return. The innermost returns first, and each answer is passed back up to the frame that asked for it.
+
+## Stack overflow
+
+The number of frames is limited. Python counts them, and stops at a depth of 1,000 by default (`sys.setrecursionlimit` changes it). JavaScript engines don't count: they stop when the memory set aside for the stack runs out, usually after a few thousand to tens of thousands of calls, depending on the engine and the size of each frame.
+
+Going past the limit is a **stack overflow**. The usual cause is a missing or unreachable base case, so the function calls itself forever. This version forgets that a countdown has to stop at 0:
+
+<CodeTabs>
+```python
+def countdown(n):
+    return countdown(n - 1)
+
+try:
+    countdown(5)
+except RecursionError as error:
+    print("RecursionError:", error)
+```
+```text python
+RecursionError: maximum recursion depth exceeded
+```
+```js
+function countdown(n) {
+  return countdown(n - 1);
+}
+
+try {
+  countdown(5);
+} catch (error) {
+  console.log(`${error.name}: ${error.message}`);
+}
+```
+```text js
+RangeError: Maximum call stack size exceeded
+```
+</CodeTabs>
+
+That's the JavaScript message in Chrome, Node and Safari. Firefox throws `InternalError: too much recursion` instead.
+
+When you see one of these errors, check two things first: that the base case is there, and that every recursive call really gets closer to it. A call with the same argument as its caller, or a cycle in data you assumed was a tree, never gets there.
+
+A correct function can overflow too, if the data is deep enough. A reply chain 5,000 comments deep is a valid thread, but counting it recursively needs 5,000 frames at once, which is past Python's limit. Real data is rarely that deep, but when it can be, such as data from users, or a linked list stored as nested objects, you need a version without recursion. The next lesson shows how to turn a recursive function into a loop.
+
+## Check your understanding
+
+<Quiz title="Thinking recursively">
+  <Question id="base-case">
+    What does a base case do?
+    <Option>It calls the function on the smallest piece of the input</Option>
+    <Option correct>It answers directly, without calling the function again, so the chain of calls can stop</Option>
+    <Option>It combines the results of the recursive calls</Option>
+    <Explanation>The base case is the input small enough to answer on its own. Without one, or if the recursive calls never reach it, the function calls itself until the stack overflows.</Explanation>
+  </Question>
+
+  <Question id="trust-the-call">
+    You're writing `folder_size(folder)`. What should you assume about `folder_size(subfolder)` inside it?
+    <Option correct>That it returns the right total for the subfolder, so you only need to add it up correctly</Option>
+    <Option>Nothing: you need to trace every call to know the result is right</Option>
+    <Option>That it modifies `folder` in place</Option>
+    <Explanation>If the base case is right and each call combines correct answers from smaller inputs correctly, the whole function is correct. That lets you reason about one level at a time.</Explanation>
+  </Question>
+
+  <Question id="stack-frames">
+    How can a recursive call change its local variables without affecting the call that made it?
+    <Option>Each call copies the whole program</Option>
+    <Option correct>Each call gets its own stack frame, with its own copy of the arguments and local variables</Option>
+    <Option>Recursive functions can't have local variables</Option>
+    <Explanation>A call pushes a new frame onto the call stack, and returning pops it. The caller's frame waits underneath, untouched, until the call returns.</Explanation>
+  </Question>
+
+  <Question id="overflow-cause">
+    A recursive function that works on small inputs raises a stack overflow error on a large one. Which is a possible cause?
+    <Option>The function returns a value that's too large</Option>
+    <Option correct>The input is nested deeper than the call stack allows, even though every call does reach the base case</Option>
+    <Option>The base case runs too often</Option>
+    <Explanation>Each level of nesting adds a frame, and the stack holds a limited number. Data that's deep enough overflows it even when the function is correct, which is when you'd rewrite it as a loop.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="comment-threads">
+
+Comments are dicts (objects in JavaScript) with an `id` and a list of `replies`, each a comment. Write two recursive functions:
+
+- `deepest(comment)` returns how many levels deep the thread goes: 1 for a comment with no replies, 2 if its deepest reply has no replies of its own, and so on. That's one more than the thread's height, as [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) counts it.
+- `path_to(comment, target_id)` (`pathTo` in JavaScript) returns a list of the ids from `comment` down to the comment whose id is `target_id`, starting with `comment`'s own id. If the thread has no such comment, return `None` (`null` in JavaScript). Ids are unique.
+
+```python starter
+def deepest(comment):
+    pass
+
+def path_to(comment, target_id):
+    pass
+```
+```python test measures how deep a thread goes
+leaf = {"id": 1, "replies": []}
+assert_equal(deepest(leaf), 1)
+thread = {"id": 1, "replies": [
+    {"id": 2, "replies": [
+        {"id": 3, "replies": []},
+    ]},
+    {"id": 4, "replies": [
+        {"id": 5, "replies": [
+            {"id": 6, "replies": []},
+        ]},
+    ]},
+    {"id": 7, "replies": []},
+]}
+assert_equal(deepest(thread), 4)
+chain = {"id": 1, "replies": [{"id": 2, "replies": [{"id": 3, "replies": []}]}]}
+assert_equal(deepest(chain), 3)
+wide = {"id": 1, "replies": [{"id": n, "replies": []} for n in range(2, 6)]}
+assert_equal(deepest(wide), 2)
+```
+```python test finds the path to a comment
+thread = {"id": 1, "replies": [
+    {"id": 2, "replies": [
+        {"id": 3, "replies": []},
+    ]},
+    {"id": 4, "replies": [
+        {"id": 5, "replies": []},
+        {"id": 6, "replies": [
+            {"id": 7, "replies": []},
+        ]},
+    ]},
+]}
+assert_equal(path_to(thread, 1), [1])
+assert_equal(path_to(thread, 3), [1, 2, 3])
+assert_equal(path_to(thread, 7), [1, 4, 6, 7])
+```
+```python test returns None for a missing comment
+thread = {"id": 1, "replies": [
+    {"id": 2, "replies": []},
+]}
+assert_equal(path_to(thread, 9), None)
+assert_equal(path_to(thread, 2), [1, 2])
+```
+```js starter
+function deepest(comment) {
+}
+
+function pathTo(comment, targetId) {
+}
+```
+```js test measures how deep a thread goes
+const leaf = { id: 1, replies: [] };
+assertEqual(deepest(leaf), 1);
+const thread = { id: 1, replies: [
+  { id: 2, replies: [
+    { id: 3, replies: [] },
+  ] },
+  { id: 4, replies: [
+    { id: 5, replies: [
+      { id: 6, replies: [] },
+    ] },
+  ] },
+  { id: 7, replies: [] },
+] };
+assertEqual(deepest(thread), 4);
+const chain = { id: 1, replies: [{ id: 2, replies: [{ id: 3, replies: [] }] }] };
+assertEqual(deepest(chain), 3);
+const wide = { id: 1, replies: [2, 3, 4, 5].map((id) => ({ id, replies: [] })) };
+assertEqual(deepest(wide), 2);
+```
+```js test finds the path to a comment
+const thread = { id: 1, replies: [
+  { id: 2, replies: [
+    { id: 3, replies: [] },
+  ] },
+  { id: 4, replies: [
+    { id: 5, replies: [] },
+    { id: 6, replies: [
+      { id: 7, replies: [] },
+    ] },
+  ] },
+] };
+assertEqual(pathTo(thread, 1), [1]);
+assertEqual(pathTo(thread, 3), [1, 2, 3]);
+assertEqual(pathTo(thread, 7), [1, 4, 6, 7]);
+```
+```js test returns null for a missing comment
+const thread = { id: 1, replies: [
+  { id: 2, replies: [] },
+] };
+assertEqual(pathTo(thread, 9), null);
+assertEqual(pathTo(thread, 2), [1, 2]);
+```
+
+<Hint>For `deepest`, trust the call: each reply's `deepest` is the depth of its own thread. This comment's depth is 1 more than the largest of those, or 1 if there are no replies.</Hint>
+
+<Hint>For `path_to`, the base case is a comment whose id is the target: the path is just that id. Otherwise, try each reply. The first one that returns a path (not `None`) found it, so put this comment's id in front of that path and return it. If no reply finds it, return `None`.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A recursive function solves a problem by solving smaller copies of it. It needs a base case it can answer directly, and recursive calls that always get closer to it.
+- Don't trace every call. Trust that the recursive call returns the right answer for the smaller input, and check that this call combines those answers correctly.
+- Nested comments, nested lists and folder trees are all recursive data, and the same recipe handles each: base case, smaller pieces, combine.
+- Each call gets its own stack frame, so recursive calls don't disturb each other's variables.
+- The call stack is limited. A missing base case overflows it, and so can very deep data. Python raises `RecursionError`, and JavaScript raises a `RangeError` (an `InternalError` in Firefox).
