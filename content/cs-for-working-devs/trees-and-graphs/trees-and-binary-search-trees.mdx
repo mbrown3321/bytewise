@@ -1,0 +1,435 @@
+In [Linked lists, stacks, and queues](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues), each node pointed to one next node. Let a node point to several, and you get a **tree**. You use trees all the time: your file system, a web page's DOM, a JSON document, and the indexes that make database queries fast are all trees. This lesson covers the vocabulary, the binary search tree, why its shape decides whether it's fast, and the tree inside almost every database.
+
+## Tree vocabulary
+
+A tree is made of **nodes**, connected so that every node except one has exactly one **parent**. The node with no parent is the **root**, at the top (trees in computing grow downwards). A node's **children** are the nodes directly below it, and a node with no children is a **leaf**. Any node, together with everything below it, forms a **subtree**.
+
+```text
+            app              ← root, depth 0
+          /     \
+       src     README.md     ← depth 1; README.md is a leaf
+      /    \
+ main.py  utils.py           ← depth 2; both leaves
+```
+
+A node's **depth** is how many steps it is from the root. The tree's **height** is the depth of its deepest node, so this tree has height 2.
+
+That's a project folder, and folders are a natural tree: every file and folder is inside exactly one folder, except the top one. JSON is the same: each object or array is inside exactly one parent. So is the DOM, which you modeled and walked recursively in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels).
+
+## Binary search trees
+
+A **binary tree** is one where each node has at most two children, called **left** and **right**. A **binary search tree** (BST) adds one rule:
+
+- Every value in a node's **left** subtree is smaller than the node's value.
+- Every value in its **right** subtree is larger.
+
+That rule turns the tree into something you can search like a sorted list. To find a value, start at the root and compare: if it's smaller than the node, go left; if it's larger, go right; if it's equal, you've found it. If you run out of tree, it isn't there. Inserting works the same way: walk down as if searching, and put the new node where the search fell off the tree.
+
+<CodeTabs>
+```python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+
+def insert(node, value):
+    if node is None:
+        return Node(value)
+    if value < node.value:
+        node.left = insert(node.left, value)
+    else:
+        node.right = insert(node.right, value)
+    return node
+
+def search_path(root, value):
+    path = []
+    node = root
+    while node is not None:
+        path.append(node.value)
+        if value == node.value:
+            return path, True
+        node = node.left if value < node.value else node.right
+    return path, False
+
+root = None
+for value in [8, 3, 10, 1, 6, 14, 4, 7, 13]:
+    root = insert(root, value)
+
+print(search_path(root, 7))
+print(search_path(root, 5))
+```
+```text python
+([8, 3, 6, 7], True)
+([8, 3, 6, 4], False)
+```
+```js
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+function insert(node, value) {
+  if (node === null) {
+    return new Node(value);
+  }
+  if (value < node.value) {
+    node.left = insert(node.left, value);
+  } else {
+    node.right = insert(node.right, value);
+  }
+  return node;
+}
+
+function searchPath(root, value) {
+  const path = [];
+  let node = root;
+  while (node !== null) {
+    path.push(node.value);
+    if (value === node.value) {
+      return [path, true];
+    }
+    node = value < node.value ? node.left : node.right;
+  }
+  return [path, false];
+}
+
+let root = null;
+for (const value of [8, 3, 10, 1, 6, 14, 4, 7, 13]) {
+  root = insert(root, value);
+}
+
+console.log(searchPath(root, 7));
+console.log(searchPath(root, 5));
+```
+```text js
+[[8, 3, 6, 7], true]
+[[8, 3, 6, 4], false]
+```
+</CodeTabs>
+
+Those values build this tree:
+
+```text
+          8
+        /   \
+       3     10
+      / \      \
+     1   6      14
+        / \     /
+       4   7   13
+```
+
+Finding 7 visits four of the nine nodes. The search for 5 runs off the tree below 4, so 5 isn't there. Each step goes one level down, so a search or an insert costs **O(height)**.
+
+A hash map answers "is this key here?" in O(1) on average, but has no idea which key comes next. A BST keeps its values in order, so it can also find:
+
+- **Smallest and largest:** keep going left (or right) until you can't.
+- **Nearest values:** the largest value at most `x`, or the smallest at least `x`, in one walk down. The exercise below asks for the first.
+- **Ranges and sorted order:** every value between two bounds, or all of them in order, without sorting.
+
+## Why balance matters
+
+O(height) is only good news if the tree is short. A tree with n nodes is shortest when every level is full: each level holds twice as many nodes as the one before, so the height is about log₂ n. A million values fit in a tree of height 20, the same 20 steps as [binary search](/learn/cs-for-working-devs/big-o/big-o-in-everyday-code) on a sorted list.
+
+But the shape depends on the order the values arrive in. Insert them already sorted, and every new value is larger than everything before it, so it goes to the right of the rightmost node. The "tree" becomes a linked list, its height is n − 1, and search is O(n):
+
+```text
+inserting 1, 2, 3, 4 in order:
+
+1
+ \
+  2
+   \
+    3
+     \
+      4
+```
+
+Here's the height you get from inserting the numbers 0 to 1,023 in sorted order, and in a scrambled order:
+
+<CodeTabs>
+```python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+
+def tree_height(values):
+    root = None
+    height = 0
+    for value in values:
+        if root is None:
+            root = Node(value)
+            continue
+        node, depth = root, 1
+        while True:
+            side = "left" if value < node.value else "right"
+            child = getattr(node, side)
+            if child is None:
+                setattr(node, side, Node(value))
+                break
+            node, depth = child, depth + 1
+        height = max(height, depth)
+    return height
+
+n = 1024
+print("sorted:", tree_height(range(n)))
+print("scrambled:", tree_height([(i * 577) % n for i in range(n)]))
+```
+```js
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+function treeHeight(values) {
+  let root = null;
+  let height = 0;
+  for (const value of values) {
+    if (root === null) {
+      root = new Node(value);
+      continue;
+    }
+    let node = root;
+    let depth = 1;
+    while (true) {
+      const side = value < node.value ? "left" : "right";
+      if (node[side] === null) {
+        node[side] = new Node(value);
+        break;
+      }
+      node = node[side];
+      depth += 1;
+    }
+    height = Math.max(height, depth);
+  }
+  return height;
+}
+
+const n = 1024;
+console.log("sorted:", treeHeight(Array.from({ length: n }, (_, i) => i)));
+console.log("scrambled:", treeHeight(Array.from({ length: n }, (_, i) => (i * 577) % n)));
+```
+</CodeTabs>
+
+```text
+sorted: 1023
+scrambled: 16
+```
+
+The best possible height for 1,024 values is 10. The scrambled order comes within a factor of two of that, and sorted order is a hundred times worse. Sorted input isn't unusual, either: IDs, timestamps and alphabetical names often arrive in order.
+
+So real libraries use **self-balancing** trees, like **red-black trees** and **AVL trees**. After each insert or delete, they check the shape and, if one side has grown too tall, rearrange a few nodes (a **rotation**) to even it out, keeping the height O(log n) whatever order the values arrive in. Java's `TreeMap` is a red-black tree, and so, in the usual compilers, is C++'s `std::map`.
+
+Python and JavaScript have no built-in balanced tree. Their dicts, sets and `Map`s are hash maps. When you need ordered lookups, the usual approach is a sorted list searched with binary search (Python's `bisect` module), which is fast to search but O(n) to insert into, or a third-party library such as `sortedcontainers`.
+
+## B-trees in databases
+
+Databases need everything a BST offers: lookups by key, plus ranges (`WHERE created_at > ...`) and sorted output (`ORDER BY`). But their data lives on disk, where each read fetches a whole **page**, typically 4 to 16 KB, and costs far more than a comparison. A binary tree of a billion rows has a height of about 30, which could mean 30 page reads per lookup.
+
+A **B-tree** fixes that by making each node a whole page holding hundreds of sorted keys, with a child pointer on either side of each key. One node read narrows the search to one of hundreds of children instead of one of two, so a billion rows need a tree only 4 or 5 levels high, and the top levels usually stay cached in memory. B-trees stay balanced by splitting full nodes as they grow, so every leaf is at the same depth.
+
+That's what you get when you write `CREATE INDEX`: PostgreSQL, MySQL's InnoDB and SQLite all build B-trees by default. PostgreSQL and InnoDB use the **B+ tree** variant, which keeps every entry in the leaves and links neighboring leaves for fast range scans. It's also why an index helps `WHERE email = ...` and `ORDER BY name`, and can help `LIKE 'abc%'` (depending on the database's text settings), but never `LIKE '%abc'`: the tree is sorted by the start of the value.
+
+## Check your understanding
+
+<Quiz title="Trees and binary search trees">
+  <Question id="leaf">
+    In a tree, what is a leaf?
+    <Option>The node at the top, with no parent</Option>
+    <Option correct>A node with no children</Option>
+    <Option>Any node at the greatest depth</Option>
+    <Explanation>A leaf has no children. The node with no parent is the root. Leaves can be at any depth: in the folder example, `README.md` is a leaf at depth 1.</Explanation>
+  </Question>
+
+  <Question id="bst-search-cost">
+    How long does searching a binary search tree take?
+    <Option>O(1), like a hash map</Option>
+    <Option correct>O(height), which is O(log n) if the tree is balanced and O(n) if it isn't</Option>
+    <Option>Always O(log n)</Option>
+    <Explanation>Each comparison moves one level down, so the cost is the height. A balanced tree has height about log₂ n, but values inserted in sorted order make a tree of height n − 1.</Explanation>
+  </Question>
+
+  <Question id="sorted-insert">
+    You insert the values 1 to 1,000 into an empty, non-balancing BST, in order. What does the tree look like?
+    <Option>A balanced tree of height about 10</Option>
+    <Option correct>A chain going right, of height 999, so searches are O(n)</Option>
+    <Option>A chain going left, of height 999</Option>
+    <Explanation>Each value is larger than every value before it, so it always goes to the right of the rightmost node. That's a linked list in disguise.</Explanation>
+  </Question>
+
+  <Question id="btree-vs-hash">
+    Why do databases use B-trees for most indexes, rather than hash tables?
+    <Option>B-trees use less disk space</Option>
+    <Option correct>A B-tree keeps keys in order, so it also serves ranges, sorting and prefix searches</Option>
+    <Option>Hash tables can't be stored on disk</Option>
+    <Explanation>A hash index can only answer "equal to". Most queries also need ranges or ordering, and a B-tree gives you those with only a few page reads per lookup.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="bst-floor">
+
+Finish a binary search tree of numbers. Write:
+
+- `insert(value)`: add the value, following the BST rule. If the value is already in the tree, do nothing.
+- `contains(value)`: return whether the value is in the tree.
+- `floor(value)`: return the largest value in the tree that's less than or equal to `value`, or `None` (`null` in JavaScript) if there isn't one.
+
+Walk down from the root each time, rather than visiting every node, and don't keep the values in a list.
+
+```python starter
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+
+class BST:
+    def __init__(self):
+        self.root = None
+
+    def insert(self, value):
+        pass
+
+    def contains(self, value):
+        pass
+
+    def floor(self, value):
+        pass
+```
+```python test insert follows the BST rule
+tree = BST()
+for value in [8, 3, 10, 6, 1]:
+    tree.insert(value)
+assert_equal(tree.root.value, 8)
+assert_equal(tree.root.left.value, 3)
+assert_equal(tree.root.right.value, 10)
+assert_equal(tree.root.left.right.value, 6)
+assert_equal(tree.root.left.left.value, 1)
+```
+```python test contains finds values and rejects others
+tree = BST()
+assert_equal(tree.contains(5), False)
+for value in [8, 3, 10, 6, 1, 14]:
+    tree.insert(value)
+for value in [8, 3, 10, 6, 1, 14]:
+    assert_equal(tree.contains(value), True)
+for value in [0, 2, 7, 9, 15]:
+    assert_equal(tree.contains(value), False)
+```
+```python test duplicates are ignored
+tree = BST()
+for value in [5, 5, 3, 5]:
+    tree.insert(value)
+assert_equal(tree.root.value, 5)
+assert_equal(tree.root.left.value, 3)
+assert tree.root.right is None, "a duplicate shouldn't add a node"
+```
+```python test floor
+tree = BST()
+for value in [8, 3, 10, 6, 1, 14, 4]:
+    tree.insert(value)
+assert_equal(tree.floor(8), 8)
+assert_equal(tree.floor(9), 8)
+assert_equal(tree.floor(7), 6)
+assert_equal(tree.floor(5), 4)
+assert_equal(tree.floor(13), 10)
+assert_equal(tree.floor(100), 14)
+assert_equal(tree.floor(0), None)
+assert_equal(BST().floor(5), None)
+```
+```js starter
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+class BST {
+  constructor() {
+    this.root = null;
+  }
+
+  insert(value) {
+  }
+
+  contains(value) {
+  }
+
+  floor(value) {
+  }
+}
+```
+```js test insert follows the BST rule
+const tree = new BST();
+for (const value of [8, 3, 10, 6, 1]) {
+  tree.insert(value);
+}
+assertEqual(tree.root.value, 8);
+assertEqual(tree.root.left.value, 3);
+assertEqual(tree.root.right.value, 10);
+assertEqual(tree.root.left.right.value, 6);
+assertEqual(tree.root.left.left.value, 1);
+```
+```js test contains finds values and rejects others
+const tree = new BST();
+assertEqual(tree.contains(5), false);
+for (const value of [8, 3, 10, 6, 1, 14]) {
+  tree.insert(value);
+}
+for (const value of [8, 3, 10, 6, 1, 14]) {
+  assertEqual(tree.contains(value), true);
+}
+for (const value of [0, 2, 7, 9, 15]) {
+  assertEqual(tree.contains(value), false);
+}
+```
+```js test duplicates are ignored
+const tree = new BST();
+for (const value of [5, 5, 3, 5]) {
+  tree.insert(value);
+}
+assertEqual(tree.root.value, 5);
+assertEqual(tree.root.left.value, 3);
+assert(tree.root.right === null, "a duplicate shouldn't add a node");
+```
+```js test floor
+const tree = new BST();
+for (const value of [8, 3, 10, 6, 1, 14, 4]) {
+  tree.insert(value);
+}
+assertEqual(tree.floor(8), 8);
+assertEqual(tree.floor(9), 8);
+assertEqual(tree.floor(7), 6);
+assertEqual(tree.floor(5), 4);
+assertEqual(tree.floor(13), 10);
+assertEqual(tree.floor(100), 14);
+assertEqual(tree.floor(0), null);
+assertEqual(new BST().floor(5), null);
+```
+
+<Hint>`insert` and `contains` both walk down from the root, going left when the value is smaller than the node and right when it's larger. `insert` stops when the next step would be empty and puts a new node there.</Hint>
+
+<Hint>For `floor`, walk down the same way and remember the best answer so far. A node whose value is at most the target is a candidate, and anything larger must be to its right. A node whose value is too big can't be the answer, so go left.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A tree is nodes where every node but the root has exactly one parent, like a file system, the DOM or JSON. Leaves have no children, depth counts steps from the root, and height is the deepest depth.
+- A binary search tree keeps smaller values to the left and larger to the right, so search and insert cost O(height), and it can answer ordered questions a hash map can't.
+- Balanced, the height is about log₂ n. Inserting sorted values makes it a chain of height n − 1, so real libraries use self-balancing trees.
+- Python and JavaScript have no built-in balanced tree: their maps and sets are hash maps.
+- Database indexes are B-trees: wide, shallow, balanced trees with one disk page per node, which serve lookups, ranges and sorting with a few page reads.

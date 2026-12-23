@@ -342,6 +342,20 @@
               "file": "cs-for-working-devs/how-the-web-works/async-and-the-event-loop.mdx"
             }
           ]
+        },
+        {
+          "slug": "trees-and-graphs",
+          "title": "Trees and graphs",
+          "description": "See the shapes behind file systems, dependency graphs and database indexes, and how to search them.",
+          "lessons": [
+            {
+              "slug": "trees-and-binary-search-trees",
+              "title": "Trees and binary search trees",
+              "summary": "Learn the vocabulary of trees, see why a binary search tree's shape decides its speed, and meet the B-trees behind database indexes.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees.mdx"
+            }
+          ]
         }
       ]
     },
