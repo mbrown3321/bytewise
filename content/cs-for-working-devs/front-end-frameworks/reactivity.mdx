@@ -1,0 +1,516 @@
+In [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state), the framework calls your view again when the state changes. But how does it know? Changing a variable or adding to a list doesn't tell anyone.
+
+Noticing changes and updating whatever depends on them is called **reactivity**. There are two main ways to do it. In one, you tell the framework, and it runs the component again. In the other, the framework keeps track of who reads each value. Knowing which one you're using explains most cases of "I changed it, but the page didn't update".
+
+## Tell the framework, then compare
+
+This is how React works. You don't change the state yourself. You call a setter with the new value:
+
+```jsx
+const [guests, setGuests] = useState(["Ana"]);
+
+setGuests([...guests, "Ben"]);
+```
+
+React then runs the component again, and by default every component inside it. It compares the tree they return with the last one, and changes only the parts of the page that are different.
+
+Before doing any of that, React checks whether the new value is the one it already has. For lists and objects, that means the same list in memory, not a list with the same contents. Here's a small version of that check:
+
+<CodeTabs>
+```python
+def create_state(value, render):
+    def set_state(new_value):
+        nonlocal value
+        if new_value is value:
+            print("(same list, nothing to do)")
+            return
+        value = new_value
+        render(value)
+
+    render(value)
+    return set_state
+
+def show(names):
+    print("Guests:", ", ".join(names))
+
+guests = ["Ana"]
+set_guests = create_state(guests, show)
+
+guests.append("Ben")
+set_guests(guests)
+
+set_guests(guests + ["Mia"])
+```
+```js
+function createState(value, render) {
+  function setState(newValue) {
+    if (newValue === value) {
+      console.log("(same list, nothing to do)");
+      return;
+    }
+    value = newValue;
+    render(value);
+  }
+
+  render(value);
+  return setState;
+}
+
+function show(names) {
+  console.log("Guests:", names.join(", "));
+}
+
+const guests = ["Ana"];
+const setGuests = createState(guests, show);
+
+guests.push("Ben");
+setGuests(guests);
+
+setGuests([...guests, "Mia"]);
+```
+</CodeTabs>
+
+```text
+Guests: Ana
+(same list, nothing to do)
+Guests: Ana, Ben, Mia
+```
+
+Ben was added to the list that was already there, so the setter got the same list and did nothing. He only showed up later, when something else changed. Bugs like this are confusing, because the data is right and the page catches up at some unrelated moment.
+
+The fix is to make a new list or object instead of changing the old one, as the last line does. The same goes for an item inside a list. To rename one task, make a new list with a new object in that place:
+
+```jsx
+setTasks(
+  tasks.map((task) =>
+    task.id === 1 ? { ...task, name: "Buy oat milk" } : task,
+  ),
+);
+```
+
+Why not compare the contents? Because that means looking through all of the data after every change. Checking whether two variables point to the same list takes one step, however long the list is.
+
+## Track the reads
+
+Vue and Angular work the other way round. You wrap each value, so that reading it and changing it both go through the framework. Vue calls the wrapped value a **ref**, and Angular calls it a **signal**.
+
+The trick is to remember which function is running. If a signal is read during that time, the function must depend on it, so the signal adds the function to its list. When the signal changes, it runs everything on the list. A function that's run this way is called an **effect**. Here, a signal is a pair of functions, one to read the value and one to change it:
+
+<CodeTabs>
+```python
+current = None  # the effect that's running now
+
+def signal(value):
+    readers = []
+
+    def read():
+        if current is not None and current not in readers:
+            readers.append(current)
+        return value
+
+    def write(new_value):
+        nonlocal value
+        value = new_value
+        for run in list(readers):
+            run()
+
+    return read, write
+
+def effect(function):
+    def run():
+        global current
+        current = run
+        function()
+        current = None
+
+    run()
+
+tickets, set_tickets = signal(2)
+name, set_name = signal("Ana")
+
+effect(lambda: print(f"Total: ${tickets() * 15}"))
+effect(lambda: print(f"Hello, {name()}"))
+
+set_tickets(3)
+```
+```js
+let current = null; // the effect that's running now
+
+function signal(value) {
+  const readers = new Set();
+
+  function read() {
+    if (current) readers.add(current);
+    return value;
+  }
+
+  function write(newValue) {
+    value = newValue;
+    for (const run of [...readers]) run();
+  }
+
+  return [read, write];
+}
+
+function effect(fn) {
+  function run() {
+    current = run;
+    fn();
+    current = null;
+  }
+
+  run();
+}
+
+const [tickets, setTickets] = signal(2);
+const [name, setName] = signal("Ana");
+
+effect(() => console.log(`Total: $${tickets() * 15}`));
+effect(() => console.log(`Hello, ${name()}`));
+
+setTickets(3);
+```
+</CodeTabs>
+
+```text
+Total: $30
+Hello, Ana
+Total: $45
+```
+
+Changing the tickets updated the total and left the greeting alone. Nobody listed what each effect depends on. Running it once was enough to find out.
+
+In a real app, you rarely write effects like these. The framework treats each component's template as one. In Vue, you read and write `tickets.value`. In Angular, you read `tickets()` and write `tickets.set(3)`.
+
+Reads are tracked on every run, so an effect can pick up new signals later. If it reads the address only when a "Deliver to me" box is ticked, it isn't on the address's list until someone ticks the box. Real frameworks also take an effect off the lists of signals it has stopped reading, which the small version above doesn't do.
+
+## Computed values
+
+In [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state), you stored the minimum and worked out the rest. When working it out is slow, such as sorting thousands of rows, you don't want to repeat it every time something unrelated changes.
+
+A **computed value** remembers its last result until something it depends on changes:
+
+- **Vue and Angular** have `computed`. It tracks its reads like an effect does, so you only write the calculation.
+- **React** has `useMemo`, where you list the dependencies yourself. If you leave one out, you get an old result. The React Compiler, an optional build step, can do this for you.
+
+Use a computed value, not an effect, to get one value from another. An effect that sets a second signal leaves you with two pieces of state to keep in step. Effects are for reaching outside the framework, such as saving a draft or drawing on a map. React has effects too, with `useEffect`, but it doesn't track reads, so you list what the effect depends on, as with `useMemo`.
+
+## When a change goes unnoticed
+
+Each approach has its own way to miss a change.
+
+**Changing a list or object in place.** React doesn't notice, as you saw. Angular's signals don't either, because they also check whether it's the same list. Vue does notice: it wraps the list itself, so `guests.value.push("Ben")` works. If you move between frameworks, making a new list works in all of them.
+
+**Taking the value out too early.** Tracking only works if the value is read while the effect runs. This total is worked out once, before the effect starts:
+
+```text
+total = tickets() * 15          ← read here, outside the effect
+effect(() => print(total))      ← prints a plain number, reads no signal
+```
+
+Changing the tickets does nothing, because no effect ever read them. Read the signal inside the effect or template, or make the total a computed value.
+
+Vue has another version of this bug. Its `reactive` function wraps a whole object, and `let { count } = state` takes a number out of it. From then on, `count` is an ordinary number, cut off from `state`.
+
+## Updates wait for your code to finish
+
+If you change three values in a click handler, the frameworks don't update the page three times. They wait until your code has finished, then update it once.
+
+So if you change the state and measure the page on the next line, you get the old size. That's different from changing the page yourself, where [measuring forces the browser to catch up](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels). Here, the framework hasn't changed the page yet.
+
+In React, your variable keeps its old value too, until the component runs again:
+
+```jsx
+setCount(count + 1);
+setCount(count + 1); // count hasn't changed, so this sets the same number
+```
+
+This adds 1, not 2. When the new value depends on the last one, pass a function, `setCount((latest) => latest + 1)`, and React gives it the latest value.
+
+## Which is better?
+
+Neither. They make different trade-offs:
+
+| | Run again and compare | Track the reads |
+| --- | --- | --- |
+| Values are | Ordinary variables | Wrapped, and read through the wrapper |
+| After a change | The component and everything inside it runs | Only what read the value runs |
+| Common mistake | Changing a list in place | Taking the value out too early |
+
+Running again and comparing is easier to follow: a component is a function that runs from top to bottom with ordinary values. The cost is extra work, which usually doesn't matter. When it does, `memo` tells React to skip a component whose props haven't changed. The React Compiler can do the same without it.
+
+Tracking does less work without your help, but you have to remember which values are wrapped.
+
+Frameworks also combine the two. Vue tracks reads to find which components to run again, then compares their trees to find what to change.
+
+Older Angular apps do neither. A library called Zone.js tells Angular whenever an event, timer or request has finished, and Angular then checks the page for changes. New apps have left Zone.js out by default since version 21, but you'll still see it in older projects.
+
+## Check your understanding
+
+<Quiz title="Reactivity">
+  <Question id="same-list">
+    In a React component, a click handler runs `todos.push(newTodo)` and then `setTodos(todos)`. The new to-do doesn't appear. Why?
+    <Option>React only looks for changes when the page loads</Option>
+    <Option correct>`todos` is still the same list, so React sees nothing new</Option>
+    <Option>`push` doesn't work on a list that's in the state</Option>
+    <Explanation>The setter compares the new value with the old one, and they're the same list in memory. Passing a new list, `setTodos([...todos, newTodo])`, works.</Explanation>
+  </Question>
+
+  <Question id="what-runs">
+    One effect prints `price()`, and another prints `price() * quantity()`. What runs when `quantity` changes?
+    <Option>Both effects</Option>
+    <Option correct>Only the second effect</Option>
+    <Option>Neither, because effects run once</Option>
+    <Explanation>Only the second effect read `quantity`, so it's the only one on that signal's list.</Explanation>
+  </Question>
+
+  <Question id="too-early">
+    In a framework that tracks reads, a component stores `const label = "Hi " + name()` when it's created, and its template shows `label`. What happens when `name` changes?
+    <Option>The template updates, because `label` came from a signal</Option>
+    <Option correct>Nothing, because the template never read `name`</Option>
+    <Option>There's an error, because signals can only be read in templates</Option>
+    <Explanation>`label` is an ordinary string that was made once. Reading `name()` in the template, or making `label` a computed value, would connect them.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="tiny-signals">
+
+Write your own `signal` and `effect`. Start from the ones in the lesson if you like, but yours need to do two more things: skip writes that change nothing, and let an effect be stopped.
+
+**`signal(value)`** returns two functions, `read` and `write`, as a pair (an array in JavaScript).
+
+- `read()` returns the current value. If an effect is running, the signal remembers it.
+- `write(new_value)` stores the new value, then runs each effect that has read the signal, once. If the new value equals the old one (`==` in Python, `===` in JavaScript), it runs nothing. The tests only use numbers and text, so you don't need to think about lists.
+
+**`effect(function)`** runs the function right away, and again whenever a signal it has read changes. It returns a `stop` function. After `stop()` is called, the effect never runs again.
+
+You don't need to handle effects that write to signals, or effects inside other effects.
+
+```python starter
+current = None  # the effect that's running now
+
+def signal(value):
+    def read():
+        return value
+
+    def write(new_value):
+        pass
+
+    return read, write
+
+def effect(function):
+    def stop():
+        pass
+
+    function()
+    return stop
+
+tickets, set_tickets = signal(2)
+stop = effect(lambda: print("Tickets:", tickets()))
+set_tickets(3)
+set_tickets(3)
+stop()
+set_tickets(4)
+```
+```python test read returns the latest value
+price, set_price = signal(10)
+assert_equal(price(), 10)
+set_price(12)
+assert_equal(price(), 12)
+```
+```python test an effect runs right away and after each change
+seen = []
+price, set_price = signal(10)
+effect(lambda: seen.append(price()))
+assert_equal(seen, [10])
+set_price(12)
+set_price(15)
+assert_equal(seen, [10, 12, 15])
+```
+```python test every effect that read the signal runs
+first, second = [], []
+price, set_price = signal(10)
+effect(lambda: first.append(price()))
+effect(lambda: second.append(price() * 2))
+set_price(12)
+assert_equal([first, second], [[10, 12], [20, 24]])
+```
+```python test reading a signal twice runs the effect once
+seen = []
+price, set_price = signal(10)
+effect(lambda: seen.append(price() + price()))
+set_price(12)
+set_price(15)
+assert_equal(seen, [20, 24, 30])
+```
+```python test an effect ignores signals it didn't read
+seen = []
+price, set_price = signal(10)
+color, set_color = signal("red")
+effect(lambda: seen.append(price()))
+color()
+set_color("blue")
+assert_equal(seen, [10])
+assert_equal(color(), "blue")
+```
+```python test an effect notices signals it reads later
+seen = []
+visible, set_visible = signal(False)
+price, set_price = signal(10)
+effect(lambda: seen.append(price() if visible() else "hidden"))
+set_visible(True)
+set_price(12)
+assert_equal(seen, ["hidden", 10, 12])
+```
+```python test writing an equal value runs nothing
+seen = []
+price, set_price = signal(10)
+effect(lambda: seen.append(price()))
+set_price(10)
+assert_equal(seen, [10])
+set_price(0)
+set_price(0)
+assert_equal(seen, [10, 0])
+set_price(float("1.5"))
+set_price(float("1.5"))
+assert_equal(seen, [10, 0, 1.5])
+```
+```python test a stopped effect doesn't run again
+seen, other = [], []
+price, set_price = signal(10)
+color, set_color = signal("red")
+stop_seen = effect(lambda: seen.append([price(), color()]))
+effect(lambda: other.append(price()))
+set_price(12)
+stop_seen()
+set_price(15)
+set_color("blue")
+assert_equal(seen, [[10, "red"], [12, "red"]])
+assert_equal(other, [10, 12, 15])
+```
+```js starter
+let current = null; // the effect that's running now
+
+function signal(value) {
+  function read() {
+    return value;
+  }
+
+  function write(newValue) {
+  }
+
+  return [read, write];
+}
+
+function effect(fn) {
+  function stop() {
+  }
+
+  fn();
+  return stop;
+}
+
+const [tickets, setTickets] = signal(2);
+const stop = effect(() => console.log("Tickets:", tickets()));
+setTickets(3);
+setTickets(3);
+stop();
+setTickets(4);
+```
+```js test read returns the latest value
+const [price, setPrice] = signal(10);
+assertEqual(price(), 10);
+setPrice(12);
+assertEqual(price(), 12);
+```
+```js test an effect runs right away and after each change
+const seen = [];
+const [price, setPrice] = signal(10);
+effect(() => { seen.push(price()); });
+assertEqual(seen, [10]);
+setPrice(12);
+setPrice(15);
+assertEqual(seen, [10, 12, 15]);
+```
+```js test every effect that read the signal runs
+const first = [];
+const second = [];
+const [price, setPrice] = signal(10);
+effect(() => { first.push(price()); });
+effect(() => { second.push(price() * 2); });
+setPrice(12);
+assertEqual([first, second], [[10, 12], [20, 24]]);
+```
+```js test reading a signal twice runs the effect once
+const seen = [];
+const [price, setPrice] = signal(10);
+effect(() => { seen.push(price() + price()); });
+setPrice(12);
+setPrice(15);
+assertEqual(seen, [20, 24, 30]);
+```
+```js test an effect ignores signals it didn't read
+const seen = [];
+const [price, setPrice] = signal(10);
+const [color, setColor] = signal("red");
+effect(() => { seen.push(price()); });
+color();
+setColor("blue");
+assertEqual(seen, [10]);
+assertEqual(color(), "blue");
+```
+```js test an effect notices signals it reads later
+const seen = [];
+const [visible, setVisible] = signal(false);
+const [price, setPrice] = signal(10);
+effect(() => { seen.push(visible() ? price() : "hidden"); });
+setVisible(true);
+setPrice(12);
+assertEqual(seen, ["hidden", 10, 12]);
+```
+```js test writing an equal value runs nothing
+const seen = [];
+const [price, setPrice] = signal(10);
+effect(() => { seen.push(price()); });
+setPrice(10);
+assertEqual(seen, [10]);
+setPrice(0);
+setPrice(0);
+assertEqual(seen, [10, 0]);
+setPrice("0");
+assertEqual(seen, [10, 0, "0"]);
+```
+```js test a stopped effect doesn't run again
+const seen = [];
+const other = [];
+const [price, setPrice] = signal(10);
+const [color, setColor] = signal("red");
+const stopSeen = effect(() => { seen.push([price(), color()]); });
+effect(() => { other.push(price()); });
+setPrice(12);
+stopSeen();
+setPrice(15);
+setColor("blue");
+assertEqual(seen, [[10, "red"], [12, "red"]]);
+assertEqual(other, [10, 12, 15]);
+```
+
+<Hint>`current` is how `signal` and `effect` find each other. `effect` sets it before running the function and clears it afterwards. `read` checks it.</Hint>
+
+<Hint>What goes on the signal's list should be a function that sets `current`, runs the effect's function and clears `current` again. That way, the effect can pick up new signals each time it runs.</Hint>
+
+<Hint>To stop an effect, you don't have to find every list it's on. It can remember that it was stopped, and do nothing the next time a signal runs it. Real frameworks also take it off the lists, so that stopped effects don't pile up.</Hint>
+
+<Hint>In Python, assigning to a variable inside a function makes a new local one. Use `global current` for `current`, and `nonlocal` for variables in the function around it, like `value`.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- React runs a component again when you call a setter with a new value. A list you changed in place is still the same list, so make a new one.
+- Vue and Angular track which values are read while a component or effect runs, and run it again when one of them changes.
+- Tracking only sees reads that happen during the run. A value you took out earlier is just a value.
+- Use computed values for anything you can work out, and effects only to reach outside the framework.
+- If the page doesn't update, ask two questions: does the framework know the value changed, and did this part of the page read it?

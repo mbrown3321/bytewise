@@ -368,6 +368,13 @@
               "summary": "Split a page into components, pass data down and changes up, choose which component owns the state, and see the same component in React, Vue and Angular.",
               "minutes": 16,
               "file": "cs-for-working-devs/front-end-frameworks/components-and-one-way-data-flow.mdx"
+            },
+            {
+              "slug": "reactivity",
+              "title": "Reactivity",
+              "summary": "See how frameworks know that something changed, by running components again or by tracking what they read, and why some changes never reach the page.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/front-end-frameworks/reactivity.mdx"
             }
           ]
         },
