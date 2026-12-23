@@ -1,0 +1,345 @@
+[Saving work with commits](/learn/foundations/version-control/saving-work-with-commits) described a commit as a snapshot of your project with a unique hash. This lesson opens up the `.git` folder to see what that means: how git stores files, folders and commits as objects named by their own contents, and why that design makes snapshots cheap, and history tamper-evident.
+
+## Content-addressed storage
+
+Most storage names things by where they are: a file's path, or a row's id in a database. Git names things by **what they are**. To store some content, it computes a hash of it, and uses the hash as the name. That's **content-addressed storage**.
+
+You can ask git for the name it would give some content:
+
+```console
+$ echo "hello" | git hash-object --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+```
+
+Run that on any computer, in any repository, and you get the same 40 hexadecimal characters, because the name depends only on the content. That gives git three useful properties for free:
+
+- **Identical content is stored once.** Two files with the same contents, in different folders or different commits, have the same name, so git keeps one copy.
+- **Corruption and tampering show up.** If a stored object's bytes change, they no longer match its name, and git can tell.
+- **Names can be compared instead of contents.** If two objects have the same name, they're the same, without reading either one.
+
+The hash is **SHA-1**, a cryptographic hash, which works like the hash functions in [How hash maps work](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work) but is designed so that nobody can find two inputs with the same hash. After researchers found a SHA-1 collision in 2017, git switched to a hardened SHA-1 that detects that attack, and newer versions can use SHA-256 instead.
+
+The objects live in `.git/objects`, as a key-value store on disk: each object is a compressed file, in a folder named after the first two characters of its hash, and named by the rest.
+
+## Blobs: file contents
+
+The hash isn't of the content alone. Git first adds a short header: the object's type, a space, its size in bytes, and a zero byte. For a file's contents, the type is **blob**. You can reproduce git's hash in a few lines:
+
+<CodeTabs>
+```python
+import hashlib
+
+def blob_id(content):
+    body = content.encode()
+    header = f"blob {len(body)}\0".encode()
+    return hashlib.sha1(header + body).hexdigest()
+
+print(blob_id("hello\n"))
+print(blob_id("Tomatoes, onion, garlic, stock.\n"))
+```
+```js
+async function blobId(content) {
+  const size = new TextEncoder().encode(content).length;
+  const bytes = new TextEncoder().encode(`blob ${size}\0${content}`);
+  const digest = await crypto.subtle.digest("SHA-1", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+console.log(await blobId("hello\n"));
+console.log(await blobId("Tomatoes, onion, garlic, stock.\n"));
+```
+</CodeTabs>
+
+```text
+ce013625030ba8dba906f756967f9e9ca394464a
+2f9d97087594779805adc82b3eca7b7d7d213a5c
+```
+
+The first matches `git hash-object` above (`echo` adds the newline). You'll meet the second again in a moment.
+
+Notice what a blob doesn't include: the file's name, its folder, or its permissions. A blob is just bytes.
+
+## Trees: folders
+
+Names and folders are recorded by **tree** objects. A tree lists the entries of one folder: for each, its mode (a regular file, an executable, a subfolder, a symbolic link), the type and hash of the object it points to, and its name. A subfolder is another tree.
+
+Here's a small repository, a cookbook with a README and a `recipes` folder, with two commits. `git cat-file -p` prints any object in a readable form, and `HEAD^{tree}` means "the tree of the current commit":
+
+```console
+$ git log --oneline
+0483f0d Add garlic to the soup
+678763b Add first recipes
+
+$ git cat-file -p HEAD^{tree}
+100644 blob 741ecbe7fb7a95fbda192caaefdc94561e293849	README.md
+040000 tree 7b17e8a6f27171d5a48b2ca44186158713ddfcdc	recipes
+
+$ git cat-file -p HEAD:recipes
+100644 blob 54090376a82719d2a9ee8857453483ac4696101a	pancakes.md
+100644 blob 2f9d97087594779805adc82b3eca7b7d7d213a5c	soup.md
+```
+
+`soup.md` is the blob `2f9d970…`, the hash computed above. A tree's own hash is computed the same way, with the type `tree`, from a compact binary form of its listing (not the text `cat-file -p` prints). So a tree's name depends on the names of everything inside it, all the way down. A tree of hashes like this, where each node's hash covers its children's hashes, is called a **Merkle tree**.
+
+## Commits
+
+A **commit** object ties it together. It records the hash of the project's top-level tree, the hash of each parent commit, the author and committer with timestamps, and the message:
+
+```console
+$ git cat-file -p HEAD
+tree ed078e3097e9399b713f155dd1c30a189e80f524
+parent 678763b2b3e02c81d0db7fa7a2cade324f33bd19
+author Ada Lovelace <ada@example.com> 1772530200 +0000
+committer Ada Lovelace <ada@example.com> 1772530200 +0000
+
+Add garlic to the soup
+```
+
+The first commit in a repository has no `parent` line, and a merge commit has two or more. The numbers are timestamps, in seconds since 1970.
+
+Since a commit's hash covers its tree and its parent's hash, and the parent's covers its own parent, a commit's hash depends on the entire history behind it. Change one character of an old commit's message and its hash changes, which changes its child's `parent` line and so the child's hash, and so on up to the newest commit. That's why, as [Undoing mistakes and sharing with GitHub](/learn/foundations/version-control/undoing-and-sharing) showed, git never edits a commit: amending makes a new one with a new hash.
+
+## Snapshots, not diffs
+
+Every commit points to a complete tree of the whole project. Git doesn't store "what changed": it stores the full state each time. That sounds wasteful, but content addressing makes it cheap. Here are both commits side by side:
+
+```text
+commit 678763b                         commit 0483f0d   (parent: 678763b)
+  tree 8b53940                           tree ed078e3
+    README.md      741ecbe  ◀── same ──▶   README.md      741ecbe
+    recipes/       a62b7ad                 recipes/       7b17e8a
+      pancakes.md  5409037  ◀── same ──▶     pancakes.md  5409037
+      soup.md      852eae2                   soup.md      2f9d970
+```
+
+Only `soup.md` changed, so the second commit added just four objects: a blob for the new `soup.md`, a new `recipes` tree and a new top-level tree (because an entry in each changed), and the commit. `README.md` and `pancakes.md` are the same blobs in both, stored once, so the whole store is 2 commits, 4 trees and 4 blobs:
+
+```console
+$ git count-objects
+10 objects, 40 kilobytes
+```
+
+(The 40 kilobytes is disk space: each object is its own small file, and the disk hands out space in blocks of a few kilobytes.)
+
+In general, a commit adds one blob per changed file and one tree per folder on the path to it. Unchanged folders are reused whole, however much is in them.
+
+When you ask for a diff, git works it out on the spot by comparing two trees, and the hashes make that fast: wherever two trees list the same hash for an entry, everything under it is identical, so git skips it without looking inside.
+
+Over time, git does save space with diffs too. `git gc`, which git runs automatically now and then, packs objects into **packfiles** and stores similar objects as deltas against each other. But that's a storage optimization underneath. The model you work with, and every command sees, is snapshots.
+
+## Exploring objects
+
+Besides `-p`, `git cat-file -t` prints an object's type (`blob`, `tree`, `commit`, or `tag`, for annotated tags) and `-s` its size in bytes. `git rev-parse <name>` turns a name like `HEAD`, `main` or `HEAD:recipes/soup.md` into the full hash it refers to.
+
+```console
+$ git cat-file -t HEAD^{tree}
+tree
+
+$ git cat-file -p HEAD:recipes/soup.md
+Tomatoes, onion, garlic, stock.
+
+$ git cat-file -s HEAD:recipes/soup.md
+32
+```
+
+Wherever git wants an object, you can use an abbreviated hash, like `0483f0d`, as long as it's unique in the repository. That's why short hashes work in `git show` and `git revert`.
+
+Branches and `HEAD` aren't objects at all. A branch is a small file that holds a commit's hash, and `HEAD` usually holds the name of the current branch. They're the subject of the next lesson.
+
+## Check your understanding
+
+<Quiz title="Git's object model">
+  <Question id="blob-contents">
+    Two files in different folders have exactly the same contents. How does git store them?
+    <Option correct>As one blob, which both folders' trees point to</Option>
+    <Option>As two blobs, because they have different names</Option>
+    <Option>As one blob and a diff</Option>
+    <Explanation>A blob holds only the contents, so identical contents have the same hash and are stored once. The names live in the trees that point to it.</Explanation>
+  </Question>
+
+  <Question id="snapshot-cost">
+    You change one file deep in a large project and commit. Which new objects does the commit need?
+    <Option>A new copy of every file in the project</Option>
+    <Option correct>A blob for the changed file, a new tree for each folder on its path, and the commit</Option>
+    <Option>Only a diff of the changed lines</Option>
+    <Explanation>Every unchanged file and folder keeps its hash, so the new snapshot reuses them. Only the changed blob and the trees above it get new hashes.</Explanation>
+  </Question>
+
+  <Question id="history-hash">
+    Someone edits the message of a commit from last month and rewrites the history after it. Why does every later commit get a new hash?
+    <Option>Because git hashes every commit message in the repository together</Option>
+    <Option correct>Because each commit's hash covers its parent's hash, so a change anywhere changes every descendant</Option>
+    <Option>Because the blobs are compressed again</Option>
+    <Explanation>A commit object includes its parent's hash. A new hash for one commit means a different parent line, and so a new hash, for each commit after it.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="object-store">
+
+Here's a toy version of git's object store: a dict (an object in JavaScript) from each id to an object. A commit is `{"type": "commit", "tree": id, "parents": [ids]}`, a tree is `{"type": "tree", "entries": {name: id}}`, and a blob is `{"type": "blob", "content": text}`. Write two functions:
+
+- `changed_files(store, old_tree, new_tree)` (`changedFiles` in JavaScript) returns the sorted paths of every file that was added, removed or changed between two trees, like `"recipes/soup.md"`. When an entry has the same id in both trees, skip it without looking inside, as git does: the store might not even contain it.
+- `count_objects(store, commit)` (`countObjects` in JavaScript) returns how many different objects can be reached from a commit: the commit, its tree, everything under that tree, its parents, and everything they reach. Count each object once, however many commits share it.
+
+```python starter
+def changed_files(store, old_tree, new_tree):
+    pass
+
+def count_objects(store, commit):
+    pass
+```
+```python test finds a changed file
+store = {
+    "c1": {"type": "commit", "tree": "root1", "parents": []},
+    "c2": {"type": "commit", "tree": "root2", "parents": ["c1"]},
+    "root1": {"type": "tree", "entries": {"README.md": "readme", "recipes": "recipes1"}},
+    "root2": {"type": "tree", "entries": {"README.md": "readme", "recipes": "recipes2"}},
+    "recipes1": {"type": "tree", "entries": {"pancakes.md": "pancakes", "soup.md": "soup1"}},
+    "recipes2": {"type": "tree", "entries": {"pancakes.md": "pancakes", "soup.md": "soup2"}},
+    "readme": {"type": "blob", "content": "# Cookbook\n"},
+    "pancakes": {"type": "blob", "content": "Flour, eggs, milk.\n"},
+    "soup1": {"type": "blob", "content": "Tomatoes, onion, stock.\n"},
+    "soup2": {"type": "blob", "content": "Tomatoes, onion, garlic, stock.\n"},
+}
+assert_equal(changed_files(store, "root1", "root2"), ["recipes/soup.md"])
+assert_equal(changed_files(store, "root2", "root2"), [])
+```
+```python test finds added and removed files
+store = {
+    "old": {"type": "tree", "entries": {"README.md": "a", "notes.txt": "b", "docs": "docs1"}},
+    "new": {"type": "tree", "entries": {"README.md": "a", "src": "src1"}},
+    "docs1": {"type": "tree", "entries": {"guide.md": "c", "faq.md": "d"}},
+    "src1": {"type": "tree", "entries": {"app.py": "e"}},
+    "a": {"type": "blob", "content": "readme"},
+    "b": {"type": "blob", "content": "notes"},
+    "c": {"type": "blob", "content": "guide"},
+    "d": {"type": "blob", "content": "faq"},
+    "e": {"type": "blob", "content": "app"},
+}
+assert_equal(changed_files(store, "old", "new"), ["docs/faq.md", "docs/guide.md", "notes.txt", "src/app.py"])
+```
+```python test skips subtrees that didn't change
+store = {
+    "old": {"type": "tree", "entries": {"big": "unchanged", "x.txt": "x1"}},
+    "new": {"type": "tree", "entries": {"big": "unchanged", "x.txt": "x2"}},
+    "x1": {"type": "blob", "content": "one"},
+    "x2": {"type": "blob", "content": "two"},
+}
+assert_equal(changed_files(store, "old", "new"), ["x.txt"])
+```
+```python test handles a file replaced by a folder
+store = {
+    "old": {"type": "tree", "entries": {"docs": "b"}},
+    "new": {"type": "tree", "entries": {"docs": "t"}},
+    "t": {"type": "tree", "entries": {"index.md": "i"}},
+    "b": {"type": "blob", "content": "docs"},
+    "i": {"type": "blob", "content": "index"},
+}
+assert_equal(changed_files(store, "old", "new"), ["docs", "docs/index.md"])
+assert_equal(changed_files(store, "new", "old"), ["docs", "docs/index.md"])
+```
+```python test counts shared objects once
+store = {
+    "c1": {"type": "commit", "tree": "root1", "parents": []},
+    "c2": {"type": "commit", "tree": "root2", "parents": ["c1"]},
+    "root1": {"type": "tree", "entries": {"README.md": "readme", "recipes": "recipes1"}},
+    "root2": {"type": "tree", "entries": {"README.md": "readme", "recipes": "recipes2"}},
+    "recipes1": {"type": "tree", "entries": {"pancakes.md": "pancakes", "soup.md": "soup1"}},
+    "recipes2": {"type": "tree", "entries": {"pancakes.md": "pancakes", "soup.md": "soup2"}},
+    "readme": {"type": "blob", "content": "# Cookbook\n"},
+    "pancakes": {"type": "blob", "content": "Flour, eggs, milk.\n"},
+    "soup1": {"type": "blob", "content": "Tomatoes, onion, stock.\n"},
+    "soup2": {"type": "blob", "content": "Tomatoes, onion, garlic, stock.\n"},
+}
+assert_equal(count_objects(store, "c1"), 6)
+assert_equal(count_objects(store, "c2"), 10)
+```
+```js starter
+function changedFiles(store, oldTree, newTree) {
+}
+
+function countObjects(store, commit) {
+}
+```
+```js test finds a changed file
+const store = {
+  c1: { type: "commit", tree: "root1", parents: [] },
+  c2: { type: "commit", tree: "root2", parents: ["c1"] },
+  root1: { type: "tree", entries: { "README.md": "readme", recipes: "recipes1" } },
+  root2: { type: "tree", entries: { "README.md": "readme", recipes: "recipes2" } },
+  recipes1: { type: "tree", entries: { "pancakes.md": "pancakes", "soup.md": "soup1" } },
+  recipes2: { type: "tree", entries: { "pancakes.md": "pancakes", "soup.md": "soup2" } },
+  readme: { type: "blob", content: "# Cookbook\n" },
+  pancakes: { type: "blob", content: "Flour, eggs, milk.\n" },
+  soup1: { type: "blob", content: "Tomatoes, onion, stock.\n" },
+  soup2: { type: "blob", content: "Tomatoes, onion, garlic, stock.\n" },
+};
+assertEqual(changedFiles(store, "root1", "root2"), ["recipes/soup.md"]);
+assertEqual(changedFiles(store, "root2", "root2"), []);
+```
+```js test finds added and removed files
+const store = {
+  old: { type: "tree", entries: { "README.md": "a", "notes.txt": "b", docs: "docs1" } },
+  new: { type: "tree", entries: { "README.md": "a", src: "src1" } },
+  docs1: { type: "tree", entries: { "guide.md": "c", "faq.md": "d" } },
+  src1: { type: "tree", entries: { "app.py": "e" } },
+  a: { type: "blob", content: "readme" },
+  b: { type: "blob", content: "notes" },
+  c: { type: "blob", content: "guide" },
+  d: { type: "blob", content: "faq" },
+  e: { type: "blob", content: "app" },
+};
+assertEqual(changedFiles(store, "old", "new"), ["docs/faq.md", "docs/guide.md", "notes.txt", "src/app.py"]);
+```
+```js test skips subtrees that didn't change
+const store = {
+  old: { type: "tree", entries: { big: "unchanged", "x.txt": "x1" } },
+  new: { type: "tree", entries: { big: "unchanged", "x.txt": "x2" } },
+  x1: { type: "blob", content: "one" },
+  x2: { type: "blob", content: "two" },
+};
+assertEqual(changedFiles(store, "old", "new"), ["x.txt"]);
+```
+```js test handles a file replaced by a folder
+const store = {
+  old: { type: "tree", entries: { docs: "b" } },
+  new: { type: "tree", entries: { docs: "t" } },
+  t: { type: "tree", entries: { "index.md": "i" } },
+  b: { type: "blob", content: "docs" },
+  i: { type: "blob", content: "index" },
+};
+assertEqual(changedFiles(store, "old", "new"), ["docs", "docs/index.md"]);
+assertEqual(changedFiles(store, "new", "old"), ["docs", "docs/index.md"]);
+```
+```js test counts shared objects once
+const store = {
+  c1: { type: "commit", tree: "root1", parents: [] },
+  c2: { type: "commit", tree: "root2", parents: ["c1"] },
+  root1: { type: "tree", entries: { "README.md": "readme", recipes: "recipes1" } },
+  root2: { type: "tree", entries: { "README.md": "readme", recipes: "recipes2" } },
+  recipes1: { type: "tree", entries: { "pancakes.md": "pancakes", "soup.md": "soup1" } },
+  recipes2: { type: "tree", entries: { "pancakes.md": "pancakes", "soup.md": "soup2" } },
+  readme: { type: "blob", content: "# Cookbook\n" },
+  pancakes: { type: "blob", content: "Flour, eggs, milk.\n" },
+  soup1: { type: "blob", content: "Tomatoes, onion, stock.\n" },
+  soup2: { type: "blob", content: "Tomatoes, onion, garlic, stock.\n" },
+};
+assertEqual(countObjects(store, "c1"), 6);
+assertEqual(countObjects(store, "c2"), 10);
+```
+
+<Hint>For `changed_files`, write a helper that lists every file path under a tree, for added and removed folders. Then go through the names in either tree. Skip a name whose id is the same in both. If both sides are trees, recurse with the name as a prefix. Otherwise, the paths under the old entry and under the new one have all changed.</Hint>
+
+<Hint>For `count_objects`, it's a graph search from the commit with a visited set, as in [Breadth-first and depth-first search](/learn/cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search). A commit leads to its tree and its parents, a tree leads to its entries, and a blob leads nowhere. The answer is the size of the visited set.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Git stores everything as objects named by a hash of their contents, so identical content is stored once, and any change to an object changes its name.
+- A blob is a file's contents, with no name. A tree lists a folder's entries: names, modes, and the hashes of blobs and subtrees. A commit points to a top-level tree, its parents, and records the author, committer and message.
+- A commit's hash covers its tree and its parents' hashes, so it depends on the whole history behind it. That's why rewriting history changes every later hash.
+- Each commit is a full snapshot, but unchanged files and folders are shared by hash, so a commit only adds objects for what changed and the folders above it. Diffs are computed on demand.
+- `git cat-file -t`, `-p` and `-s` show any object's type, contents and size.

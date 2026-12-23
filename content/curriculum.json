@@ -454,6 +454,20 @@
               "file": "cs-for-working-devs/memory/references-copies-and-garbage-collection.mdx"
             }
           ]
+        },
+        {
+          "slug": "git-internals",
+          "title": "Git internals",
+          "description": "Look under git's commands at the objects and pointers they work on, so merges, rebases and recoveries stop being magic.",
+          "lessons": [
+            {
+              "slug": "gits-object-model",
+              "title": "Git's object model (blobs, trees, and commits)",
+              "summary": "Look inside .git to see how content-addressed blobs, trees and commits make every commit a cheap snapshot of the whole project.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/git-internals/gits-object-model.mdx"
+            }
+          ]
         }
       ]
     },
