@@ -1,0 +1,254 @@
+In [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees), every node had exactly one parent. Drop that rule, so that anything can connect to anything, and you have a **graph**. Graphs model most of the connected things in software: people following each other, pages linking to pages, roads between cities, packages depending on packages, and commits pointing to their parents. This lesson covers the vocabulary, the kinds of graph that come up most, and the ways to store one in code.
+
+## Nodes and edges
+
+A graph is a set of **nodes** (also called **vertices**) and a set of **edges**, each connecting two nodes. Two nodes joined by an edge are **neighbors**, and a node's **degree** is how many edges it has.
+
+```text
+  Ada ──── Grace
+   │  ╲      │
+   │   ╲     │
+  Alan ──── Linus
+```
+
+That's four people and five friendships. Ada's neighbors are Grace, Alan and Linus, so her degree is 3. Unlike a tree, there's no root and no "up": Ada, Alan and Linus form a loop, and you could start anywhere.
+
+## Directed and undirected
+
+In the graph above, friendship goes both ways: if Ada is Grace's friend, Grace is Ada's. That's an **undirected** graph.
+
+Many relationships only go one way. You can follow someone who doesn't follow you back, and a page can link to another that doesn't link back. Those are **directed** graphs, where each edge goes **from** one node **to** another, drawn as an arrow:
+
+```text
+  you ─────────▶ a celebrity     you follow them, and they don't follow you
+  you ◀────────▶ a friend        you follow each other: two edges
+```
+
+In a directed graph, a node has an **out-degree** (edges leaving it: who you follow) and an **in-degree** (edges arriving: your followers).
+
+## Weighted edges
+
+Sometimes an edge needs a number: the length of a road, the price of a flight, or the latency of a network link. That number is the edge's **weight**, and the graph is **weighted**.
+
+```text
+  A ──── 10 ──── B
+  │              │
+  1              1
+  │              │
+  C ───── 1 ──── D
+```
+
+Weights change what "shortest" means. Going straight from A to B takes one edge but costs 10. Going A → C → D → B takes three edges and costs 3. Finding the cheapest route takes algorithms built for weights. The next lesson covers the unweighted case, where the fewest edges wins.
+
+## Cycles and DAGs
+
+A **cycle** is a path that follows edges, without reusing one, and comes back to where it started, like Ada → Alan → Linus → Ada above. In a directed graph, the path has to follow the arrows. A tree is a graph that's connected and has no cycles, so everything in this lesson applies to trees too.
+
+A directed graph with no cycles is a **directed acyclic graph**, or **DAG**, and DAGs are everywhere in development tools, because they describe things that have to happen in order:
+
+- **Dependencies.** An edge from `lib` to `app` says `lib` must be built or installed before `app`. Package managers, build systems and monorepo tools all build this graph to decide what to do first, and what can run in parallel.
+- **Spreadsheets.** A cell whose formula reads another cell depends on it, so the spreadsheet recalculates cells in dependency order.
+- **Git history.** Each commit points to its parent, and a merge commit points to two (see [Branches and merging](/learn/foundations/version-control/branches-and-merging)). A commit can't be its own ancestor, so the history is a DAG.
+
+```text
+  utils ───▶ lib ───▶ app
+               ▲
+  config ──────┘
+```
+
+Here `utils` and `config` have nothing pointing at them, so they can be built first, and in parallel. Then `lib`, then `app`. An order like that, where every node comes after everything it depends on, is a **topological order**, and the next lesson shows how to compute one.
+
+A cycle makes that impossible. If `lib` needs `app` and `app` needs `lib`, neither can go first. That's what tools mean by a **circular dependency**, and why they reject one rather than pick an order.
+
+## Representing a graph
+
+There are three common ways to store a graph. Take this small undirected one:
+
+```text
+  A ──── B
+  │      │
+  C ──── D      E
+```
+
+**An edge list** is just the edges: `(A, B), (A, C), (B, D), (C, D)`. It's compact and it's how graphs usually arrive, from a file or a database table, but finding a node's neighbors means scanning every edge. It also can't show E, which has no edges, unless you keep a list of nodes too.
+
+**An adjacency list** maps each node to its neighbors. It's the usual choice in code: a dict (or a `Map` in JavaScript) from each node to a list of the nodes it connects to.
+
+**An adjacency matrix** is a grid with a row and a column for each node. The cell at row `u`, column `v` is 1 if there's an edge from `u` to `v`, and 0 if not. For an undirected graph it's symmetric, because each edge appears twice.
+
+Here's the same graph built both ways from its edge list:
+
+<CodeTabs>
+```python
+nodes = ["A", "B", "C", "D", "E"]
+edges = [("A", "B"), ("A", "C"), ("B", "D"), ("C", "D")]
+
+adjacency = {node: [] for node in nodes}
+for u, v in edges:
+    adjacency[u].append(v)
+    adjacency[v].append(u)
+print(adjacency)
+
+index = {node: i for i, node in enumerate(nodes)}
+matrix = [[0] * len(nodes) for _ in nodes]
+for u, v in edges:
+    matrix[index[u]][index[v]] = 1
+    matrix[index[v]][index[u]] = 1
+for node, row in zip(nodes, matrix):
+    print(node, row)
+```
+```text python
+{'A': ['B', 'C'], 'B': ['A', 'D'], 'C': ['A', 'D'], 'D': ['B', 'C'], 'E': []}
+A [0, 1, 1, 0, 0]
+B [1, 0, 0, 1, 0]
+C [1, 0, 0, 1, 0]
+D [0, 1, 1, 0, 0]
+E [0, 0, 0, 0, 0]
+```
+```js
+const nodes = ["A", "B", "C", "D", "E"];
+const edges = [["A", "B"], ["A", "C"], ["B", "D"], ["C", "D"]];
+
+const adjacency = new Map(nodes.map((node) => [node, []]));
+for (const [u, v] of edges) {
+  adjacency.get(u).push(v);
+  adjacency.get(v).push(u);
+}
+console.log(adjacency);
+
+const index = new Map(nodes.map((node, i) => [node, i]));
+const matrix = nodes.map(() => new Array(nodes.length).fill(0));
+for (const [u, v] of edges) {
+  matrix[index.get(u)][index.get(v)] = 1;
+  matrix[index.get(v)][index.get(u)] = 1;
+}
+nodes.forEach((node, i) => console.log(node, matrix[i]));
+```
+```text js
+Map(5) { "A" => ["B", "C"], "B" => ["A", "D"], "C" => ["A", "D"], "D" => ["B", "C"], "E" => [] }
+A [0, 1, 1, 0, 0]
+B [1, 0, 0, 1, 0]
+C [1, 0, 0, 1, 0]
+D [0, 1, 1, 0, 0]
+E [0, 0, 0, 0, 0]
+```
+</CodeTabs>
+
+For a directed graph, add each edge once, in its direction, instead of both ways.
+
+## Choosing a representation
+
+With V nodes and E edges:
+
+| | Adjacency list | Adjacency matrix |
+| --- | --- | --- |
+| Space | O(V + E) | O(V²) |
+| Is there an edge from `u` to `v`? | O(degree of `u`) | O(1) |
+| List `u`'s neighbors | O(degree of `u`) | O(V) |
+| Add a node | O(1) | O(V), to add a row and a column |
+
+The deciding factor is usually space. A matrix spends a cell on every possible edge, so it only pays off when the graph is **dense** (most possible edges exist). Real graphs are almost always **sparse** (few edges compared with how many are possible). A social network with a billion users, each with a few hundred friends, has well over a hundred billion friendships, which an adjacency list stores (twice each, once per direction). A matrix would need a billion times a billion cells, 10¹⁸, which is over a hundred thousand terabytes even at one bit each. So use an adjacency list by default, and keep a matrix for small, dense graphs, or when you'll check "is there an edge?" far more often than anything else.
+
+If you need both cheap neighbor lists and fast edge checks, map each node to a **set** of neighbors instead of a list. Checking for an edge is then O(1) on average, and the space is still O(V + E).
+
+## Check your understanding
+
+<Quiz title="Graphs and how to represent them">
+  <Question id="directed-or-not">
+    Which of these is best modeled as a directed graph?
+    <Option>Facebook-style friendships, where both people must agree</Option>
+    <Option correct>Web pages and the links between them</Option>
+    <Option>Roads where traffic flows both ways</Option>
+    <Explanation>A link goes from one page to another, and the other page doesn't have to link back. Mutual friendships and two-way roads go both ways, so they're undirected.</Explanation>
+  </Question>
+
+  <Question id="circular-dependency">
+    A build tool refuses to run because `a` depends on `b`, `b` depends on `c`, and `c` depends on `a`. Why can't it just pick an order?
+    <Option>Because the graph is undirected</Option>
+    <Option correct>Because the dependencies form a cycle, so whichever comes first is missing something it needs</Option>
+    <Option>Because the graph has too many edges</Option>
+    <Explanation>A build order has to put every node after its dependencies. In a cycle, every node depends on another node in the cycle, so none of them can go first. Only a DAG has such an order.</Explanation>
+  </Question>
+
+  <Question id="sparse-representation">
+    You're storing a road network with a million intersections, each connected to about four others. Which representation fits?
+    <Option correct>An adjacency list, because the graph is sparse</Option>
+    <Option>An adjacency matrix, because it makes edge checks O(1)</Option>
+    <Option>An adjacency matrix, because roads go both ways</Option>
+    <Explanation>A matrix needs a million times a million cells, almost all of them 0. An adjacency list stores only the four million or so edge entries that exist.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="dependency-graph">
+
+Write two functions for working with dependency graphs:
+
+- `build_graph(nodes, edges, directed)` (`buildGraph` in JavaScript) returns an adjacency list: a dict (a `Map` in JavaScript) from every node, including ones with no edges, to a list of its neighbors in the order the edges list them. Each edge is a pair `[from, to]`. If `directed` is false, it connects both ways.
+- `starting_points(graph)` (`startingPoints` in JavaScript) takes a directed graph built by `build_graph` and returns a list of the nodes that no edge points to: the ones that can go first. Keep them in the graph's order.
+
+```python starter
+def build_graph(nodes, edges, directed):
+    pass
+
+def starting_points(graph):
+    pass
+```
+```python test builds an undirected graph
+graph = build_graph(["a", "b", "c", "d"], [["a", "b"], ["b", "c"]], False)
+assert_equal(graph, {"a": ["b"], "b": ["a", "c"], "c": ["b"], "d": []})
+```
+```python test builds a directed graph
+graph = build_graph(["a", "b", "c", "d"], [["a", "c"], ["b", "c"], ["a", "b"]], True)
+assert_equal(graph, {"a": ["c", "b"], "b": ["c"], "c": [], "d": []})
+```
+```python test finds the starting points of a dependency graph
+nodes = ["app", "lib", "utils", "config", "docs"]
+edges = [["utils", "lib"], ["config", "lib"], ["lib", "app"]]
+graph = build_graph(nodes, edges, True)
+assert_equal(starting_points(graph), ["utils", "config", "docs"])
+```
+```python test a cycle has no starting point
+graph = build_graph(["a", "b", "c"], [["a", "b"], ["b", "c"], ["c", "a"]], True)
+assert_equal(starting_points(graph), [])
+```
+```js starter
+function buildGraph(nodes, edges, directed) {
+}
+
+function startingPoints(graph) {
+}
+```
+```js test builds an undirected graph
+const graph = buildGraph(["a", "b", "c", "d"], [["a", "b"], ["b", "c"]], false);
+assertEqual(graph, new Map([["a", ["b"]], ["b", ["a", "c"]], ["c", ["b"]], ["d", []]]));
+```
+```js test builds a directed graph
+const graph = buildGraph(["a", "b", "c", "d"], [["a", "c"], ["b", "c"], ["a", "b"]], true);
+assertEqual(graph, new Map([["a", ["c", "b"]], ["b", ["c"]], ["c", []], ["d", []]]));
+```
+```js test finds the starting points of a dependency graph
+const nodes = ["app", "lib", "utils", "config", "docs"];
+const edges = [["utils", "lib"], ["config", "lib"], ["lib", "app"]];
+const graph = buildGraph(nodes, edges, true);
+assertEqual(startingPoints(graph), ["utils", "config", "docs"]);
+```
+```js test a cycle has no starting point
+const graph = buildGraph(["a", "b", "c"], [["a", "b"], ["b", "c"], ["c", "a"]], true);
+assertEqual(startingPoints(graph), []);
+```
+
+<Hint>`build_graph` is the adjacency-list code from earlier in the lesson, except that the reverse edge is added only when the graph is undirected.</Hint>
+
+<Hint>For `starting_points`, the graph only lists where each node's edges go. Collect every node that appears in some neighbor list, in a set. The starting points are the nodes that never appear.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A graph is nodes connected by edges, with no root and no rule about parents. A tree is a connected graph with no cycles.
+- Edges can be undirected (both ways) or directed (one way), and weighted when they carry a cost.
+- A directed graph with no cycles is a DAG. Dependency graphs, spreadsheets and git history are DAGs. A cycle in dependencies or formulas is an error, because nothing in it can go first.
+- An adjacency list maps each node to its neighbors in O(V + E) space. An adjacency matrix uses O(V²) but checks an edge in O(1).
+- Real graphs are almost always sparse, so use an adjacency list by default, with sets of neighbors if you need fast edge checks.

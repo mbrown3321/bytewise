@@ -375,6 +375,13 @@
               "summary": "Learn the vocabulary of trees, see why a binary search tree's shape decides its speed, and meet the B-trees behind database indexes.",
               "minutes": 14,
               "file": "cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees.mdx"
+            },
+            {
+              "slug": "graphs-and-how-to-represent-them",
+              "title": "Graphs and how to represent them",
+              "summary": "Learn directed, weighted and acyclic graphs, see why dependencies form DAGs, and choose between adjacency lists and matrices.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/trees-and-graphs/graphs-and-how-to-represent-them.mdx"
             }
           ]
         }
