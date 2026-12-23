@@ -375,6 +375,13 @@
               "summary": "See how frameworks know that something changed, by running components again or by tracking what they read, and why some changes never reach the page.",
               "minutes": 16,
               "file": "cs-for-working-devs/front-end-frameworks/reactivity.mdx"
+            },
+            {
+              "slug": "diffing-and-list-keys",
+              "title": "Diffing and list keys",
+              "summary": "See how frameworks compare the old page with the new one, why they match by position, and how the right key keeps ticks and typed text on the right row.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/front-end-frameworks/diffing-and-list-keys.mdx"
             }
           ]
         },

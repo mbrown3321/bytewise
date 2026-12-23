@@ -1,0 +1,401 @@
+After a change, React and Vue run your component again and get a new tree. As you saw in [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity), they then compare it with the old one and change only the parts of the page that are different. Comparing two trees to find the changes is called **diffing**.
+
+Most of the time you don't have to think about it. Lists are the exception. Frameworks ask you for a **key** for each item, and the wrong key causes odd bugs, like a tick that jumps to another row. This lesson shows how diffing works, and why lists need your help.
+
+## Compare two trees
+
+Both versions of the page are trees of plain data, like the ones your `view` returned in [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state). So you can walk down them together, the way you walked one tree in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels). At each step, compare the two nodes, then their first children, then their second children, and so on:
+
+<CodeTabs>
+```python
+def element(tag, *children):
+    return {"tag": tag, "children": list(children)}
+
+def diff(old, new, path):
+    if isinstance(old, str) and isinstance(new, str):
+        if old != new:
+            print(f'{path}: "{old}" becomes "{new}"')
+        return
+    if isinstance(old, str) or isinstance(new, str) or old["tag"] != new["tag"]:
+        print(f"{path}: throw away the old child and build the new one")
+        return
+
+    here = f"{path} > {old['tag']}"
+    before, after = old["children"], new["children"]
+    for old_child, new_child in zip(before, after):
+        diff(old_child, new_child, here)
+    for _ in after[len(before):]:
+        print(f"{here}: add a child")
+    for _ in before[len(after):]:
+        print(f"{here}: remove a child")
+
+def view(tasks):
+    items = [element("li", task) for task in tasks]
+    return element("main", element("h2", f"Tasks: {len(tasks)}"), element("ul", *items))
+
+diff(view(["Call Sam", "Pay rent"]), view(["Buy milk", "Call Sam", "Pay rent"]), "page")
+```
+```js
+function element(tag, ...children) {
+  return { tag, children };
+}
+
+function diff(old, next, path) {
+  if (typeof old === "string" && typeof next === "string") {
+    if (old !== next) console.log(`${path}: "${old}" becomes "${next}"`);
+    return;
+  }
+  if (old.tag !== next.tag) {
+    console.log(`${path}: throw away the old child and build the new one`);
+    return;
+  }
+
+  const here = `${path} > ${old.tag}`;
+  const before = old.children;
+  const after = next.children;
+  const shared = Math.min(before.length, after.length);
+  for (let i = 0; i < shared; i++) diff(before[i], after[i], here);
+  for (const _ of after.slice(shared)) console.log(`${here}: add a child`);
+  for (const _ of before.slice(shared)) console.log(`${here}: remove a child`);
+}
+
+function view(tasks) {
+  const items = tasks.map((task) => element("li", task));
+  return element("main", element("h2", `Tasks: ${tasks.length}`), element("ul", ...items));
+}
+
+diff(view(["Call Sam", "Pay rent"]), view(["Buy milk", "Call Sam", "Pay rent"]), "page");
+```
+</CodeTabs>
+
+```text
+page > main > h2: "Tasks: 2" becomes "Tasks: 3"
+page > main > ul > li: "Call Sam" becomes "Buy milk"
+page > main > ul > li: "Pay rent" becomes "Call Sam"
+page > main > ul: add a child
+```
+
+The result is correct: make those four changes, and the page is up to date. The heading took one change, the minimum. The list did worse: one task was added at the top, but every item was rewritten. We'll come back to that.
+
+## Fast, but not perfect
+
+Could a smarter algorithm find the smallest set of changes? Yes, but it's far too slow. The general methods for comparing two trees take about O(n³) time. For a page with 1,000 elements, that's a billion steps, after every change.
+
+So frameworks take shortcuts, and the code above takes the same ones:
+
+- **Different kind, different tree.** If a `div` became a `section`, or one component became another, don't look inside. Throw the old part away and build the new one.
+- **Same place, same thing.** Compare each node only with the one in the same position under the same parent. Never search the rest of the tree for a better match.
+
+Now each node is visited once, so the work is [O(n)](/learn/cs-for-working-devs/big-o/what-big-o-measures): 1,000 steps instead of a billion. The price is that some changes are bigger than they need to be.
+
+The first shortcut shows up in your own code. When an element is thrown away, everything inside it goes too: the text someone typed, the scroll position and the state of the components. If a form moves from a `div` to a `section` when you press "Edit", it's a new, empty form, even though the code inside is the same.
+
+## Doing less comparing
+
+The fastest comparison is the one you skip. React compares everything returned by the components it runs again, but `memo` and the React Compiler let it skip some of them. Vue's compiler looks at your templates first and marks the parts that can never change.
+
+Angular doesn't compare trees at all. Its compiler turns each template into code that updates the exact places where a value is used. Lists are the exception in Angular too: when a list changes, its items still have to be matched with the rows on the page.
+
+## When position goes wrong
+
+The second shortcut works well for most of a page. A heading is still the first thing in its section after an update. But items in a list get added, removed and sorted, so their positions change.
+
+Rewriting too many items is only slow. The bigger problem is state that isn't in your data: a ticked box, typed text or a component's own state. It belongs to the element on the page. If the framework matches by position, the element stays where it is while your data moves:
+
+```text
+Before
+  1. [x] Call Sam
+  2. [ ] Pay rent
+
+After deleting "Call Sam"
+  1. [x] Pay rent
+```
+
+The first row stayed and got new text, and the second row was removed. Pay rent is now ticked, and nobody ticked it.
+
+## Keys say which item is which
+
+A key is a name for an item that stays the same wherever the item goes. The framework then matches old and new items by key instead of by position.
+
+In this example, `update` builds the rows for a new list of tasks. A row whose key matches an old row keeps its tick. We tick the first task, then delete it:
+
+<CodeTabs>
+```python
+def update(rows, tasks, get_key):
+    old = {row["key"]: row for row in rows}
+    result = []
+    for index, task in enumerate(tasks):
+        key = get_key(task, index)
+        ticked = old[key]["ticked"] if key in old else False
+        result.append({"key": key, "name": task["name"], "ticked": ticked})
+    return result
+
+def show(label, rows):
+    marks = [("[x] " if row["ticked"] else "[ ] ") + row["name"] for row in rows]
+    print(label, ", ".join(marks))
+
+tasks = [{"id": 7, "name": "Call Sam"}, {"id": 8, "name": "Pay rent"}]
+
+def tick_first_then_delete_it(label, get_key):
+    rows = update([], tasks, get_key)
+    rows[0]["ticked"] = True
+    show(label, update(rows, tasks[1:], get_key))
+
+tick_first_then_delete_it("Index as key:", lambda task, index: index)
+tick_first_then_delete_it("Id as key:", lambda task, index: task["id"])
+```
+```js
+function update(rows, tasks, getKey) {
+  const old = new Map(rows.map((row) => [row.key, row]));
+  return tasks.map((task, index) => {
+    const key = getKey(task, index);
+    const ticked = old.has(key) ? old.get(key).ticked : false;
+    return { key, name: task.name, ticked };
+  });
+}
+
+function show(label, rows) {
+  const marks = rows.map((row) => (row.ticked ? "[x] " : "[ ] ") + row.name);
+  console.log(label, marks.join(", "));
+}
+
+const tasks = [{ id: 7, name: "Call Sam" }, { id: 8, name: "Pay rent" }];
+
+function tickFirstThenDeleteIt(label, getKey) {
+  const rows = update([], tasks, getKey);
+  rows[0].ticked = true;
+  show(label, update(rows, tasks.slice(1), getKey));
+}
+
+tickFirstThenDeleteIt("Index as key:", (task, index) => index);
+tickFirstThenDeleteIt("Id as key:", (task) => task.id);
+```
+</CodeTabs>
+
+```text
+Index as key: [x] Pay rent
+Id as key: [ ] Pay rent
+```
+
+With the id, the ticked row left together with its task. With the index, Pay rent became item 0 and got the old item 0's tick. An index is just the position again, so it brings the same bug back.
+
+Matching by key doesn't cost much. The old rows go in a [hash map](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work), so each lookup takes O(1) on average, and the whole list is still O(n).
+
+Here's how you give a key in each framework.
+
+**React**
+
+```jsx
+{tasks.map((task) => <TaskRow key={task.id} task={task} />)}
+```
+
+**Vue**
+
+```vue
+<TaskRow v-for="task in tasks" :key="task.id" :task="task" />
+```
+
+**Angular**
+
+```angular-ts
+@for (task of tasks(); track task.id) {
+  <app-task-row [task]="task" />
+}
+```
+
+If you leave the key out, React uses the index and shows a warning in the console. Vue matches by position. Angular makes you write `track`, so you have to choose something.
+
+## Choose a good key
+
+A good key is **unique** among the items in the same list, and **stays with its item** for as long as the item exists. The id from your database is usually both. If items are created in the browser, give each one an id when you create it, for example with `crypto.randomUUID()` (which needs HTTPS or localhost), and store it with the item.
+
+These cause trouble:
+
+- **The index.** It's only safe if the list never changes order, and items are only added or removed at the end.
+- **A random value made while rendering,** such as `key={Math.random()}`. No key ever matches, so every row is thrown away and built again on each update, along with whatever was typed in it.
+- **Something people can edit,** such as the task's name. Each letter they type changes the key, so the row is replaced and the text box loses focus. Two tasks can also have the same name.
+
+You can also change a key on purpose to reset a component. In a chat app, `<MessageBox key={person.id} />` gives you a new, empty box when you switch to another person, so a half-written message isn't sent to the wrong one. This works in React and Vue, for any component, not just in lists.
+
+## Check your understanding
+
+<Quiz title="Diffing and list keys">
+  <Question id="chat-key">
+    A chat shows the newest message at the top. Each message has an `id`, a `text` and a `sender`. What should the key be?
+    <Option>The message's index in the list</Option>
+    <Option correct>The message's `id`</Option>
+    <Option>The message's `text`</Option>
+    <Explanation>The `id` is unique and never changes. Every index changes when a new message arrives at the top, and two messages can have the same text.</Explanation>
+  </Question>
+
+  <Question id="insert-at-top">
+    A list has 1,000 rows, with the index as the key. You add one item at the top. What does the framework do to the rows on the page?
+    <Option>Adds one row at the top, and leaves the others alone</Option>
+    <Option correct>Gives all 1,000 rows new content, and adds one at the end</Option>
+    <Option>Throws away all the rows and builds 1,001 new ones</Option>
+    <Explanation>Key 0 still exists, but it now belongs to a different item, and so does every key after it. Each row is kept and gets another item's content. With ids as keys, it's one new row.</Explanation>
+  </Question>
+
+  <Question id="lost-text">
+    A page shows a comment box inside a `div`. When the comment gets long, the page puts the same comment box inside a `section` instead. What happens to the text in the box?
+    <Option>It stays, because it's the same component</Option>
+    <Option correct>It's lost, because the `div` is thrown away with everything in it</Option>
+    <Option>It stays if the comment box has a key</Option>
+    <Explanation>The element at that position changed from `div` to `section`, so the framework builds a new one without looking inside. A key only matches items under the same parent, so it doesn't help here.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="diff-list">
+
+Write `diff_list(old, new)` (`diffList` in JavaScript), which compares two versions of a list by key. Each item has a `key` and a `text`, and keys are unique within a list. Return four things:
+
+- `added`: the keys that are only in the new list, in the new list's order.
+- `removed`: the keys that are only in the old list, in the old list's order.
+- `changed`: the keys that are in both lists but have a different `text`, in the new list's order.
+- `reordered`: true if the items that are in both lists come in a different order. Adding or removing other items around them doesn't count.
+
+Don't change the lists you're given. The tests don't measure speed, but aim for O(n): look items up by key instead of searching the other list for each one.
+
+```python starter
+def diff_list(old, new):
+    return {"added": [], "removed": [], "changed": [], "reordered": False}
+
+before = [{"key": 7, "text": "Call Sam"}, {"key": 8, "text": "Pay rent"}]
+after = [{"key": 9, "text": "Buy milk"}, {"key": 7, "text": "Call Sam"}, {"key": 8, "text": "Pay the rent"}]
+print(diff_list(before, after))
+```
+```python test the same list has no changes
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+new_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [], "changed": [], "reordered": False})
+```
+```python test adding at the top is one change
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+new_list = [{"key": 3, "text": "Rice"}, {"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+assert_equal(diff_list(old_list, new_list), {"added": [3], "removed": [], "changed": [], "reordered": False})
+```
+```python test removing from the middle is one change
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}, {"key": 3, "text": "Rice"}]
+new_list = [{"key": 1, "text": "Tea"}, {"key": 3, "text": "Rice"}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [2], "changed": [], "reordered": False})
+```
+```python test finds changed text
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+new_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Plum jam"}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [], "changed": [2], "reordered": False})
+```
+```python test a new order isn't a change of text
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}, {"key": 3, "text": "Rice"}]
+new_list = [{"key": 3, "text": "Rice"}, {"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [], "changed": [], "reordered": True})
+```
+```python test notices a swap in the middle
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}, {"key": 3, "text": "Rice"}, {"key": 4, "text": "Salt"}]
+new_list = [{"key": 1, "text": "Tea"}, {"key": 3, "text": "Rice"}, {"key": 2, "text": "Jam"}, {"key": 4, "text": "Salt"}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [], "changed": [], "reordered": True})
+```
+```python test adding and removing isn't reordering
+old_list = [{"key": 1, "text": "Tea"}, {"key": 2, "text": "Jam"}, {"key": 3, "text": "Rice"}]
+new_list = [{"key": 4, "text": "Salt"}, {"key": 2, "text": "Jam"}, {"key": 5, "text": "Oil"}, {"key": 3, "text": "Rice"}]
+assert_equal(diff_list(old_list, new_list), {"added": [4, 5], "removed": [1], "changed": [], "reordered": False})
+```
+```python test keys and texts can be 0 or empty
+old_list = [{"key": 0, "text": ""}, {"key": "", "text": "Jam"}]
+new_list = [{"key": 0, "text": "Tea"}, {"key": "", "text": ""}]
+assert_equal(diff_list(old_list, new_list), {"added": [], "removed": [], "changed": [0, ""], "reordered": False})
+assert_equal(diff_list(new_list, []), {"added": [], "removed": [0, ""], "changed": [], "reordered": False})
+```
+```python test everything at once, in the right order
+old_list = [{"key": "d", "text": "Tea"}, {"key": "a", "text": "Jam"}, {"key": "c", "text": "Rice"}, {"key": "b", "text": "Salt"}, {"key": "e", "text": "Oil"}]
+new_list = [{"key": "z", "text": "Figs"}, {"key": "e", "text": "Olive oil"}, {"key": "c", "text": "Rice"}, {"key": "y", "text": "Nuts"}, {"key": "a", "text": "Plum jam"}]
+assert_equal(diff_list(old_list, new_list), {"added": ["z", "y"], "removed": ["d", "b"], "changed": ["e", "a"], "reordered": True})
+```
+```python test doesn't change the lists
+old_list = [{"key": 2, "text": "Jam"}, {"key": 1, "text": "Tea"}]
+new_list = [{"key": 1, "text": "Green tea"}, {"key": 3, "text": "Rice"}]
+diff_list(old_list, new_list)
+assert_equal(old_list, [{"key": 2, "text": "Jam"}, {"key": 1, "text": "Tea"}])
+assert_equal(new_list, [{"key": 1, "text": "Green tea"}, {"key": 3, "text": "Rice"}])
+```
+```js starter
+function diffList(oldItems, newItems) {
+  return { added: [], removed: [], changed: [], reordered: false };
+}
+
+const before = [{ key: 7, text: "Call Sam" }, { key: 8, text: "Pay rent" }];
+const after = [{ key: 9, text: "Buy milk" }, { key: 7, text: "Call Sam" }, { key: 8, text: "Pay the rent" }];
+console.log(diffList(before, after));
+```
+```js test the same list has no changes
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+const newList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [], changed: [], reordered: false });
+```
+```js test adding at the top is one change
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+const newList = [{ key: 3, text: "Rice" }, { key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+assertEqual(diffList(oldList, newList), { added: [3], removed: [], changed: [], reordered: false });
+```
+```js test removing from the middle is one change
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }, { key: 3, text: "Rice" }];
+const newList = [{ key: 1, text: "Tea" }, { key: 3, text: "Rice" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [2], changed: [], reordered: false });
+```
+```js test finds changed text
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+const newList = [{ key: 1, text: "Tea" }, { key: 2, text: "Plum jam" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [], changed: [2], reordered: false });
+```
+```js test a new order isn't a change of text
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }, { key: 3, text: "Rice" }];
+const newList = [{ key: 3, text: "Rice" }, { key: 1, text: "Tea" }, { key: 2, text: "Jam" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [], changed: [], reordered: true });
+```
+```js test notices a swap in the middle
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }, { key: 3, text: "Rice" }, { key: 4, text: "Salt" }];
+const newList = [{ key: 1, text: "Tea" }, { key: 3, text: "Rice" }, { key: 2, text: "Jam" }, { key: 4, text: "Salt" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [], changed: [], reordered: true });
+```
+```js test adding and removing isn't reordering
+const oldList = [{ key: 1, text: "Tea" }, { key: 2, text: "Jam" }, { key: 3, text: "Rice" }];
+const newList = [{ key: 4, text: "Salt" }, { key: 2, text: "Jam" }, { key: 5, text: "Oil" }, { key: 3, text: "Rice" }];
+assertEqual(diffList(oldList, newList), { added: [4, 5], removed: [1], changed: [], reordered: false });
+```
+```js test keys and texts can be 0 or empty
+const oldList = [{ key: 0, text: "" }, { key: "", text: "Jam" }];
+const newList = [{ key: 0, text: "Tea" }, { key: "", text: "" }];
+assertEqual(diffList(oldList, newList), { added: [], removed: [], changed: [0, ""], reordered: false });
+assertEqual(diffList(newList, []), { added: [], removed: [0, ""], changed: [], reordered: false });
+```
+```js test everything at once, in the right order
+const oldList = [{ key: "d", text: "Tea" }, { key: "a", text: "Jam" }, { key: "c", text: "Rice" }, { key: "b", text: "Salt" }, { key: "e", text: "Oil" }];
+const newList = [{ key: "z", text: "Figs" }, { key: "e", text: "Olive oil" }, { key: "c", text: "Rice" }, { key: "y", text: "Nuts" }, { key: "a", text: "Plum jam" }];
+assertEqual(diffList(oldList, newList), { added: ["z", "y"], removed: ["d", "b"], changed: ["e", "a"], reordered: true });
+```
+```js test doesn't change the lists
+const oldList = [{ key: 2, text: "Jam" }, { key: 1, text: "Tea" }];
+const newList = [{ key: 1, text: "Green tea" }, { key: 3, text: "Rice" }];
+diffList(oldList, newList);
+assertEqual(oldList, [{ key: 2, text: "Jam" }, { key: 1, text: "Tea" }]);
+assertEqual(newList, [{ key: 1, text: "Green tea" }, { key: 3, text: "Rice" }]);
+```
+
+<Hint>Make a dict (a `Map` in JavaScript) from key to text for each list. Then go through the new list once for `added` and `changed`, and through the old list once for `removed`.</Hint>
+
+<Hint>Check whether a key is in the dict, not whether the text you get back is truthy. An empty text is still a text.</Hint>
+
+<Hint>For `reordered`, collect the keys that are in both lists twice: once in the old order and once in the new order. If the two collections are different, the items were reordered. In JavaScript, `===` doesn't compare the contents of arrays, so check them one position at a time.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Diffing compares the new tree with the old one, so that only the differences reach the page.
+- Finding the smallest set of changes is too slow. Frameworks replace anything that changed its kind, and match the rest by position, in O(n).
+- Items in a list move, so match them by key. Otherwise ticks, typed text and component state end up on the wrong row.
+- Use an id from your data as the key. Avoid the index, random values and anything people can edit.
+- Changing a component's key on purpose gives you a new one with fresh state.
+
+That's the whole loop behind the frameworks. Your state changes, the framework notices, your components describe the new page, and only what's different is updated. React, Vue and Angular each do it their own way, but you now know what to look for in any of them.
