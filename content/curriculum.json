@@ -326,6 +326,13 @@
               "summary": "Follow a click through the page as it bubbles, handle many elements with one handler, and avoid the bugs that come from stopping events or never removing handlers.",
               "minutes": 15,
               "file": "cs-for-working-devs/how-the-web-works/events.mdx"
+            },
+            {
+              "slug": "async-and-the-event-loop",
+              "title": "Async and the event loop",
+              "summary": "See why slow code freezes a page, how the event loop runs one task at a time, and how to use async and await to wait for several things at once.",
+              "minutes": 17,
+              "file": "cs-for-working-devs/how-the-web-works/async-and-the-event-loop.mdx"
             }
           ]
         }

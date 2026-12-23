@@ -1,0 +1,674 @@
+In [Events](/learn/cs-for-working-devs/how-the-web-works/events), the browser called your handler when something happened. But what if your code is already busy when the click arrives? And what does the page do while it waits two seconds for a server to answer?
+
+This lesson covers how one thread keeps up with all of that, and how to write code that waits without holding everything else up.
+
+## Why a page freezes
+
+By default, a page's JavaScript runs on a single thread, the **main thread**. The same thread handles clicks, works out the [layout](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels) and starts each repaint. It does one thing at a time, so while your code runs, everything else that needs the thread has to wait.
+
+```html
+<button id="export">Export</button>
+<p id="status"></p>
+
+<script>
+  const status = document.querySelector("#status");
+  document.querySelector("#export").addEventListener("click", () => {
+    status.textContent = "Exporting...";
+    buildReport(); // calculates for three seconds
+    status.textContent = "Done";
+  });
+</script>
+```
+
+Nobody ever sees "Exporting...". The browser can't draw it until the handler returns, and by then the text says "Done". For those three seconds, buttons don't respond and typing doesn't show up.
+
+## One task at a time
+
+When a function is called, it goes on top of the **call stack**, and it comes off when it returns. A click that arrives while there's something on the stack can't interrupt it. It waits in a **task queue** instead. A **task** is one piece of work to run, such as a click's handlers or a timer's callback. ([Linked lists, stacks and queues](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues) covers both structures.)
+
+The **event loop** connects the two. It takes the oldest task from the queue, runs it until the stack is empty, then takes the next one. At its core, it's a short loop:
+
+<CodeTabs>
+```python
+from collections import deque
+
+queue = deque()
+
+def on_click():
+    print("click: start")
+    queue.append(save)
+    print("click: end")
+
+def on_key_press():
+    print("key press")
+
+def save():
+    print("save")
+
+queue.append(on_click)
+queue.append(on_key_press)
+
+while queue:
+    task = queue.popleft()
+    task()
+```
+```js
+const queue = [];
+
+function onClick() {
+  console.log("click: start");
+  queue.push(save);
+  console.log("click: end");
+}
+
+function onKeyPress() {
+  console.log("key press");
+}
+
+function save() {
+  console.log("save");
+}
+
+queue.push(onClick);
+queue.push(onKeyPress);
+
+while (queue.length > 0) {
+  const task = queue.shift();
+  task();
+}
+```
+</CodeTabs>
+
+```text
+click: start
+click: end
+key press
+save
+```
+
+The click handler finishes before anything else starts, even though it added a task halfway through. And `save` goes to the back of the queue, behind the key press that was already there.
+
+(`shift` is slow on a long array, but it's fine for a queue this small.)
+
+A real event loop also waits for new tasks when the queue is empty. A browser has several queues, for example for input and for timers, and can choose which to take from next. It can also redraw the page between tasks, which is why short tasks keep a page responsive.
+
+## Waiting is not computing
+
+Slow work comes in two kinds:
+
+- **Waiting** for something outside your program: a server, a disk, a timer. Your code has nothing to do in the meantime.
+- **Computing:** sorting, parsing, resizing an image. Your code is busy the whole time.
+
+Waiting doesn't need your thread. When you start a request, the browser or operating system watches for the answer, and the thread is free to run other tasks. When the answer arrives, the code that needs it goes in the queue.
+
+Computing does need it. The next example sets a timer for 10 milliseconds, then keeps the thread busy for 100.
+
+In JavaScript, the event loop starts by itself. In Python, `asyncio.run` starts one, runs the function you give it, and stops the loop when that function finishes. That's why the Python version sleeps at the end: without it, the loop would stop before the timer ran. The next section explains `async` and `await`.
+
+<CodeTabs>
+```python
+import asyncio
+import time
+
+def compute(seconds):
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+async def main():
+    loop = asyncio.get_running_loop()
+    loop.call_later(0.01, print, "timer")
+    compute(0.1)
+    print("finished computing")
+    await asyncio.sleep(0.05)
+
+asyncio.run(main())
+```
+```js
+function compute(milliseconds) {
+  const end = performance.now() + milliseconds;
+  while (performance.now() < end) {}
+}
+
+setTimeout(() => console.log("timer"), 10);
+compute(100);
+console.log("finished computing");
+```
+</CodeTabs>
+
+```text
+finished computing
+timer
+```
+
+The timer was ready long before, but it had to wait for the thread. A timer's delay is a minimum, not a guarantee.
+
+To keep long computations from blocking the loop, split them into short tasks, as the end of this lesson shows, or move them off the thread, to a [Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) in the browser or a separate process in Python.
+
+## From callbacks to `await`
+
+The oldest way to say "do this when the answer arrives" is to pass a function, a **callback**. It works, but steps that depend on each other end up nested, and every level has to handle its own errors:
+
+```html
+<script>
+  loadUser(7, (error, user) => {
+    if (error) return showError(error);
+    loadPosts(user.id, (error, posts) => {
+      if (error) return showError(error);
+      showPosts(posts);
+    });
+  });
+</script>
+```
+
+A **promise** is an object that stands for a result that isn't ready yet. It starts out pending, and later it's either fulfilled with a value or rejected with an error. Because it's a value, a function can return it, and you can chain steps with one error handler at the end:
+
+```html
+<script>
+  loadUser(7)
+    .then((user) => loadPosts(user.id))
+    .then(showPosts)
+    .catch(showError);
+</script>
+```
+
+`async` and `await` let you write the same thing like ordinary code. `await` waits for the result, and errors work with the usual `try`:
+
+<CodeTabs>
+```python
+import asyncio
+
+async def load_user(user_id):
+    await asyncio.sleep(0.1)
+    if user_id != 7:
+        raise ValueError(f"no user {user_id}")
+    return "Ada"
+
+async def greet(user_id):
+    try:
+        name = await load_user(user_id)
+        print("Hello,", name)
+    except ValueError as error:
+        print("Failed:", error)
+
+async def main():
+    await greet(7)
+    await greet(8)
+
+asyncio.run(main())
+```
+```js
+const sleep = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function loadUser(userId) {
+  await sleep(100);
+  if (userId !== 7) {
+    throw new Error(`no user ${userId}`);
+  }
+  return "Ada";
+}
+
+async function greet(userId) {
+  try {
+    const name = await loadUser(userId);
+    console.log("Hello,", name);
+  } catch (error) {
+    console.log("Failed:", error.message);
+  }
+}
+
+await greet(7);
+await greet(8);
+```
+</CodeTabs>
+
+```text
+Hello, Ada
+Failed: no user 8
+```
+
+`await` pauses the function, not the thread. While `greet` waits, the event loop runs other tasks. This has three consequences:
+
+- **`async` doesn't make code faster or move it off the thread.** An `async` function that computes for three seconds freezes the page like any other.
+- **In Python, blocking calls block the loop too.** Use `await asyncio.sleep` instead of `time.sleep`, and run other blocking calls in a thread with `await asyncio.to_thread(...)`. (The editors on this page have no threads, so it won't save time here.)
+- **Things can change while you wait.** If someone types a new search while the last one is loading, the old answer may arrive after the new one and replace it.
+
+To fix the search, check that the answer is still wanted before you use it:
+
+```html
+<script>
+  let latest = "";
+
+  async function search(text) {
+    latest = text;
+    const results = await loadResults(text);
+    if (text === latest) showResults(results);
+  }
+</script>
+```
+
+If you forget the `await`, you get the promise instead of its value (in Python, a **coroutine** object). A promise always counts as true, so a check like `if (isAllowed(user))` passes for everyone when `isAllowed` is `async`.
+
+## One after another, or at the same time
+
+Each `await` finishes before the next line runs. That's what you want when a step needs the last one's result. When steps are independent, it wastes time.
+
+To overlap them, start them all, then wait for all of them. JavaScript has `Promise.all` for this, and Python has `asyncio.gather`:
+
+<CodeTabs>
+```python
+import asyncio
+
+async def load(name, seconds):
+    print("start", name)
+    await asyncio.sleep(seconds)
+    print("end", name)
+    return name.upper()
+
+async def main():
+    print("One after another")
+    news = await load("news", 0.2)
+    weather = await load("weather", 0.1)
+    print(news, weather)
+
+    print("At the same time")
+    news, weather = await asyncio.gather(
+        load("news", 0.2),
+        load("weather", 0.1),
+    )
+    print(news, weather)
+
+asyncio.run(main())
+```
+```js
+async function load(name, milliseconds) {
+  console.log("start", name);
+  await new Promise((resolve) => setTimeout(resolve, milliseconds));
+  console.log("end", name);
+  return name.toUpperCase();
+}
+
+console.log("One after another");
+let news = await load("news", 200);
+let weather = await load("weather", 100);
+console.log(news, weather);
+
+console.log("At the same time");
+[news, weather] = await Promise.all([
+  load("news", 200),
+  load("weather", 100),
+]);
+console.log(news, weather);
+```
+</CodeTabs>
+
+```text
+One after another
+start news
+end news
+start weather
+end weather
+NEWS WEATHER
+At the same time
+start news
+start weather
+end weather
+end news
+NEWS WEATHER
+```
+
+The first version takes 0.3 seconds, the sum of both waits. The second takes 0.2, the longest one. The results come back in the order you listed them, not the order they finished.
+
+If one fails, you get its error right away. The others keep running, but you lose their results. When one part is optional, catch its error where you start it, so the rest can still succeed.
+
+Take care if you start something and `await` it later. In JavaScript, a promise that fails before anything is waiting for it counts as an unhandled error, even if your code would have caught it a moment later. `Promise.all` waits for all of them from the start, which avoids that.
+
+## Predicting the order
+
+The two languages agree on the big picture: running code is never interrupted, and waiting code resumes from a queue. They differ in the details, and the same program can print in a different order:
+
+<CodeTabs>
+```python
+import asyncio
+
+async def greet():
+    print("greet starts")
+    await asyncio.sleep(0)
+    print("greet resumes")
+
+async def main():
+    loop = asyncio.get_running_loop()
+    loop.call_soon(print, "queued task")
+    greeting = asyncio.create_task(greet())
+    print("main continues")
+    await greeting
+    print("main ends")
+
+asyncio.run(main())
+```
+```text python
+main continues
+queued task
+greet starts
+greet resumes
+main ends
+```
+```js
+async function greet() {
+  console.log("greet starts");
+  await null;
+  console.log("greet resumes");
+}
+
+setTimeout(() => console.log("queued task"), 0);
+const greeting = greet();
+console.log("main continues");
+await greeting;
+console.log("main ends");
+```
+```text js
+greet starts
+main continues
+greet resumes
+main ends
+queued task
+```
+</CodeTabs>
+
+There are two differences:
+
+- **When an async function starts.** In JavaScript, calling one runs it right away, up to its first `await`. In Python, calling one runs nothing. It starts when you `await` it, or soon after you pass it to `create_task` or `gather`.
+- **How many queues there are.** Python's loop has one queue and runs it in order. JavaScript has a separate queue for promises, the **microtask** queue, and empties it before taking the next task. So everything waiting on a finished promise runs before a timer, even one with a delay of 0.
+
+To predict a JavaScript program's output, work through it in this order:
+
+1. All the code that's running now, to the end, including the first part of any async functions it calls.
+2. Every microtask, including ones added along the way.
+3. The next task, such as a timer or a click. Then back to step 2.
+
+The browser can only redraw before step 3, once the microtasks are done. That's the key to fixing the export button from the start of the lesson. Awaiting a promise that's already finished wouldn't help, because the rest of the handler would run as a microtask, before any redraw. Awaiting a timer ends the task and gives the browser a chance to draw:
+
+```html
+<script>
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  async function exportReport() {
+    status.textContent = "Exporting...";
+    await pause();
+    for (const section of sections) {
+      buildSection(section);
+      await pause();
+    }
+    status.textContent = "Done";
+  }
+</script>
+```
+
+The work takes as long as before, but now it's split into short tasks, so clicks and redraws fit in between.
+
+Apart from cases like this, don't write code that depends on these details. If one step has to come after another, `await` it.
+
+## Check your understanding
+
+<Quiz title="Async and the event loop">
+  <Question id="async-computing">
+    A click handler sorts a huge list and freezes the page for two seconds. You mark the handler `async`. What happens?
+    <Option>The page stays responsive while the list is sorted</Option>
+    <Option correct>The page still freezes for two seconds</Option>
+    <Option>The sort is skipped unless you `await` it</Option>
+    <Explanation>Sorting is computing, so it needs the thread the whole time. `async` only helps with waiting. Split the work into short tasks or move it to a Web Worker.</Explanation>
+  </Question>
+
+  <Question id="total-time">
+    A page loads a user (1 second), then that user's posts (2 seconds) and messages (2 seconds). Posts and messages both need the user's id. What's the shortest it can take?
+    <Option>2 seconds</Option>
+    <Option correct>3 seconds</Option>
+    <Option>5 seconds</Option>
+    <Explanation>The user has to come first, which takes 1 second. The posts and messages don't depend on each other, so they can load at the same time and take 2 seconds together.</Explanation>
+  </Question>
+
+  <Question id="promise-before-timer">
+    A JavaScript program sets a timer with a delay of 0, adds a `.then` callback to a promise that's already fulfilled, and then logs "end". What runs first, second and third?
+    <Option>The timer, the `.then` callback, "end"</Option>
+    <Option>"end", the timer, the `.then` callback</Option>
+    <Option correct>"end", the `.then` callback, the timer</Option>
+    <Explanation>The running code always finishes first. Then the microtask queue is emptied, which includes `.then` callbacks, and only then does the loop take the next task, the timer.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="load-dashboard">
+
+Write an async function, `load_dashboard(load)` (`loadDashboard(load)` in JavaScript), that loads the data for a dashboard as quickly as it can.
+
+You're given `load`, an async function that takes the name of what to load and, for some names, a user's id:
+
+- `load("user")` gives you the user, with an `id`.
+- `load("posts", user_id)` and `load("alerts", user_id)` give you lists. Both need the id, but not each other.
+
+Return a dictionary (an object in JavaScript) with the keys `user`, `posts` and `alerts`.
+
+Load each part only once. Alerts are optional: if loading them fails, use an empty list. If the user or the posts fail to load, let the error reach the caller.
+
+```python starter
+import asyncio
+
+async def load_dashboard(load):
+    pass
+
+async def slow_load(name, user_id=None):
+    print("start", name)
+    await asyncio.sleep(0.2)
+    print("end", name)
+    if name == "user":
+        return {"id": 7, "name": "Ada"}
+    return [f"{name} for {user_id}"]
+
+print(asyncio.run(load_dashboard(slow_load)))
+```
+```python test returns all three parts
+import asyncio
+async def load(name, user_id=None):
+    await asyncio.sleep(0)
+    return {"id": 7, "name": "Ada"} if name == "user" else [name, user_id]
+assert_equal(asyncio.run(load_dashboard(load)), {"user": {"id": 7, "name": "Ada"}, "posts": ["posts", 7], "alerts": ["alerts", 7]})
+```
+```python test loads the user first
+import asyncio
+log = []
+async def load(name, user_id=None):
+    log.append("start " + name)
+    await asyncio.sleep(0.01)
+    log.append("end " + name)
+    return {"id": 3} if name == "user" else []
+asyncio.run(load_dashboard(load))
+assert_equal(log[:2], ["start user", "end user"])
+```
+```python test loads the posts and alerts at the same time
+import asyncio
+log = []
+async def load(name, user_id=None):
+    log.append("start " + name)
+    await asyncio.sleep(0.01)
+    log.append("end " + name)
+    return {"id": 3} if name == "user" else []
+asyncio.run(load_dashboard(load))
+assert_equal(sorted(log[2:4]), ["start alerts", "start posts"])
+```
+```python test loads each part once
+import asyncio
+names = []
+async def load(name, user_id=None):
+    names.append(name)
+    await asyncio.sleep(0)
+    return {"id": 3} if name == "user" else []
+asyncio.run(load_dashboard(load))
+assert_equal(sorted(names), ["alerts", "posts", "user"])
+```
+```python test uses an empty list when the alerts fail quickly
+import asyncio
+async def load(name, user_id=None):
+    if name == "alerts":
+        raise ValueError("alerts are down")
+    await asyncio.sleep(0.02)
+    return {"id": 3} if name == "user" else ["a post"]
+assert_equal(asyncio.run(load_dashboard(load)), {"user": {"id": 3}, "posts": ["a post"], "alerts": []})
+```
+```python test uses an empty list when the alerts fail slowly
+import asyncio
+names = []
+async def load(name, user_id=None):
+    names.append(name)
+    await asyncio.sleep(0.02 if name == "alerts" else 0)
+    if name == "alerts":
+        raise ValueError("alerts are down")
+    return {"id": 3} if name == "user" else ["a post"]
+assert_equal(asyncio.run(load_dashboard(load)), {"user": {"id": 3}, "posts": ["a post"], "alerts": []})
+assert_equal(sorted(names), ["alerts", "posts", "user"])
+```
+```python test passes on an error from the posts
+import asyncio
+async def load(name, user_id=None):
+    await asyncio.sleep(0)
+    if name == "posts":
+        raise ValueError("posts are down")
+    return {"id": 3} if name == "user" else []
+message = None
+try:
+    asyncio.run(load_dashboard(load))
+except Exception as error:
+    while isinstance(error, ExceptionGroup):
+        error = error.exceptions[0]
+    message = str(error)
+assert_equal(message, "posts are down")
+```
+```python test passes on an error from the user
+import asyncio
+async def load(name, user_id=None):
+    await asyncio.sleep(0)
+    if name == "user":
+        raise ValueError("no user")
+    return []
+message = None
+try:
+    asyncio.run(load_dashboard(load))
+except ValueError as error:
+    message = str(error)
+assert_equal(message, "no user")
+```
+```js starter
+async function loadDashboard(load) {
+}
+
+async function slowLoad(name, userId) {
+  console.log("start", name);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  console.log("end", name);
+  if (name === "user") {
+    return { id: 7, name: "Ada" };
+  }
+  return [`${name} for ${userId}`];
+}
+
+console.log(await loadDashboard(slowLoad));
+```
+```js test returns all three parts
+const load = async (name, userId) => (name === "user" ? { id: 7, name: "Ada" } : [name, userId]);
+assertEqual(await loadDashboard(load), { user: { id: 7, name: "Ada" }, posts: ["posts", 7], alerts: ["alerts", 7] });
+```
+```js test loads the user first
+const log = [];
+const load = async (name) => {
+  log.push("start " + name);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  log.push("end " + name);
+  return name === "user" ? { id: 3 } : [];
+};
+await loadDashboard(load);
+assertEqual(log.slice(0, 2), ["start user", "end user"]);
+```
+```js test loads the posts and alerts at the same time
+const log = [];
+const load = async (name) => {
+  log.push("start " + name);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  log.push("end " + name);
+  return name === "user" ? { id: 3 } : [];
+};
+await loadDashboard(load);
+assertEqual(log.slice(2, 4).sort(), ["start alerts", "start posts"]);
+```
+```js test loads each part once
+const names = [];
+const load = async (name) => {
+  names.push(name);
+  return name === "user" ? { id: 3 } : [];
+};
+await loadDashboard(load);
+assertEqual(names.sort(), ["alerts", "posts", "user"]);
+```
+```js test uses an empty list when the alerts fail quickly
+const load = async (name) => {
+  if (name === "alerts") throw new Error("alerts are down");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return name === "user" ? { id: 3 } : ["a post"];
+};
+assertEqual(await loadDashboard(load), { user: { id: 3 }, posts: ["a post"], alerts: [] });
+```
+```js test uses an empty list when the alerts fail slowly
+const names = [];
+const load = async (name) => {
+  names.push(name);
+  await new Promise((resolve) => setTimeout(resolve, name === "alerts" ? 20 : 0));
+  if (name === "alerts") throw new Error("alerts are down");
+  return name === "user" ? { id: 3 } : ["a post"];
+};
+assertEqual(await loadDashboard(load), { user: { id: 3 }, posts: ["a post"], alerts: [] });
+assertEqual(names.sort(), ["alerts", "posts", "user"]);
+```
+```js test passes on an error from the posts
+const load = async (name) => {
+  if (name === "posts") throw new Error("posts are down");
+  if (name === "alerts") await new Promise((resolve) => setTimeout(resolve, 10));
+  return name === "user" ? { id: 3 } : [];
+};
+let message = null;
+try {
+  await loadDashboard(load);
+} catch (error) {
+  message = error.message;
+}
+assertEqual(message, "posts are down");
+```
+```js test passes on an error from the user
+const load = async (name) => {
+  if (name === "user") throw new Error("no user");
+  return [];
+};
+let message = null;
+try {
+  await loadDashboard(load);
+} catch (error) {
+  message = error.message;
+}
+assertEqual(message, "no user");
+```
+
+<Hint>`await` the user on its own first. Then load the other two with one `await asyncio.gather(...)`, or `await Promise.all([...])` in JavaScript.</Hint>
+
+<Hint>Write a small async function that loads only the alerts, with a `try` around its `await`, and returns an empty list if that fails. Then use it in place of `load("alerts", ...)`.</Hint>
+
+<Hint>Don't put the `try` around the whole `gather` or `Promise.all`. It would catch errors from the posts too, and you'd lose the posts when only the alerts failed.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- One thread runs your code, handles clicks and updates the page, one task at a time. A long task freezes everything.
+- The event loop takes a task from the queue, runs it to the end, then takes the next one.
+- `async` helps with waiting, not computing. Split up long computations or move them off the thread.
+- `await` pauses the function it's in, not the thread, so other things can change while it waits.
+- Await dependent steps one after another. Start independent ones together with `Promise.all` or `asyncio.gather`.
+- In JavaScript, the running code finishes first, then promises, then timers. Python's `asyncio` runs one queue in order.
