@@ -1,0 +1,393 @@
+[The stack and the heap](/learn/cs-for-working-devs/memory/the-stack-and-the-heap) showed that variables don't hold lists and objects: they hold references to them, on the heap. This lesson follows that through: what assigning and passing a reference does, how to make a real copy when you need one, the bugs that come from sharing by accident, and how the garbage collector decides what to free, along with the ways memory leaks anyway.
+
+## Variables hold references
+
+Assigning a list to a second variable doesn't copy it. Both variables now refer to the same list, so a change made through one shows up through the other:
+
+<CodeTabs>
+```python
+cart = ["apple", "bread"]
+saved = cart
+saved.append("milk")
+print(cart)
+
+print(saved is cart)
+print(saved == ["apple", "bread", "milk"])
+```
+```text python
+['apple', 'bread', 'milk']
+True
+True
+```
+```js
+const cart = ["apple", "bread"];
+const saved = cart;
+saved.push("milk");
+console.log(cart);
+
+console.log(saved === cart);
+console.log(saved === ["apple", "bread", "milk"]);
+```
+```text js
+["apple", "bread", "milk"]
+true
+false
+```
+</CodeTabs>
+
+```text
+  cart  ──┐
+          ├──▶ ["apple", "bread", "milk"]
+  saved ──┘
+```
+
+That's **aliasing**: two names for one object. The last two lines ask two different questions about two values:
+
+- **Identity:** are they the same object? Python asks with `is`. JavaScript's `===` asks this for objects and arrays.
+- **Equality:** do they have the same contents? Python's `==` compares lists and dicts by contents. JavaScript has no built-in way: `===` and `==` both compare objects by identity, so two separate arrays with the same items are never equal.
+
+Numbers, strings, booleans, and `None` (`null` in JavaScript) are **immutable**: no operation changes them in place, so sharing one is harmless. `name = name + "!"` doesn't change the string, it makes a new one and points `name` at it. Aliasing only bites with **mutable** values, the lists, dicts and objects that methods like `append` and `push` change.
+
+### Passing to a function
+
+Calling a function assigns each argument to a parameter, so the function gets a reference to the caller's object, not a copy:
+
+<CodeTabs>
+```python
+def add_discount(order):
+    order["discount"] = 10
+
+def replace_order(order):
+    order = {"total": 0}
+
+order = {"total": 50}
+add_discount(order)
+replace_order(order)
+print(order)
+```
+```text python
+{'total': 50, 'discount': 10}
+```
+```js
+function addDiscount(order) {
+  order.discount = 10;
+}
+
+function replaceOrder(order) {
+  order = { total: 0 };
+}
+
+const order = { total: 50 };
+addDiscount(order);
+replaceOrder(order);
+console.log(order);
+```
+```text js
+{ total: 50, discount: 10 }
+```
+</CodeTabs>
+
+Changing the object changes it for the caller, but assigning to the parameter only points the function's own variable somewhere else. Python and JavaScript both work this way, sometimes called **call by sharing**. That's why the frameworks lessons asked you to treat props as read-only, and why sorting a list from the state in place, in [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state), changed the state.
+
+## Shallow and deep copies
+
+To change data without affecting anyone else, copy it. How deep the copy goes matters once the data is nested.
+
+A **shallow copy** makes a new outer list or object, but fills it with the same references the original had. In Python that's `items.copy()`, `dict(settings)` or `copy.copy(value)`. In JavaScript it's `[...items]` or `{ ...settings }`.
+
+A **deep copy** copies everything inside, all the way down. In Python, `copy.deepcopy(value)`. In JavaScript, `structuredClone(value)`.
+
+<CodeTabs>
+```python
+import copy
+
+settings = {"theme": "dark", "shortcuts": ["ctrl+s", "ctrl+z"]}
+
+shallow = dict(settings)
+deep = copy.deepcopy(settings)
+
+shallow["theme"] = "light"
+shallow["shortcuts"].append("ctrl+p")
+deep["shortcuts"].append("ctrl+f")
+
+print(settings)
+print(shallow["shortcuts"] is settings["shortcuts"])
+print(deep["shortcuts"] is settings["shortcuts"])
+```
+```text python
+{'theme': 'dark', 'shortcuts': ['ctrl+s', 'ctrl+z', 'ctrl+p']}
+True
+False
+```
+```js
+const settings = { theme: "dark", shortcuts: ["ctrl+s", "ctrl+z"] };
+
+const shallow = { ...settings };
+const deep = structuredClone(settings);
+
+shallow.theme = "light";
+shallow.shortcuts.push("ctrl+p");
+deep.shortcuts.push("ctrl+f");
+
+console.log(settings);
+console.log(shallow.shortcuts === settings.shortcuts);
+console.log(deep.shortcuts === settings.shortcuts);
+```
+```text js
+{ theme: "dark", shortcuts: ["ctrl+s", "ctrl+z", "ctrl+p"] }
+true
+false
+```
+</CodeTabs>
+
+Changing `theme` on the shallow copy didn't touch the original: the outer object is new. But `shortcuts` is the same list in both, so `ctrl+p` turned up in the original too. The deep copy has a list of its own.
+
+Shallow copies are usually what you want, and they're cheap: O(n) in the size of the outer list or object, however much is nested inside. Deep copies cost time proportional to everything inside, and they have limits:
+
+- `structuredClone` can't copy functions, and throws a `DataCloneError` if it meets one. Instances of your own classes come back as plain objects, without their methods. (Built-in types like `Date` and `Map` keep their type.)
+- `copy.deepcopy` handles almost anything, including objects that refer to each other in a loop, but it's slow on large data.
+
+Often the better fix is not to copy at all, but to stop changing things in place: build a new list or object with the change, as React's state updates did in [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity).
+
+## Accidental sharing
+
+Most aliasing bugs come from a reference being shared somewhere you didn't expect. A classic one is building a grid by repeating a row:
+
+<CodeTabs>
+```python
+grid = [[0] * 3] * 3
+grid[0][0] = 1
+print(grid)
+
+grid = [[0] * 3 for _ in range(3)]
+grid[0][0] = 1
+print(grid)
+```
+```js
+let grid = new Array(3).fill(new Array(3).fill(0));
+grid[0][0] = 1;
+console.log(grid);
+
+grid = Array.from({ length: 3 }, () => new Array(3).fill(0));
+grid[0][0] = 1;
+console.log(grid);
+```
+</CodeTabs>
+
+```text
+[[1, 0, 0], [1, 0, 0], [1, 0, 0]]
+[[1, 0, 0], [0, 0, 0], [0, 0, 0]]
+```
+
+The first version makes one row and puts three references to it in the grid, so setting one cell sets it in every row. The second makes a new row each time round.
+
+Python has a second classic of its own: a **mutable default argument**. A default value is evaluated once, when the function is defined, so every call that uses the default shares one list:
+
+<CodeTabs>
+```python
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+
+print(add_tag("urgent"))
+print(add_tag("bug"))
+```
+```text python
+['urgent']
+['urgent', 'bug']
+```
+```js
+function addTag(tag, tags = []) {
+  tags.push(tag);
+  return tags;
+}
+
+console.log(addTag("urgent"));
+console.log(addTag("bug"));
+```
+```text js
+["urgent"]
+["bug"]
+```
+</CodeTabs>
+
+JavaScript evaluates a default each time it's used, so it doesn't have this bug. In Python, the usual fix is to default to `None` and make the list inside: `if tags is None: tags = []`.
+
+## Garbage collection
+
+In Python and JavaScript you never free memory yourself: the **garbage collector** frees heap objects the program can no longer reach. Reaching starts from the **roots**: the variables in every frame on the stack, global variables, and a few things the runtime itself holds. Anything a root refers to is reachable, and so is anything a reachable object refers to: a graph search, like the ones in [Breadth-first and depth-first search](/learn/cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search). Everything it doesn't reach is garbage.
+
+```text
+  roots                heap
+  ─────                ────
+  cart  ───────▶ [list] ───▶ {item}
+                                        unreachable:
+  order ───────▶ {dict} ───▶ [list]     {a} ◀──▶ {b}
+```
+
+Here `{a}` and `{b}` refer to each other, but nothing reachable refers to either, so both are garbage. That's why the right question is "can the program reach it?", not "does anything refer to it?".
+
+The two runtimes do this differently:
+
+- **CPython** mainly uses **reference counting**: each object counts the references to it, and is freed the moment its count drops to 0. That frees most objects immediately. Reference counts can't free cycles like `{a}` and `{b}`, since each still has a reference, so a **cycle collector** also runs from time to time to find unreachable groups.
+- **V8** uses a **tracing** collector: from time to time, it walks the graph from the roots, marks everything it reaches, and frees the rest. Most objects die young, so it checks new objects often and cheaply, and older ones less often.
+
+Either way, collecting takes work, and some of it pauses your program.
+
+## Memory leaks
+
+A garbage collector frees what's unreachable. It can't free what's still reachable but that you'll never use again. That's a **memory leak** in a garbage-collected language: something keeps a reference you forgot about, and memory use climbs until the process slows down or crashes. The common causes:
+
+- **Caches that only grow.** `@functools.cache`, or a memo dict like the ones in [Memoization, and recursion vs. loops](/learn/cs-for-working-devs/recursion/memoization-and-recursion-vs-loops) keep every result forever. Keyed by something unbounded, like user ids or request URLs, it grows without limit. Cap its size, for example with Python's `functools.lru_cache(maxsize=1000)`, which drops the least recently used entries.
+- **Forgotten event listeners.** `addEventListener` keeps a reference to your handler, and the handler keeps references to whatever it uses. If a component adds a listener to `window` or `document` when it appears and never removes it, the handler, and everything it uses, stays reachable after the component is gone.
+- **Timers that never stop.** A `setInterval` callback stays reachable until `clearInterval` is called, along with everything it uses.
+- **Closures holding more than they need.** A closure keeps its captured variables alive, as [The stack and the heap](/learn/cs-for-working-devs/memory/the-stack-and-the-heap) showed. A small callback that captures a variable holding a huge response keeps the whole response alive.
+
+All four come down to something long-lived (a global, a module-level cache, the page's event system, a timer) holding a reference to something short-lived. The fix is to drop the reference when you're done. Frameworks give you a place for this, like the cleanup function returned from a React effect.
+
+## Check your understanding
+
+<Quiz title="References, copies, and garbage collection">
+  <Question id="shallow-copy">
+    You make a shallow copy of a dict (an object in JavaScript) whose `tags` value is a list, then append to the copy's `tags`. What happens to the original?
+    <Option>Nothing: the copy is independent</Option>
+    <Option correct>Its `tags` gets the new item too, because both share the same list</Option>
+    <Option>It raises an error, because the original is now read-only</Option>
+    <Explanation>A shallow copy makes a new outer dict but fills it with the same references, so nested lists are shared. Use a deep copy, or replace the list instead of changing it, to keep them apart.</Explanation>
+  </Question>
+
+  <Question id="reassign-parameter">
+    A function assigns a new list to its parameter, `items = []`. What happens to the caller's list?
+    <Option>It's emptied</Option>
+    <Option correct>Nothing: only the function's variable now refers to a different list</Option>
+    <Option>It's freed by the garbage collector</Option>
+    <Explanation>Assignment points a variable at a different object. It doesn't change the object the variable used to refer to, and the caller still refers to it, so it's not garbage either.</Explanation>
+  </Question>
+
+  <Question id="cycle-collected">
+    Two objects refer to each other, but no variable or reachable object refers to either. Will the garbage collector free them?
+    <Option correct>Yes: they aren't reachable from any root</Option>
+    <Option>No: each one still has a reference to it, so they live forever</Option>
+    <Option>Only if one of them is set to `None` (`null` in JavaScript) first</Option>
+    <Explanation>Garbage collectors free what can't be reached from the roots. V8's tracing collector never reaches them. CPython's reference counts can't free a cycle, but its cycle collector finds and frees it.</Explanation>
+  </Question>
+
+  <Question id="leak">
+    A page's memory use keeps climbing as users open and close a panel. Which is the most likely cause?
+    <Option>The panel uses too many local variables</Option>
+    <Option correct>Each time it opens, the panel adds a listener to `window` and never removes it</Option>
+    <Option>The garbage collector is turned off</Option>
+    <Explanation>`window` lives as long as the page, and it keeps every listener reachable, along with everything those listeners use. Removing the listener when the panel closes lets the collector free it.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="deep-copy">
+
+Write two functions for nested data made of dicts (objects in JavaScript), lists (arrays), and plain values like numbers, strings and `None` (`null`):
+
+- `deep_copy(value)` (`deepCopy` in JavaScript) returns a deep copy, without using `copy.deepcopy` or `structuredClone`: every dict and list in the result must be new, and plain values can be reused, since they're immutable.
+- `shares_anything(a, b)` (`sharesAnything` in JavaScript) returns whether any dict or list inside `a`, including `a` itself, is the very same object as any dict or list inside `b`, including `b` itself.
+
+```python starter
+def deep_copy(value):
+    pass
+
+def shares_anything(a, b):
+    pass
+```
+```python test copies plain values
+assert_equal(deep_copy(5), 5)
+assert_equal(deep_copy("hi"), "hi")
+assert_equal(deep_copy(None), None)
+```
+```python test makes an equal copy with nothing shared
+original = {"name": "Ada", "tags": ["admin", "dev"], "prefs": {"theme": "dark", "sizes": [12, 14]}}
+copied = deep_copy(original)
+assert_equal(copied, original)
+assert copied is not original, "the outer dict should be new"
+assert copied["tags"] is not original["tags"], "nested lists should be new"
+assert copied["prefs"] is not original["prefs"], "nested dicts should be new"
+assert copied["prefs"]["sizes"] is not original["prefs"]["sizes"], "deeply nested lists should be new"
+```
+```python test copies nested lists
+rows = [{"id": 1}, {"id": 2}]
+copied = deep_copy(rows)
+assert_equal(copied, rows)
+assert copied[0] is not rows[0], "dicts inside lists should be new"
+grid = [[1, 2], [3]]
+copied = deep_copy(grid)
+assert_equal(copied, grid)
+assert copied[0] is not grid[0], "lists inside lists should be new"
+```
+```python test detects shared objects
+settings = {"theme": "dark", "shortcuts": ["ctrl+s"]}
+assert_equal(shares_anything(settings, settings), True)
+assert_equal(shares_anything(settings, dict(settings)), True)
+assert_equal(shares_anything({"a": [1]}, {"a": [1]}), False)
+inner = [1, 2]
+assert_equal(shares_anything([[0], {"x": inner}], {"y": [[inner]]}), True)
+assert_equal(shares_anything(5, 5), False)
+flat = [1, 2]
+assert_equal(shares_anything(flat, flat), True)
+assert_equal(shares_anything([flat], flat), True)
+```
+```js starter
+function deepCopy(value) {
+}
+
+function sharesAnything(a, b) {
+}
+```
+```js test copies plain values
+assertEqual(deepCopy(5), 5);
+assertEqual(deepCopy("hi"), "hi");
+assertEqual(deepCopy(null), null);
+```
+```js test makes an equal copy with nothing shared
+const original = { name: "Ada", tags: ["admin", "dev"], prefs: { theme: "dark", sizes: [12, 14] } };
+const copied = deepCopy(original);
+assertEqual(copied, original);
+assert(copied !== original, "the outer object should be new");
+assert(copied.tags !== original.tags, "nested arrays should be new");
+assert(copied.prefs !== original.prefs, "nested objects should be new");
+assert(copied.prefs.sizes !== original.prefs.sizes, "deeply nested arrays should be new");
+```
+```js test copies nested lists
+const rows = [{ id: 1 }, { id: 2 }];
+const copied = deepCopy(rows);
+assertEqual(copied, rows);
+assert(copied[0] !== rows[0], "objects inside arrays should be new");
+const grid = [[1, 2], [3]];
+const copiedGrid = deepCopy(grid);
+assertEqual(copiedGrid, grid);
+assert(copiedGrid[0] !== grid[0], "arrays inside arrays should be new");
+```
+```js test detects shared objects
+const settings = { theme: "dark", shortcuts: ["ctrl+s"] };
+assertEqual(sharesAnything(settings, settings), true);
+assertEqual(sharesAnything(settings, { ...settings }), true);
+assertEqual(sharesAnything({ a: [1] }, { a: [1] }), false);
+const inner = [1, 2];
+assertEqual(sharesAnything([[0], { x: inner }], { y: [[inner]] }), true);
+assertEqual(sharesAnything(5, 5), false);
+const flat = [1, 2];
+assertEqual(sharesAnything(flat, flat), true);
+assertEqual(sharesAnything([flat], flat), true);
+```
+
+<Hint>`deep_copy` is recursive. A list's copy is a new list of the copies of its items. A dict's copy is a new dict with the same keys and the copies of its values. Anything else is returned as it is.</Hint>
+
+<Hint>For `shares_anything`, collect every dict and list inside `a` by walking it, and put them in a set by identity: in Python, a set of `id(obj)`, and in JavaScript, a `Set` of the objects themselves, which compares by identity. Then walk `b` and check each dict and list against it.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- Variables hold references. Assigning or passing a list, dict or object shares it, so a change made through one name shows up through all of them. Immutable values like numbers and strings are safe to share.
+- Identity asks whether two values are the same object (`is`, or `===` for objects). Equality asks whether they have the same contents (Python's `==`; JavaScript has no built-in deep equality).
+- A shallow copy makes a new outer container that shares everything nested. A deep copy (`copy.deepcopy`, `structuredClone`) copies all the way down, at a higher cost.
+- Watch for hidden sharing: repeated rows in a grid, Python's mutable default arguments, and changing data you were given.
+- Garbage collectors free what the program can't reach from its roots, cycles included. CPython counts references and also collects cycles. V8 traces from the roots.
+- Leaks happen when something long-lived keeps a reference you no longer need: growing caches, forgotten listeners, running timers, and closures that capture too much.

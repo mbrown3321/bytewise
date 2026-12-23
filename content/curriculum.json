@@ -445,6 +445,13 @@
               "summary": "See what the call stack and the heap each hold, why the stack is fast but small, and how Python and JavaScript decide where values live.",
               "minutes": 14,
               "file": "cs-for-working-devs/memory/the-stack-and-the-heap.mdx"
+            },
+            {
+              "slug": "references-copies-and-garbage-collection",
+              "title": "References, copies, and garbage collection",
+              "summary": "See how references cause shared changes, make shallow and deep copies, and learn how garbage collectors work and why memory still leaks.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/memory/references-copies-and-garbage-collection.mdx"
             }
           ]
         }
