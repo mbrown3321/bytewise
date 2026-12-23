@@ -1,0 +1,399 @@
+[Graphs and how to represent them](/learn/cs-for-working-devs/trees-and-graphs/graphs-and-how-to-represent-them) showed how to store a graph. Most things you do with one start by **traversing** it: visiting every node you can reach from a starting point. There are two basic orders to do that in, breadth-first and depth-first, and between them they find shortest routes, walk file trees, and work out what order to build things in.
+
+## Two ways to explore
+
+Take this graph, stored as an adjacency list, and start from A:
+
+```text
+      A
+     / \
+    B   C
+   / \   \
+  D   E───F
+```
+
+**Breadth-first search** (BFS) explores in rings: first A, then everything one edge away (B and C), then everything two edges away (D, E and F).
+
+**Depth-first search** (DFS) follows one path as far as it can go before backing up: A, then B, then D. D is a dead end, so it backs up to B and tries E, then F, then C.
+
+The two differ by one choice: which node to visit next. BFS uses a **queue**, so the node waiting longest goes next. DFS uses a **stack**, so the node added most recently goes next. The rest is nearly the same:
+
+<CodeTabs>
+```python
+from collections import deque
+
+graph = {
+    "A": ["B", "C"],
+    "B": ["A", "D", "E"],
+    "C": ["A", "F"],
+    "D": ["B"],
+    "E": ["B", "F"],
+    "F": ["C", "E"],
+}
+
+def bfs(graph, start):
+    order = []
+    visited = {start}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        order.append(node)
+        for neighbor in graph[node]:
+            if neighbor not in visited:
+                visited.add(neighbor)
+                queue.append(neighbor)
+    return order
+
+def dfs(graph, start):
+    order = []
+    visited = set()
+    stack = [start]
+    while stack:
+        node = stack.pop()
+        if node in visited:
+            continue
+        visited.add(node)
+        order.append(node)
+        for neighbor in reversed(graph[node]):
+            if neighbor not in visited:
+                stack.append(neighbor)
+    return order
+
+print("BFS:", bfs(graph, "A"))
+print("DFS:", dfs(graph, "A"))
+```
+```text python
+BFS: ['A', 'B', 'C', 'D', 'E', 'F']
+DFS: ['A', 'B', 'D', 'E', 'F', 'C']
+```
+```js
+const graph = new Map(Object.entries({
+  A: ["B", "C"],
+  B: ["A", "D", "E"],
+  C: ["A", "F"],
+  D: ["B"],
+  E: ["B", "F"],
+  F: ["C", "E"],
+}));
+
+function bfs(graph, start) {
+  const order = [];
+  const visited = new Set([start]);
+  const queue = [start];
+  let head = 0;
+  while (head < queue.length) {
+    const node = queue[head++];
+    order.push(node);
+    for (const neighbor of graph.get(node)) {
+      if (!visited.has(neighbor)) {
+        visited.add(neighbor);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return order;
+}
+
+function dfs(graph, start) {
+  const order = [];
+  const visited = new Set();
+  const stack = [start];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (visited.has(node)) {
+      continue;
+    }
+    visited.add(node);
+    order.push(node);
+    for (const neighbor of [...graph.get(node)].reverse()) {
+      if (!visited.has(neighbor)) {
+        stack.push(neighbor);
+      }
+    }
+  }
+  return order;
+}
+
+console.log("BFS:", bfs(graph, "A"));
+console.log("DFS:", dfs(graph, "A"));
+```
+```text js
+BFS: ["A", "B", "C", "D", "E", "F"]
+DFS: ["A", "B", "D", "E", "F", "C"]
+```
+</CodeTabs>
+
+A few details are worth noticing:
+
+- **The queue.** Python's `deque` and JavaScript's front index are the fast queues from [Linked lists, stacks, and queues](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues). With `pop(0)` or `shift()`, BFS on a big graph would slow to O(n²).
+- **When a node counts as visited.** BFS marks a node when it joins the queue, so it never joins twice. DFS marks it when it comes off the stack, because a node can be pushed again by a later neighbor, and the later push is the one that keeps the search going deep.
+- **The reversal.** A stack pops the last thing pushed, so DFS pushes the neighbors in reverse to visit them in their listed order.
+
+DFS also has a natural recursive form: visit a node, then call the same function on each unvisited neighbor. That's the shape of the DOM walk in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels). It's shorter, but each level of depth is a function call, and call depth is limited: Python stops at about 1,000 by default, and JavaScript engines at a few thousand to tens of thousands, depending on the engine and the function. So a long chain of nodes needs the explicit stack.
+
+## Why you need a visited set
+
+The DOM walk didn't track visited nodes, because it only followed edges from parent to child, and a tree has no cycles: every node is reached exactly once, through its one parent. A graph can have cycles, and this one does: A, B, E, F, C and back to A. Without a visited set, the search would go round that loop forever, piling up nodes until it ran out of memory.
+
+The visited set is a hash set, so checking it is O(1) on average, as in [How hash maps work](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work).
+
+## What it costs
+
+Both searches visit each node at most once, and for each node they loop over its neighbors once. Over the whole search, that's every edge once in a directed graph, or twice in an undirected one, since each edge appears in both nodes' lists. So both cost **O(V + E)**: proportional to the size of the graph, which is as fast as anything that looks at the whole graph can be.
+
+That assumes an adjacency list. With an adjacency matrix, finding a node's neighbors means scanning its whole row, so the same search costs O(V²).
+
+## Shortest paths with BFS
+
+Because BFS explores in rings, it reaches every node by a route with the fewest possible edges. So in an unweighted graph, BFS finds shortest paths. "Degrees of separation" between two people, the fewest moves through a maze, and the fewest network hops are all this.
+
+To get the path itself, not just the distance, record where each node was first reached from. When the search reaches the goal, follow those records back to the start:
+
+<CodeTabs>
+```python
+from collections import deque
+
+graph = {
+    "A": ["B", "C"],
+    "B": ["A", "D", "E"],
+    "C": ["A", "F"],
+    "D": ["B"],
+    "E": ["B", "F"],
+    "F": ["C", "E"],
+    "G": [],
+}
+
+def shortest_path(graph, start, goal):
+    came_from = {start: None}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        if node == goal:
+            path = []
+            while node is not None:
+                path.append(node)
+                node = came_from[node]
+            return path[::-1]
+        for neighbor in graph[node]:
+            if neighbor not in came_from:
+                came_from[neighbor] = node
+                queue.append(neighbor)
+    return None
+
+print(shortest_path(graph, "A", "F"))
+print(shortest_path(graph, "D", "F"))
+print(shortest_path(graph, "A", "G"))
+```
+```text python
+['A', 'C', 'F']
+['D', 'B', 'E', 'F']
+None
+```
+```js
+const graph = new Map(Object.entries({
+  A: ["B", "C"],
+  B: ["A", "D", "E"],
+  C: ["A", "F"],
+  D: ["B"],
+  E: ["B", "F"],
+  F: ["C", "E"],
+  G: [],
+}));
+
+function shortestPath(graph, start, goal) {
+  const cameFrom = new Map([[start, null]]);
+  const queue = [start];
+  let head = 0;
+  while (head < queue.length) {
+    let node = queue[head++];
+    if (node === goal) {
+      const path = [];
+      while (node !== null) {
+        path.push(node);
+        node = cameFrom.get(node);
+      }
+      return path.reverse();
+    }
+    for (const neighbor of graph.get(node)) {
+      if (!cameFrom.has(neighbor)) {
+        cameFrom.set(neighbor, node);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return null;
+}
+
+console.log(shortestPath(graph, "A", "F"));
+console.log(shortestPath(graph, "D", "F"));
+console.log(shortestPath(graph, "A", "G"));
+```
+```text js
+["A", "C", "F"]
+["D", "B", "E", "F"]
+null
+```
+</CodeTabs>
+
+The `came_from` map (`cameFrom` in JavaScript) doubles as the visited set: a node is visited once it has an entry. G has no edges, so no path reaches it.
+
+DFS can't do this: it finds whichever path it happens to follow first, which can be far from the shortest. And BFS only counts edges: in a weighted graph, the route with the fewest edges isn't always the cheapest, so route planners use **Dijkstra's algorithm**, which is like BFS with the queue replaced by a priority queue that always hands out the closest unfinished node. Unlike BFS, a node is settled when it comes out of the queue, not when it goes in, because a cheaper route to it may turn up while it waits.
+
+## Walking a file tree with DFS
+
+A folder tree needs no visited set, and DFS suits it: it finishes one folder, subfolders included, before moving on, so it only has to remember the path down to where it is, plus the folders still waiting at each level of it. That's how Python's `os.walk` and `find` on the command line work.
+
+There's one catch: symbolic links can make a folder appear inside itself, which turns the tree into a graph with a cycle. That's why these tools don't follow symlinks to folders by default.
+
+## Topological sort
+
+In the last lesson, a dependency graph had an edge from each thing to whatever depends on it, and the nodes nothing points to were the **starting points**, the ones that can go first. A **topological order** lists every node after everything it depends on, and it's what a build system, package manager or task runner needs.
+
+**Kahn's algorithm** builds one with a queue, much like BFS:
+
+1. Count each node's incoming edges: how many things it's still waiting for.
+2. Put every node with a count of 0, the starting points, in a queue.
+3. Take a node from the queue and add it to the order. It's done, so each node that depends on it is waiting for one fewer thing: subtract 1 from their counts, and queue any that reach 0.
+4. Repeat until the queue is empty.
+
+If the order ends up with every node, it's a valid build order. If some nodes never reached 0, they're waiting on each other: the graph has a cycle, and there's no valid order. That's how tools detect circular dependencies.
+
+It costs O(V + E), like BFS: each node is queued once, and each edge is followed once, when the node it comes from is done.
+
+There's a DFS version too: a node's place in the order is fixed when DFS finishes with it, after everything that depends on it, so reversing the finishing order gives a topological order. Kahn's algorithm is easier to follow, and it finds cycles for free.
+
+## Check your understanding
+
+<Quiz title="Breadth-first and depth-first search">
+  <Question id="queue-or-stack">
+    What's the one structural difference between BFS and DFS?
+    <Option correct>BFS takes the next node from a queue, and DFS from a stack</Option>
+    <Option>BFS needs a visited set, and DFS doesn't</Option>
+    <Option>BFS works on graphs, and DFS only on trees</Option>
+    <Explanation>A queue hands out the node that's waited longest, so the search spreads out in rings. A stack hands out the newest, so the search goes deep first. Both need a visited set on a graph with cycles.</Explanation>
+  </Question>
+
+  <Question id="bfs-shortest">
+    In an unweighted graph, why does BFS find a path with the fewest edges?
+    <Option>Because it tries every possible path and keeps the shortest</Option>
+    <Option correct>Because it reaches all nodes one edge away before any two edges away, and so on</Option>
+    <Option>Because it always follows the first neighbor in each list</Option>
+    <Explanation>BFS explores in rings of increasing distance, so the first time it reaches a node is by a shortest route. It never tries other paths.</Explanation>
+  </Question>
+
+  <Question id="traversal-cost">
+    With an adjacency list, what does a BFS or DFS of the whole graph cost?
+    <Option>O(V)</Option>
+    <Option correct>O(V + E)</Option>
+    <Option>O(V²)</Option>
+    <Explanation>Each node is visited once and each of its edges is looked at once, so the work is proportional to the number of nodes plus edges. With an adjacency matrix, listing neighbors scans a whole row, which makes it O(V²).</Explanation>
+  </Question>
+
+  <Question id="kahn-cycle">
+    Kahn's algorithm stops with some nodes left out of the order. What does that mean?
+    <Option>Those nodes have no edges</Option>
+    <Option correct>Those nodes are in or behind a cycle, so their count never reached 0</Option>
+    <Option>The queue was too small</Option>
+    <Explanation>A node is only added once everything it depends on is done. Nodes in a cycle each wait on another node in the cycle, so none of them ever gets there, and neither does anything that depends on them.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="build-order">
+
+Write `build_order(graph)` (`buildOrder` in JavaScript), which uses Kahn's algorithm to put a dependency graph in a valid order. The graph is an adjacency list like the ones from the last lesson's exercise: a dict (a `Map` in JavaScript) from each node to a list of the nodes that depend on it.
+
+- Return a list of every node, each after all the nodes it depends on.
+- Start the queue with the starting points in the graph's order, and add nodes to the queue in the order their counts reach 0.
+- If the graph has a cycle, return `None` (`null` in JavaScript).
+
+```python starter
+from collections import deque
+
+def build_order(graph):
+    pass
+```
+```python test orders a dependency graph
+graph = {
+    "app": [],
+    "lib": ["app"],
+    "utils": ["lib"],
+    "config": ["lib"],
+    "docs": [],
+}
+assert_equal(build_order(graph), ["utils", "config", "docs", "lib", "app"])
+```
+```python test orders a graph with shared dependencies
+graph = {
+    "deploy": [],
+    "test": ["deploy"],
+    "lint": ["deploy"],
+    "build": ["test", "lint"],
+    "install": ["build", "lint"],
+}
+assert_equal(build_order(graph), ["install", "build", "test", "lint", "deploy"])
+```
+```python test follows the order counts reach 0
+assert_equal(build_order({"a": ["c", "b"], "b": ["d"], "c": ["d"], "d": []}), ["a", "c", "b", "d"])
+assert_equal(build_order({"a": ["b", "d"], "b": ["c"], "c": ["d"], "d": []}), ["a", "b", "c", "d"])
+```
+```python test returns None only for a cycle
+assert_equal(build_order({"a": ["b"], "b": []}), ["a", "b"])
+assert_equal(build_order({"a": ["b"], "b": ["c"], "c": ["a"]}), None)
+assert_equal(build_order({"a": ["b"], "b": ["c"], "c": ["b"], "d": []}), None)
+```
+```python test handles an empty graph
+assert_equal(build_order({}), [])
+```
+```js starter
+function buildOrder(graph) {
+}
+```
+```js test orders a dependency graph
+const graph = new Map(Object.entries({
+  app: [],
+  lib: ["app"],
+  utils: ["lib"],
+  config: ["lib"],
+  docs: [],
+}));
+assertEqual(buildOrder(graph), ["utils", "config", "docs", "lib", "app"]);
+```
+```js test orders a graph with shared dependencies
+const graph = new Map(Object.entries({
+  deploy: [],
+  test: ["deploy"],
+  lint: ["deploy"],
+  build: ["test", "lint"],
+  install: ["build", "lint"],
+}));
+assertEqual(buildOrder(graph), ["install", "build", "test", "lint", "deploy"]);
+```
+```js test follows the order counts reach 0
+assertEqual(buildOrder(new Map(Object.entries({ a: ["c", "b"], b: ["d"], c: ["d"], d: [] }))), ["a", "c", "b", "d"]);
+assertEqual(buildOrder(new Map(Object.entries({ a: ["b", "d"], b: ["c"], c: ["d"], d: [] }))), ["a", "b", "c", "d"]);
+```
+```js test returns null only for a cycle
+assertEqual(buildOrder(new Map(Object.entries({ a: ["b"], b: [] }))), ["a", "b"]);
+assertEqual(buildOrder(new Map(Object.entries({ a: ["b"], b: ["c"], c: ["a"] }))), null);
+assertEqual(buildOrder(new Map(Object.entries({ a: ["b"], b: ["c"], c: ["b"], d: [] }))), null);
+```
+```js test handles an empty graph
+assertEqual(buildOrder(new Map()), []);
+```
+
+<Hint>Start every node's count at 0, then go through each node's list of dependents and add 1 to each dependent's count.</Hint>
+
+<Hint>After the queue empties, compare the length of the order with the number of nodes. If they differ, some nodes never became ready, so there's a cycle.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- BFS visits nodes in rings of distance using a queue. DFS goes as deep as it can first, using a stack or recursion.
+- On a graph with cycles, both need a visited set, or they loop forever. Walking a tree from parent to child doesn't, because each node has one parent.
+- Both cost O(V + E) with an adjacency list.
+- BFS finds shortest paths in unweighted graphs. Weighted graphs need Dijkstra's algorithm.
+- DFS suits walking a file tree, because it only needs to remember the path down to where it is and the folders waiting along it.
+- Kahn's algorithm gives a topological order in O(V + E), and finds cycles when some nodes never become ready.

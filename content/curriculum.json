@@ -396,6 +396,13 @@
               "summary": "Learn directed, weighted and acyclic graphs, see why dependencies form DAGs, and choose between adjacency lists and matrices.",
               "minutes": 14,
               "file": "cs-for-working-devs/trees-and-graphs/graphs-and-how-to-represent-them.mdx"
+            },
+            {
+              "slug": "breadth-first-and-depth-first-search",
+              "title": "Breadth-first and depth-first search",
+              "summary": "Explore graphs with a queue or a stack, find shortest paths with BFS, and put dependencies in build order with a topological sort.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/trees-and-graphs/breadth-first-and-depth-first-search.mdx"
             }
           ]
         }
