@@ -361,6 +361,13 @@
               "summary": "Describe what the page looks like instead of the steps to change it, keep side effects out of your views, and decide what belongs in the state.",
               "minutes": 15,
               "file": "cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state.mdx"
+            },
+            {
+              "slug": "components-and-one-way-data-flow",
+              "title": "Components and one-way data flow",
+              "summary": "Split a page into components, pass data down and changes up, choose which component owns the state, and see the same component in React, Vue and Angular.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/front-end-frameworks/components-and-one-way-data-flow.mdx"
             }
           ]
         },

@@ -1,0 +1,497 @@
+In [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state), one `view` function described the whole page. A real page is too big for one function, so you split it into **components**. Then the pieces have to work together: a click in one often changes what another one shows.
+
+React, Vue and Angular all solve this the same way. Data goes down the page, and requests to change it go up.
+
+## A component is a view with a name
+
+A component describes one part of the page. Like a view, it's a function of its input, and it can use other components. Together they form a tree:
+
+```text
+OrderPage
+├── Header
+├── Stepper      − 2 +
+└── Total        $30
+```
+
+`OrderPage` is the **parent** of the other three, and they're its **children**.
+
+The values a parent gives a child are called **props** in React and Vue, and **inputs** in Angular. They work like a function's arguments. `Total` gets the number of tickets and shows a price, without knowing where the number came from. That's what makes a component reusable, and easy to test on its own.
+
+## Props down, events up
+
+`Total` only shows something. `Stepper` also has buttons, so it needs a way to say that the number should change. It doesn't change the number itself, because the number belongs to its parent. Instead, the parent passes down a function to call. To keep the example short, `plus` and `minus` stand for the click handlers of the two buttons:
+
+<CodeTabs>
+```python
+def stepper(props):
+    count = props["count"]
+    on_change = props["on_change"]
+    return {
+        "minus": lambda: on_change(count - 1),
+        "text": str(count),
+        "plus": lambda: on_change(count + 1),
+    }
+
+def total(props):
+    return f"${props['count'] * props['price']}"
+
+state = {"tickets": 2}
+
+def set_tickets(count):
+    state["tickets"] = count
+
+def order_page():
+    count = state["tickets"]
+    return {
+        "stepper": stepper({"count": count, "on_change": set_tickets}),
+        "total": total({"count": count, "price": 15}),
+    }
+
+page = order_page()
+print(page["stepper"]["text"], page["total"])
+
+page["stepper"]["plus"]()  # someone clicks +
+page = order_page()
+print(page["stepper"]["text"], page["total"])
+```
+```js
+function stepper(props) {
+  const { count, onChange } = props;
+  return {
+    minus: () => onChange(count - 1),
+    text: String(count),
+    plus: () => onChange(count + 1),
+  };
+}
+
+function total(props) {
+  return `$${props.count * props.price}`;
+}
+
+const state = { tickets: 2 };
+
+function setTickets(count) {
+  state.tickets = count;
+}
+
+function orderPage() {
+  const count = state.tickets;
+  return {
+    stepper: stepper({ count, onChange: setTickets }),
+    total: total({ count, price: 15 }),
+  };
+}
+
+let page = orderPage();
+console.log(page.stepper.text, page.total);
+
+page.stepper.plus(); // someone clicks +
+page = orderPage();
+console.log(page.stepper.text, page.total);
+```
+</CodeTabs>
+
+```text
+2 $30
+3 $45
+```
+
+Follow the click. The button calls `on_change(3)` (`onChange(3)` in JavaScript). That runs the parent's `set_tickets`, which changes the state. The next time the page is described, the stepper and the total both get 3 as their count. That call is the **event** going up: the child reports what happened, and the parent decides what to do about it.
+
+The stepper never mentions tickets. The same component could change the number of guests or the size of the text, because the parent decides what the number means. The parent can also say no: to sell at most ten tickets per order, you change `set_tickets`, not the stepper.
+
+## Why the child doesn't change it
+
+It would be shorter if the stepper changed the number itself. But then any component that was given a value could change it. When the number is wrong, you'd have to check all of them.
+
+With **one-way data flow**, only the component that owns the state changes it. Everything below shows what it's given, or asks for a change. If the number is wrong, you look at its owner.
+
+The frameworks help you keep to this. In React, props are read-only. Vue warns you if you assign to a prop. In Angular, inputs made with `input()` are read-only inside the component.
+
+None of that fully protects you when the prop is a list or an object. As with the guest list in the last lesson, the child has the same list as the parent, not a copy. Adding an item to it changes the parent's data, often without a warning. Treat everything inside a prop as read-only too.
+
+Copying a prop into the child's own state doesn't help either. The copy keeps its first value, so when the parent's value changes, the child still shows the old one.
+
+## Which component should own the state?
+
+Put each piece of state in **the closest parent of every component that needs it**. Here's how that works for the number of tickets:
+
+1. **Which components use it?** `Stepper` shows and changes it. `Total` multiplies it by the price.
+2. **What is their closest shared parent?** `OrderPage`.
+3. **Put the state there.** Pass the number to both, and give `Stepper` a function to change it.
+
+Often you only find out later. You build a stepper that keeps its own count, and it works. Then the page needs a total, and `Total` has no way to see the count inside its sibling. Giving `Total` its own count would mean two copies to keep the same. The fix is to move the count up to the parent, which React calls **lifting state up**.
+
+Don't move everything to the top just in case, though. If only one component cares about something, such as whether its menu is open, keep it there. Fewer components have to know about it, and it goes away when the component does.
+
+Sometimes the shared parent is many levels up, and the components in between only pass a prop along. If that gets tedious, each framework has a way to hand a value to everything below a component: context in React, provide and inject in Vue, and services in Angular. They save typing, but they also make it harder to see where a value comes from, so try passing props first.
+
+## The same stepper in three frameworks
+
+Here are `Stepper` and `OrderPage` in each framework, without the header and with the total inside `OrderPage`. The syntax is different, but look for the same three things: state in the parent, a value going down and an event coming up. In Vue and Angular, `$event` is the value the child sent.
+
+**React**
+
+```jsx
+import { useState } from "react";
+
+function Stepper({ count, onChange }) {
+  return (
+    <div>
+      <button onClick={() => onChange(count - 1)}>-</button>
+      {count}
+      <button onClick={() => onChange(count + 1)}>+</button>
+    </div>
+  );
+}
+
+export function OrderPage() {
+  const [tickets, setTickets] = useState(2);
+  return (
+    <main>
+      <Stepper count={tickets} onChange={setTickets} />
+      <p>Total: {tickets * 15} dollars</p>
+    </main>
+  );
+}
+```
+
+**Vue**
+
+Each component has its own file:
+
+```vue
+<!-- Stepper.vue -->
+<script setup>
+defineProps(["count"]);
+const emit = defineEmits(["change"]);
+</script>
+
+<template>
+  <div>
+    <button @click="emit('change', count - 1)">-</button>
+    {{ count }}
+    <button @click="emit('change', count + 1)">+</button>
+  </div>
+</template>
+```
+
+```vue
+<!-- OrderPage.vue -->
+<script setup>
+import { ref } from "vue";
+import Stepper from "./Stepper.vue";
+
+const tickets = ref(2);
+</script>
+
+<template>
+  <main>
+    <Stepper :count="tickets" @change="tickets = $event" />
+    <p>Total: {{ tickets * 15 }} dollars</p>
+  </main>
+</template>
+```
+
+**Angular**
+
+```angular-ts
+import { Component, input, output, signal } from "@angular/core";
+
+@Component({
+  selector: "app-stepper",
+  template: `
+    <button (click)="changed.emit(count() - 1)">-</button>
+    {{ count() }}
+    <button (click)="changed.emit(count() + 1)">+</button>
+  `,
+})
+export class Stepper {
+  count = input.required<number>();
+  changed = output<number>();
+}
+
+@Component({
+  selector: "app-order-page",
+  imports: [Stepper],
+  template: `
+    <app-stepper [count]="tickets()" (changed)="tickets.set($event)" />
+    <p>Total: {{ tickets() * 15 }} dollars</p>
+  `,
+})
+export class OrderPage {
+  tickets = signal(2);
+}
+```
+
+All three keep the state in `OrderPage`, with `useState`, `ref` or `signal`. React passes both the value and the function as ordinary props. Vue and Angular have separate syntax for each direction: `:count` and `[count]` pass a value down, and `@change` and `(changed)` listen for an event coming up.
+
+To build something with one of them, start with its official guide: [React](https://react.dev/learn), [Vue](https://vuejs.org/guide/introduction.html) or [Angular](https://angular.dev/overview).
+
+## Two-way binding is a shorthand
+
+Passing a value down and listening for its change is so common, especially for form fields, that Vue and Angular have a short way to write both at once. It's called **two-way binding**. On a component in Vue, it looks like this:
+
+```html
+<!-- Short -->
+<Stepper v-model="tickets" />
+
+<!-- Long -->
+<Stepper
+  :modelValue="tickets"
+  @update:modelValue="tickets = $event"
+/>
+```
+
+And in Angular:
+
+```html
+<!-- Short -->
+<app-stepper [(count)]="tickets" />
+
+<!-- Long -->
+<app-stepper
+  [count]="tickets()"
+  (countChange)="tickets.set($event)"
+/>
+```
+
+The shorthand only works if the component uses exactly the names in the long version, so it wouldn't work with the steppers above. `defineModel` in Vue and `model` in Angular set the names up for you. On a plain form field, such as `<input v-model="name">` in Vue, the framework uses the field's own value and events instead.
+
+The name sounds like the opposite of one-way data flow, but it isn't. The parent still owns the state, the value still goes down, and the change still comes up as an event. You just don't write the handler. When you need to do more than store the new value, such as limiting it to ten, write the long version.
+
+React has no shorthand. You always write both parts.
+
+## Check your understanding
+
+<Quiz title="Components and one-way data flow">
+  <Question id="who-changes-it">
+    A `Rating` component gets a `stars` prop from its parent. Someone clicks the fourth star. What should `Rating` do?
+    <Option>Set its `stars` prop to 4</Option>
+    <Option correct>Tell its parent that 4 was chosen</Option>
+    <Option>Keep its own copy of `stars` and set that to 4</Option>
+    <Explanation>The parent owns the value, so `Rating` calls the function it was given or sends an event. The parent updates its state, and `Rating` gets the new value as a prop. A copy would leave the parent with the old number.</Explanation>
+  </Question>
+
+  <Question id="where-to-put-it">
+    `SearchBox` and `ResultList` are both children of `SearchPage`, which is a child of `App`. Both need the search text, and nothing else does. Where should the text be stored?
+    <Option>In `SearchBox`, because that's where it's typed</Option>
+    <Option correct>In `SearchPage`</Option>
+    <Option>In `App`, so that every component can get it</Option>
+    <Explanation>`SearchPage` is the closest parent of both. `ResultList` can't see state inside its sibling, and putting it in `App` would make `App` deal with something it doesn't need.</Explanation>
+  </Question>
+
+  <Question id="two-way">
+    A parent uses two-way binding to connect its `email` state to a text field component. Which component owns the state?
+    <Option correct>The parent</Option>
+    <Option>The text field</Option>
+    <Option>Both, and the framework keeps the two in step</Option>
+    <Explanation>Two-way binding is short for passing the value down and updating the parent's state when the child sends an event. There's still one owner.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="cart-rows">
+
+Connect a cart to its rows. The row is the child, and the cart is the parent that owns the items.
+
+**`row(props)`** gets `name`, `quantity` and `on_change` (`onChange` in JavaScript). It returns three things:
+
+- `text`: the quantity and the name, like `"2 x Mug"`.
+- `plus`: a function with no arguments that asks for one more, by calling `on_change` with the name and the new quantity.
+- `minus`: the same, but asking for one less. The row doesn't check for zero, because that's up to the cart.
+
+A row must not change its props.
+
+**`Cart`** is created with a list of items, each with a `name`, `price` and `quantity`. No two items have the same name.
+
+- `change_quantity(name, quantity)` (`changeQuantity` in JavaScript) sets the quantity of the item with that name. If the new quantity is 0, it removes the item.
+- `view()` returns `rows`, a list with the result of `row` for each item in order, and `total`, the cost of everything, like `"$35"`.
+
+```python starter
+def row(props):
+    return {
+        "text": "",
+        "plus": lambda: None,
+        "minus": lambda: None,
+    }
+
+class Cart:
+    def __init__(self, items):
+        self.items = items
+
+    def change_quantity(self, name, quantity):
+        pass
+
+    def view(self):
+        return {"rows": [], "total": "$0"}
+
+cart = Cart([
+    {"name": "Mug", "price": 10, "quantity": 2},
+    {"name": "Pen", "price": 3, "quantity": 5},
+])
+print([r["text"] for r in cart.view()["rows"]], cart.view()["total"])
+```
+```python test a row shows the quantity and the name
+r = row({"name": "Mug", "quantity": 2, "on_change": lambda name, quantity: None})
+assert_equal(r["text"], "2 x Mug")
+```
+```python test plus asks for one more
+calls = []
+r = row({"name": "Mug", "quantity": 2, "on_change": lambda name, quantity: calls.append([name, quantity])})
+assert_equal(calls, [])
+r["plus"]()
+assert_equal(calls, [["Mug", 3]])
+```
+```python test minus asks for one less, even at 1
+calls = []
+r = row({"name": "Pen", "quantity": 1, "on_change": lambda name, quantity: calls.append([name, quantity])})
+assert_equal(calls, [])
+r["minus"]()
+assert_equal(calls, [["Pen", 0]])
+```
+```python test a row doesn't change its props
+props = {"name": "Mug", "quantity": 2, "on_change": lambda name, quantity: None}
+r = row(props)
+r["plus"]()
+r["minus"]()
+r["minus"]()
+assert_equal([props["name"], props["quantity"]], ["Mug", 2])
+```
+```python test the cart shows its rows and total
+shop = Cart([{"name": "Mug", "price": 10, "quantity": 2}, {"name": "Pen", "price": 3, "quantity": 5}])
+page = shop.view()
+assert_equal([r["text"] for r in page["rows"]], ["2 x Mug", "5 x Pen"])
+assert_equal(page["total"], "$35")
+```
+```python test change_quantity updates the row and the total
+shop = Cart([{"name": "Mug", "price": 10, "quantity": 2}, {"name": "Pen", "price": 3, "quantity": 5}])
+shop.change_quantity("Pen", 1)
+page = shop.view()
+assert_equal([r["text"] for r in page["rows"]], ["2 x Mug", "1 x Pen"])
+assert_equal(page["total"], "$23")
+```
+```python test each row's buttons change its own item
+shop = Cart([{"name": "Mug", "price": 10, "quantity": 2}, {"name": "Pen", "price": 3, "quantity": 5}])
+shop.view()["rows"][0]["plus"]()
+shop.view()["rows"][1]["minus"]()
+page = shop.view()
+assert_equal([r["text"] for r in page["rows"]], ["3 x Mug", "4 x Pen"])
+assert_equal(page["total"], "$42")
+```
+```python test going down to 0 removes the item
+shop = Cart([{"name": "Pen", "price": 3, "quantity": 5}, {"name": "Mug", "price": 10, "quantity": 1}, {"name": "Cap", "price": 8, "quantity": 1}])
+shop.view()["rows"][1]["minus"]()
+page = shop.view()
+assert_equal([r["text"] for r in page["rows"]], ["5 x Pen", "1 x Cap"])
+assert_equal(page["total"], "$23")
+```
+```python test removing the last item leaves an empty cart
+shop = Cart([{"name": "Mug", "price": 10, "quantity": 1}])
+shop.view()["rows"][0]["minus"]()
+assert_equal(shop.view(), {"rows": [], "total": "$0"})
+```
+```js starter
+function row(props) {
+  return {
+    text: "",
+    plus: () => {},
+    minus: () => {},
+  };
+}
+
+class Cart {
+  constructor(items) {
+    this.items = items;
+  }
+
+  changeQuantity(name, quantity) {
+  }
+
+  view() {
+    return { rows: [], total: "$0" };
+  }
+}
+
+const cart = new Cart([
+  { name: "Mug", price: 10, quantity: 2 },
+  { name: "Pen", price: 3, quantity: 5 },
+]);
+console.log(cart.view().rows.map((r) => r.text), cart.view().total);
+```
+```js test a row shows the quantity and the name
+const r = row({ name: "Mug", quantity: 2, onChange: () => {} });
+assertEqual(r.text, "2 x Mug");
+```
+```js test plus asks for one more
+const calls = [];
+const r = row({ name: "Mug", quantity: 2, onChange: (name, quantity) => calls.push([name, quantity]) });
+assertEqual(calls, []);
+r.plus();
+assertEqual(calls, [["Mug", 3]]);
+```
+```js test minus asks for one less, even at 1
+const calls = [];
+const r = row({ name: "Pen", quantity: 1, onChange: (name, quantity) => calls.push([name, quantity]) });
+assertEqual(calls, []);
+r.minus();
+assertEqual(calls, [["Pen", 0]]);
+```
+```js test a row doesn't change its props
+const props = { name: "Mug", quantity: 2, onChange: () => {} };
+const r = row(props);
+r.plus();
+r.minus();
+r.minus();
+assertEqual([props.name, props.quantity], ["Mug", 2]);
+```
+```js test the cart shows its rows and total
+const shop = new Cart([{ name: "Mug", price: 10, quantity: 2 }, { name: "Pen", price: 3, quantity: 5 }]);
+const page = shop.view();
+assertEqual(page.rows.map((r) => r.text), ["2 x Mug", "5 x Pen"]);
+assertEqual(page.total, "$35");
+```
+```js test changeQuantity updates the row and the total
+const shop = new Cart([{ name: "Mug", price: 10, quantity: 2 }, { name: "Pen", price: 3, quantity: 5 }]);
+shop.changeQuantity("Pen", 1);
+const page = shop.view();
+assertEqual(page.rows.map((r) => r.text), ["2 x Mug", "1 x Pen"]);
+assertEqual(page.total, "$23");
+```
+```js test each row's buttons change its own item
+const shop = new Cart([{ name: "Mug", price: 10, quantity: 2 }, { name: "Pen", price: 3, quantity: 5 }]);
+shop.view().rows[0].plus();
+shop.view().rows[1].minus();
+const page = shop.view();
+assertEqual(page.rows.map((r) => r.text), ["3 x Mug", "4 x Pen"]);
+assertEqual(page.total, "$42");
+```
+```js test going down to 0 removes the item
+const shop = new Cart([{ name: "Pen", price: 3, quantity: 5 }, { name: "Mug", price: 10, quantity: 1 }, { name: "Cap", price: 8, quantity: 1 }]);
+shop.view().rows[1].minus();
+const page = shop.view();
+assertEqual(page.rows.map((r) => r.text), ["5 x Pen", "1 x Cap"]);
+assertEqual(page.total, "$23");
+```
+```js test removing the last item leaves an empty cart
+const shop = new Cart([{ name: "Mug", price: 10, quantity: 1 }]);
+shop.view().rows[0].minus();
+assertEqual(shop.view(), { rows: [], total: "$0" });
+```
+
+<Hint>Start with `row`. `plus` and `minus` should be functions that call `on_change` later, when someone clicks. If you call `on_change` while building the row, it runs too early.</Hint>
+
+<Hint>In `view`, call `row` for each item, with the item's name and quantity and the cart's own method for changing a quantity.</Hint>
+
+<Hint>In JavaScript, passing `this.changeQuantity` on its own loses `this`. Wrap it in a function: `(name, quantity) => this.changeQuantity(name, quantity)`. In Python, passing `self.change_quantity` works.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A component describes one part of the page from the values its parent gives it.
+- Data goes down as props, and changes go up as events. Only the component that owns the state changes it.
+- Keep state in the closest parent of every component that needs it. If only one needs it, keep it there.
+- Two-way binding is short for a value going down and an event coming up. There's still one owner.
+- React, Vue and Angular write this differently, but once you can spot the state, the value and the event, you can read all three.

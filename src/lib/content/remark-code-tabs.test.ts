@@ -55,6 +55,9 @@ describe("remarkCodeTabs", () => {
       "json",
       "sql",
       "dockerfile",
+      "jsx",
+      "vue",
+      "angular-ts",
     ]) {
       await expect(check(fence(lang).join("\n"))).resolves.toBeDefined();
     }

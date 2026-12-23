@@ -36,7 +36,10 @@ import {
  * program's source for the editor.
  */
 
-/** Fence languages that aren't program code. A fence with no language counts as text. */
+/**
+ * Fence languages allowed outside <CodeTabs>: not program code, or code that
+ * can't have a Python version. A fence with no language counts as text.
+ */
 export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   // Plain text and program output
   "text",
@@ -66,6 +69,10 @@ export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   "sql",
   // Build files
   "dockerfile",
+  // Front-end framework components, which can't be written in Python
+  "jsx",
+  "vue",
+  "angular-ts",
 ]);
 
 const PROGRAM_LANGUAGES: Record<string, CodeLanguage> = {
