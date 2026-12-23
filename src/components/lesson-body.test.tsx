@@ -122,6 +122,9 @@ describe("LessonBody", () => {
     );
   });
 
+  // Rendering the whole curriculum takes about a second alone, but CI runs it
+  // beside the rest of the suite, where it once ran past Vitest's 5 s default
+  // (MAT-270). It slows with every lesson, so give it plenty of room.
   it("renders every lesson in the real curriculum", async () => {
     const lessons = getTracks().flatMap((track) =>
       track.modules.flatMap((mod) => mod.lessons),
@@ -134,5 +137,5 @@ describe("LessonBody", () => {
       const { unmount } = render(element);
       unmount();
     }
-  });
+  }, 30_000);
 });
