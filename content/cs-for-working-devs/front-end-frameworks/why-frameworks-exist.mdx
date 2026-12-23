@@ -1,0 +1,485 @@
+You can build a page with nothing but HTML, CSS and [`addEventListener`](/learn/cs-for-working-devs/how-the-web-works/events). Plenty of good pages work that way. So why do so many teams reach for React, Vue or Angular?
+
+The frameworks look different, but they were all built to solve the same problem. This lesson shows that problem in a small app, so you can tell when you have it and when you don't.
+
+## State, and the page that shows it
+
+**State** is the data your page depends on that can change while someone is using it: the items in a cart, the text in a search box, whether a menu is open, whether something is still loading.
+
+The page is a picture of that state. Three items in the cart means a "3" on the cart icon. But the browser doesn't know that your variable and the text on the screen are connected. Keeping them the same is your job.
+
+With one piece of state shown in one place, that's easy:
+
+```html
+<button id="like">Like</button>
+<span id="count">0</span>
+
+<script>
+  let likes = 0;
+  const count = document.querySelector("#count");
+
+  document.querySelector("#like").addEventListener("click", () => {
+    likes += 1;
+    count.textContent = likes;
+  });
+</script>
+```
+
+The handler does two things: it changes the state, then it changes the page to match. Nobody needs a framework for this.
+
+## When an update goes missing
+
+Now take a shopping cart that shows up in three places: a badge with the number of items, a total, and a checkout button that's disabled while the cart is empty. To keep the example short, the page here is a plain object instead of real elements:
+
+<CodeTabs>
+```python
+cart = []
+page = {"badge": 0, "total": 0, "checkout": "disabled"}
+
+def add_item(price):
+    cart.append(price)
+    page["badge"] = len(cart)
+    page["total"] = sum(cart)
+    page["checkout"] = "enabled"
+
+def clear_cart():
+    cart.clear()
+    page["badge"] = 0
+    page["total"] = 0
+
+def show_page():
+    print(f"{page['badge']} items, ${page['total']}, checkout {page['checkout']}")
+
+show_page()
+add_item(8)
+add_item(12)
+show_page()
+clear_cart()
+show_page()
+```
+```js
+const cart = [];
+const page = { badge: 0, total: 0, checkout: "disabled" };
+
+function addItem(price) {
+  cart.push(price);
+  page.badge = cart.length;
+  page.total = cart.reduce((sum, itemPrice) => sum + itemPrice, 0);
+  page.checkout = "enabled";
+}
+
+function clearCart() {
+  cart.length = 0;
+  page.badge = 0;
+  page.total = 0;
+}
+
+function showPage() {
+  console.log(`${page.badge} items, $${page.total}, checkout ${page.checkout}`);
+}
+
+showPage();
+addItem(8);
+addItem(12);
+showPage();
+clearCart();
+showPage();
+```
+</CodeTabs>
+
+```text
+0 items, $0, checkout disabled
+2 items, $20, checkout enabled
+0 items, $0, checkout enabled
+```
+
+The last line is wrong: the cart is empty, but you can still check out. `clear_cart` (`clearCart` in JavaScript) forgot one of the three places.
+
+Look at the first and last lines again. The cart is empty in both, yet the page is different. What's on the screen depends on how you got there, not only on what's in the cart. That makes the bug hard to find: there's no error, and the page is only wrong after certain steps in a certain order.
+
+## Why it gets worse as the app grows
+
+Every change to the cart has to update every place that shows it. With 2 kinds of change and 3 places, that's 6 updates to get right. Now let people remove an item, change a quantity and apply a discount. Show the cart in a sidebar and a free delivery message too. That's 5 kinds of change and 5 places, so up to 25 updates.
+
+Each new feature also reaches into old code. To add the free delivery message, you have to find every function that changes the cart, including the ones you didn't write. Miss one, and you've added another bug like the one above.
+
+## Update everything from the state
+
+The usual way out is to stop updating places one by one. Write one function, usually called `render`, that sets the whole page from the state, and call it after every change:
+
+<CodeTabs>
+```python
+cart = []
+page = {}
+
+def render():
+    page["badge"] = len(cart)
+    page["total"] = sum(cart)
+    page["checkout"] = "enabled" if cart else "disabled"
+
+def add_item(price):
+    cart.append(price)
+    render()
+
+def clear_cart():
+    cart.clear()
+    render()
+
+def show_page():
+    print(f"{page['badge']} items, ${page['total']}, checkout {page['checkout']}")
+
+render()
+show_page()
+add_item(8)
+add_item(12)
+show_page()
+clear_cart()
+show_page()
+```
+```js
+const cart = [];
+const page = {};
+
+function render() {
+  page.badge = cart.length;
+  page.total = cart.reduce((sum, itemPrice) => sum + itemPrice, 0);
+  page.checkout = cart.length > 0 ? "enabled" : "disabled";
+}
+
+function addItem(price) {
+  cart.push(price);
+  render();
+}
+
+function clearCart() {
+  cart.length = 0;
+  render();
+}
+
+function showPage() {
+  console.log(`${page.badge} items, $${page.total}, checkout ${page.checkout}`);
+}
+
+render();
+showPage();
+addItem(8);
+addItem(12);
+showPage();
+clearCart();
+showPage();
+```
+</CodeTabs>
+
+```text
+0 items, $0, checkout disabled
+2 items, $20, checkout enabled
+0 items, $0, checkout disabled
+```
+
+Now an empty cart always gives the same page, however you got there. The functions that change the cart don't know what's on the page, and `render` doesn't know what changed. A new place to show the cart means one new line in `render`. A new kind of change means one new function that ends by calling it.
+
+This idea works without a framework, and it's worth using even in small scripts.
+
+## What a framework takes over
+
+On a real page, that approach leaves two problems:
+
+- **You have to remember to call `render`.** Forget it in one function, and the page is out of date again.
+- **Rebuilding the page is too blunt.** The simplest `render` throws away the old elements and creates new ones. If someone is typing in a text box, they lose the cursor and what they typed. Lists jump back to the top. And as you saw in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels), changing more of the page than you need to costs layout and paint work.
+
+A front-end framework solves both. You describe what the page should look like for the current state, which is the job `render` does in the example above. The framework then:
+
+1. **Updates the page when the state changes**, as long as you change it in the way the framework expects.
+2. **Changes only what's different**, and leaves the other elements alone, along with their cursor, text and scroll position.
+
+It also gives you a standard way to split a page into reusable pieces, called **components**, and to clean up after a piece that's removed, including its [event handlers](/learn/cs-for-working-devs/how-the-web-works/events).
+
+React, Vue and Angular go about this differently, but in all of them you look after the state, and the framework keeps the page in step.
+
+## When you don't need one
+
+A framework has costs. Visitors download its code along with yours, and your team has to learn it, set up its tools and keep up with new versions. When something breaks, there's another layer to look through.
+
+For many pages, that's a poor trade:
+
+| Probably no framework | Probably a framework |
+| --- | --- |
+| Mostly text and images: a blog, documentation, a landing page | Mostly interaction: an editor, a dashboard, a chat |
+| A few separate widgets that don't affect each other | The same state shows up in several places |
+| Each action loads a new page | The page stays open and keeps changing |
+
+Before you add any JavaScript, check whether the browser already does what you need. This is a working expandable section, with keyboard support:
+
+```html
+<details>
+  <summary>Delivery options</summary>
+  <p>Standard delivery takes three to five days.</p>
+</details>
+```
+
+There's a similar element for pop-up windows, `<dialog>`, and forms can check required fields and email addresses by themselves.
+
+You can also start without a framework and add one to a single part of the page later. If you find yourself writing the same update in a second and third function, that's a good time to think about it.
+
+## Check your understanding
+
+<Quiz title="Why frameworks exist">
+  <Question id="missed-update">
+    A chat app shows the number of unread messages in the sidebar and in the browser tab. After you mark a message as unread, the sidebar is right but the tab isn't. Everything else works. What's the most likely cause?
+    <Option>The browser is showing an old copy of the page from its cache</Option>
+    <Option correct>The code for marking a message as unread doesn't update the tab</Option>
+    <Option>The count of unread messages is wrong</Option>
+    <Explanation>The sidebar shows the right number, so the state is fine. One of the places that shows it was missed by one of the changes, which is the typical bug when you update a page by hand.</Explanation>
+  </Question>
+
+  <Question id="adding-a-place">
+    An app has 6 functions that change the state, and each one updates the page by hand. You want to show the state in one more place. How does that compare with an app that has a single `render` function?
+    <Option correct>By hand, you may have to edit all 6 functions. With `render`, you edit 1</Option>
+    <Option>By hand, you edit 1 function. With `render`, you have to edit all 6</Option>
+    <Option>It's the same work in both</Option>
+    <Explanation>By hand, every change that affects the new place has to update it. With `render`, the functions only change the state, so the new place is added once.</Explanation>
+  </Question>
+
+  <Question id="which-page">
+    Which of these would gain the most from a framework?
+    <Option>A restaurant's page with a menu, photos and opening hours</Option>
+    <Option>A help page where each question expands to show its answer</Option>
+    <Option correct>A project board where moving a card updates the columns, their totals and a progress bar</Option>
+    <Explanation>On the board, one change shows up in several places, and the page stays open while the state keeps changing. The restaurant's page hardly changes, and `<details>` handles the expanding questions.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="fix-the-inbox">
+
+This inbox updates its page by hand, and it has missed updates. Fix it so that the page always matches the messages, whatever order things happen in.
+
+The page has three parts:
+
+- `title` is `"Inbox (2)"` when there are 2 unread messages, and just `"Inbox"` when there are none.
+- `badge` is the number of unread messages, or 0.
+- `empty_note` (`emptyNote` in JavaScript) says whether to show "No messages". It's true only when there are no messages at all.
+
+Try replacing the separate updates with a single `render` method, as in the lesson. Adding the missing updates one at a time passes too, but notice how many there are. Keep the names of the existing methods, since the tests call them.
+
+```python starter
+class Inbox:
+    def __init__(self):
+        self.messages = []
+        self.page = {"title": "Inbox", "badge": 0, "empty_note": True}
+
+    def count_unread(self):
+        return len([message for message in self.messages if not message["read"]])
+
+    def receive(self, message_id):
+        self.messages.append({"id": message_id, "read": False})
+        self.page["badge"] = self.count_unread()
+        self.page["title"] = f"Inbox ({self.count_unread()})"
+
+    def mark_read(self, message_id):
+        for message in self.messages:
+            if message["id"] == message_id:
+                message["read"] = True
+        self.page["badge"] = self.count_unread()
+
+    def delete(self, message_id):
+        self.messages = [message for message in self.messages if message["id"] != message_id]
+        self.page["empty_note"] = len(self.messages) == 0
+
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.mark_read("a")
+print(inbox.page)
+```
+```python test a new inbox is empty
+assert_equal(Inbox().page, {"title": "Inbox", "badge": 0, "empty_note": True})
+```
+```python test receiving messages
+inbox = Inbox()
+inbox.receive("a")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+inbox.receive("b")
+assert_equal(inbox.page, {"title": "Inbox (2)", "badge": 2, "empty_note": False})
+```
+```python test reading one of two messages
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.mark_read("a")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+```
+```python test reading the last unread message
+inbox = Inbox()
+inbox.receive("a")
+inbox.mark_read("a")
+assert_equal(inbox.page, {"title": "Inbox", "badge": 0, "empty_note": False})
+```
+```python test reading the same message twice
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.mark_read("a")
+inbox.mark_read("a")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+```
+```python test deleting an unread message
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.delete("a")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+```
+```python test deleting the last unread message
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.mark_read("a")
+inbox.delete("b")
+assert_equal(inbox.page, {"title": "Inbox", "badge": 0, "empty_note": False})
+```
+```python test deleting a message you've read
+inbox = Inbox()
+inbox.receive("a")
+inbox.receive("b")
+inbox.mark_read("a")
+inbox.delete("a")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+```
+```python test deleting the only message
+inbox = Inbox()
+inbox.receive("a")
+inbox.delete("a")
+assert_equal(inbox.page, {"title": "Inbox", "badge": 0, "empty_note": True})
+```
+```python test receiving again after deleting everything
+inbox = Inbox()
+inbox.receive("a")
+inbox.mark_read("a")
+inbox.delete("a")
+inbox.receive("b")
+assert_equal(inbox.page, {"title": "Inbox (1)", "badge": 1, "empty_note": False})
+```
+```js starter
+class Inbox {
+  constructor() {
+    this.messages = [];
+    this.page = { title: "Inbox", badge: 0, emptyNote: true };
+  }
+
+  countUnread() {
+    return this.messages.filter((message) => !message.read).length;
+  }
+
+  receive(messageId) {
+    this.messages.push({ id: messageId, read: false });
+    this.page.badge = this.countUnread();
+    this.page.title = `Inbox (${this.countUnread()})`;
+  }
+
+  markRead(messageId) {
+    for (const message of this.messages) {
+      if (message.id === messageId) {
+        message.read = true;
+      }
+    }
+    this.page.badge = this.countUnread();
+  }
+
+  delete(messageId) {
+    this.messages = this.messages.filter((message) => message.id !== messageId);
+    this.page.emptyNote = this.messages.length === 0;
+  }
+}
+
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.markRead("a");
+console.log(inbox.page);
+```
+```js test a new inbox is empty
+assertEqual(new Inbox().page, { title: "Inbox", badge: 0, emptyNote: true });
+```
+```js test receiving messages
+const inbox = new Inbox();
+inbox.receive("a");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+inbox.receive("b");
+assertEqual(inbox.page, { title: "Inbox (2)", badge: 2, emptyNote: false });
+```
+```js test reading one of two messages
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.markRead("a");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+```
+```js test reading the last unread message
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.markRead("a");
+assertEqual(inbox.page, { title: "Inbox", badge: 0, emptyNote: false });
+```
+```js test reading the same message twice
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.markRead("a");
+inbox.markRead("a");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+```
+```js test deleting an unread message
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.delete("a");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+```
+```js test deleting the last unread message
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.markRead("a");
+inbox.delete("b");
+assertEqual(inbox.page, { title: "Inbox", badge: 0, emptyNote: false });
+```
+```js test deleting a message you've read
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.receive("b");
+inbox.markRead("a");
+inbox.delete("a");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+```
+```js test deleting the only message
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.delete("a");
+assertEqual(inbox.page, { title: "Inbox", badge: 0, emptyNote: true });
+```
+```js test receiving again after deleting everything
+const inbox = new Inbox();
+inbox.receive("a");
+inbox.markRead("a");
+inbox.delete("a");
+inbox.receive("b");
+assertEqual(inbox.page, { title: "Inbox (1)", badge: 1, emptyNote: false });
+```
+
+<Hint>Make a small table with the three methods as rows and the three parts of the page as columns. Tick what each method updates. The gaps are the missed updates.</Hint>
+
+<Hint>The title has two forms, so any method that can bring the unread count down to 0 has to handle both.</Hint>
+
+<Hint>Write a `render` method that sets all three parts from `messages`. Each of the other methods then changes the messages and calls `render`.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- State is the data a page depends on that can change. The browser doesn't connect it to what's on the screen, so something has to keep the two the same.
+- Updating by hand means every change has to update every place that shows the state. Miss one, and the page is wrong with no error.
+- Setting the whole page from the state in one function fixes that: the same state always gives the same page.
+- A framework does this for you. It updates the page when the state changes, and touches only the parts that are different.
+- For pages that are mostly content, or have a few separate widgets, you probably don't need one.

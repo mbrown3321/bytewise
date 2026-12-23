@@ -344,6 +344,20 @@
           ]
         },
         {
+          "slug": "front-end-frameworks",
+          "title": "How front-end frameworks work",
+          "description": "Learn the ideas React, Vue and Angular share, so you know what a framework does for you and can pick up any of them faster.",
+          "lessons": [
+            {
+              "slug": "why-frameworks-exist",
+              "title": "Why frameworks exist",
+              "summary": "See how keeping a page in step with its data by hand goes wrong as an app grows, what a framework takes over, and when you can do without one.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/front-end-frameworks/why-frameworks-exist.mdx"
+            }
+          ]
+        },
+        {
           "slug": "trees-and-graphs",
           "title": "Trees and graphs",
           "description": "See the shapes behind file systems, dependency graphs and database indexes, and how to search them.",
