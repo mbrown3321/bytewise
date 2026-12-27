@@ -142,6 +142,21 @@ export function buildTestProgram(
     : javascriptProgram(code, tests);
 }
 
+/**
+ * Whether `results` is the harness's full report on `tests`: one result per
+ * test, in order. Anything else is a reader's print that only looks like
+ * results, or a run that ended early.
+ */
+export function isCompleteReport(
+  tests: TestCase[],
+  results: TestResult[],
+): boolean {
+  return (
+    results.length === tests.length &&
+    results.every((result, i) => result.name === tests[i].name)
+  );
+}
+
 function isTestResult(value: unknown): value is TestResult {
   if (typeof value !== "object" || value === null) return false;
   const { name, passed, message } = value as Record<string, unknown>;

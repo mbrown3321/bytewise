@@ -26,6 +26,7 @@ import { readLessonCode, type ExerciseCode } from "@/lib/content/lesson-code";
 import { getTracks } from "@/lib/content/loader";
 import {
   buildTestProgram,
+  isCompleteReport,
   parseResultLine,
   type TestCase,
   type TestResult,
@@ -156,12 +157,12 @@ class Checker {
       if (text !== undefined) printed.push(text);
     }
     const failed = results.filter((result) => !result.passed);
-    const passed = results.length === tests.length && failed.length === 0;
+    const complete = isCompleteReport(tests, results);
+    const passed = complete && failed.length === 0;
     // Without every result, the program stopped early: show what it printed.
-    const report =
-      results.length === tests.length
-        ? failed.map((test) => `${test.name}: ${test.message}`).join("\n")
-        : `${results.length} of ${tests.length} tests ran. The program printed:\n${printed.join("\n")}`;
+    const report = complete
+      ? failed.map((test) => `${test.name}: ${test.message}`).join("\n")
+      : `${results.length} of ${tests.length} tests ran. The program printed:\n${printed.join("\n")}`;
     return { passed, report };
   }
 }

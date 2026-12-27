@@ -4,6 +4,7 @@ import { createAnswerer } from "./answers";
 
 /** Where lessons say their Python programs live, as tracebacks show it. */
 export const PYTHON_FILE = "/home/you/hello.py";
+const FILE = JSON.stringify(PYTHON_FILE);
 
 // Runs a program the way `python3 hello.py` would, with the site's harness so
 // asyncio works as it does in the browser: a traceback trimmed to the
@@ -13,11 +14,11 @@ import linecache, sys, traceback
 
 def _check_run(code):
     scope = _prepare(code)
-    scope["__file__"] = ${JSON.stringify(PYTHON_FILE)}
+    scope["__file__"] = ${FILE}
     # Lets tracebacks show the program's lines.
-    linecache.cache[${JSON.stringify(PYTHON_FILE)}] = (len(code), None, code.splitlines(True), ${JSON.stringify(PYTHON_FILE)})
+    linecache.cache[${FILE}] = (len(code), None, code.splitlines(True), ${FILE})
     try:
-        exec(compile(code, ${JSON.stringify(PYTHON_FILE)}, "exec"), scope)
+        exec(compile(code, ${FILE}, "exec"), scope)
     except SystemExit as error:
         # Like Python: exit("message") prints it, exit(1) prints nothing.
         if error.code is not None and not isinstance(error.code, int):
@@ -28,7 +29,7 @@ def _check_run(code):
             traceback.print_exception(error, limit=0)
         else:
             tb = error.__traceback__
-            while tb and tb.tb_frame.f_code.co_filename != ${JSON.stringify(PYTHON_FILE)}:
+            while tb and tb.tb_frame.f_code.co_filename != ${FILE}:
                 tb = tb.tb_next
             traceback.print_exception(error.with_traceback(tb))
     finally:

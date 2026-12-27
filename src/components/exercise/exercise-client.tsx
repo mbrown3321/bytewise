@@ -19,6 +19,7 @@ import {
 } from "@/lib/content/code-languages";
 import {
   buildTestProgram,
+  isCompleteReport,
   parseResultLine,
   type TestCase,
   type TestResult,
@@ -243,13 +244,7 @@ export function ExerciseClient({
     // Already running, or stopped by the reader or another block.
     if (!result || result.error === CANCELLED.error) return;
 
-    // The harness reports every test, in order; anything else is a reader's
-    // print that only looks like results, or a run that ended early.
-    const tests = code[lang].tests;
-    const complete =
-      results.length === tests.length &&
-      results.every((r, i) => r.name === tests[i].name);
-    if (!complete) {
+    if (!isCompleteReport(code[lang].tests, results)) {
       setOutcome(lang, { kind: "error", message: noResults(result) });
       void save(lang, source, 0);
       return;

@@ -4,6 +4,7 @@ import { createOutput, MAX_PARTIAL_CHARS } from "@/lib/runner/py-output";
 import type { OutputLine } from "@/lib/runner/types";
 import {
   buildTestProgram,
+  isCompleteReport,
   MAX_MESSAGE_CHARS,
   MAX_TEST_NAME_CHARS,
   parseResultLine,
@@ -244,5 +245,29 @@ describe("parseResultLine", () => {
       line({ name: "a", passed: false, message: "x".repeat(1000) }),
     );
     expect(result?.message).toHaveLength(MAX_MESSAGE_CHARS);
+  });
+});
+
+describe("isCompleteReport", () => {
+  const tests = [
+    { name: "first", code: "" },
+    { name: "second", code: "" },
+  ];
+
+  it("accepts one result per test, in order", () => {
+    expect(
+      isCompleteReport(tests, [
+        { name: "first", passed: true },
+        { name: "second", passed: false, message: "no" },
+      ]),
+    ).toBe(true);
+  });
+
+  it("rejects missing, extra, or reordered results", () => {
+    const first = { name: "first", passed: true };
+    const second = { name: "second", passed: true };
+    expect(isCompleteReport(tests, [first])).toBe(false);
+    expect(isCompleteReport(tests, [first, second, second])).toBe(false);
+    expect(isCompleteReport(tests, [second, first])).toBe(false);
   });
 });

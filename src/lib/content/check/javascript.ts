@@ -9,29 +9,35 @@ export const JAVASCRIPT_FILE = "/home/you/hello.js";
 const TIMEOUT_MS = 10_000;
 
 const here = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.resolve(here, "../../../..");
 
-// Loaded before the program with --require: the site's console formatting,
-// and prompt() answered from the expected output, which it reads from the
-// environment.
+// Loaded before the program with --require: the site's console (its methods,
+// formatting, and line cap), and prompt() answered from the expected output,
+// which it reads from the environment. It registers the TypeScript import
+// hooks itself, since --require runs before any --import.
 const PREAMBLE = `
-const { formatArgs } = require(${JSON.stringify(path.resolve(here, "../../runner/format.ts"))});
+require(${JSON.stringify(path.join(ROOT, "scripts/ts-paths.mjs"))});
+const { createConsole } = require(${JSON.stringify(path.resolve(here, "../../runner/execute.ts"))});
 const { createAnswerer } = require(${JSON.stringify(path.join(here, "answers.ts"))});
-const print = (stream) => (...args) => process[stream].write(formatArgs(args) + "\\n");
-console.log = console.info = console.debug = print("stdout");
-console.warn = console.error = print("stderr");
+const console = createConsole(({ stream, text }) => process[stream].write(text + "\\n"));
+Object.defineProperty(globalThis, "console", { value: console, configurable: true, writable: true });
 const answer = createAnswerer(process.env.BYTEWISE_EXPECTED ?? "");
 globalThis.prompt = (message = "") => {
   const shown = String(message);
   const text = answer(shown);
   if (text === undefined)
     throw new Error("The expected output has no answer for " + shown);
-  process.stdout.write(shown + text + "\\n");
+  console.log(shown + text);
   return text;
 };
 `;
 
-/** Whether a line that isn't indented uses await, which CommonJS rejects. */
-const hasTopLevelAwait = (code: string) => /^(?!\s).*\bawait\b/m.test(code);
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const OUR_FRAME = new RegExp(
+  `\\n {4}at (?![^\\n]*${escape(JAVASCRIPT_FILE)})[^\\n]*`,
+  "g",
+);
+const OUR_LINE = new RegExp(`${escape(JAVASCRIPT_FILE)}:(\\d+)`, "g");
 
 /**
  * Cleans up Node's error output so it reads as if the program ran from
@@ -47,25 +53,23 @@ export function cleanNodeOutput(
     keepFrames,
   }: { file: string; lineOffset: number; keepFrames: boolean },
 ): string {
-  const ours = JAVASCRIPT_FILE;
-  let text = output.replaceAll(file, ours);
-  text = keepFrames
-    ? text.replace(/\n {4}at (?![^\n]*\/home\/you\/hello\.js)[^\n]*/g, "")
-    : text.replace(/\n {4}at [^\n]*/g, "");
+  let text = output.replaceAll(file, JAVASCRIPT_FILE);
+  text = text.replace(keepFrames ? OUR_FRAME : /\n {4}at [^\n]*/g, "");
   if (lineOffset)
     text = text.replace(
-      /\/home\/you\/hello\.js:(\d+)/g,
-      (_, line: string) => `${ours}:${Number(line) - lineOffset}`,
+      OUR_LINE,
+      (_, line: string) => `${JAVASCRIPT_FILE}:${Number(line) - lineOffset}`,
     );
   return text.replace(/\n\nNode\.js v[\d.]+\n/, "\n");
 }
 
 export type JavaScriptRunner = {
   /**
-   * Runs `code` the way `node hello.js` would, with the site's console
-   * formatting, and returns everything it printed, stdout and stderr in the
-   * order written. prompt() takes its answers from `expected`. Code with
-   * top-level await (or `async`) runs in an async function.
+   * Runs `code` the way `node hello.js` would, with the site's console, and
+   * returns everything it printed, stdout and stderr in the order written.
+   * prompt() takes its answers from `expected`. Like Node, it runs code with
+   * top-level await as an ES module; `async` runs it in an async function
+   * instead, as the site does.
    */
   run(code: string, expected?: string, options?: { async?: boolean }): string;
   dispose(): void;
@@ -83,7 +87,7 @@ export function createJavaScriptRunner(): JavaScriptRunner {
 
   return {
     run(code, expected = "", options = {}) {
-      const wrap = options.async || hasTopLevelAwait(code);
+      const wrap = options.async ?? false;
       fs.writeFileSync(file, wrap ? `(async () => {\n${code}\n})();\n` : code);
       // One file for both streams keeps them in the order they were written.
       const out = fs.openSync(outputFile, "w");

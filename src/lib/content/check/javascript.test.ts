@@ -48,10 +48,26 @@ describe("the JavaScript runner", () => {
     );
   });
 
-  it("runs top-level await, keeping line numbers", () => {
+  it("runs top-level await as an ES module, as Node does", () => {
     const code = "await null;\nconsole.log(1);\nthrow new Error('late');";
     const output = js.run(code);
-    expect(output).toMatch(/^1\n\/home\/you\/hello\.js:3\n/);
+    expect(output).toMatch(/^1\nfile:\/\/\/home\/you\/hello\.js:3\n/);
     expect(output).toContain("Error: late");
+  });
+
+  it("keeps line numbers when it runs code in an async function", () => {
+    const code = "await null;\nconsole.log(1);\nthrow new Error('late');";
+    const output = js.run(code, "", { async: true });
+    expect(output).toMatch(/^1\n\/home\/you\/hello\.js:3\n/);
+  });
+
+  it("has only the site's console methods, and caps output at 1000 lines", () => {
+    expect(js.run("console.log(typeof console.table);")).toBe("undefined\n");
+    const output = js.run("for (let i = 0; i < 1005; i++) console.log(i);");
+    expect(output.split("\n").slice(-3)).toEqual([
+      "999",
+      "Output stopped after 1000 lines.",
+      "",
+    ]);
   });
 });
