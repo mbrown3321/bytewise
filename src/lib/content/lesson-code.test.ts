@@ -42,6 +42,19 @@ describe("readLessonCode", () => {
     expect(examples[0].expected).toEqual({ python: "1", javascript: "1 (js)" });
   });
 
+  it("uses a fence with no language after the tabs as shared output", () => {
+    const { examples } = readLessonCode(
+      lesson(
+        "<CodeTabs>",
+        fence("python", "print(1)"),
+        fence("js", "console.log(1);"),
+        "</CodeTabs>",
+        fence("", "1"),
+      ),
+    );
+    expect(examples[0].expected).toEqual({ python: "1", javascript: "1" });
+  });
+
   it("leaves out output the lesson doesn't show", () => {
     const { examples } = readLessonCode(
       lesson(
@@ -87,6 +100,33 @@ describe("readLessonCode", () => {
             { name: "is a number", code: "assert(typeof f() === 'number');" },
           ],
         },
+      },
+    ]);
+  });
+
+  it("finds examples inside an exercise's prompt", () => {
+    const { examples, exercises } = readLessonCode(
+      lesson(
+        '<Exercise id="one">',
+        "For example:",
+        "<CodeTabs>",
+        fence("python", "print(1)"),
+        fence("js", "console.log(1);"),
+        "</CodeTabs>",
+        fence("text", "1"),
+        fence("python starter", "def f(): pass"),
+        fence("python test returns one", "assert_equal(f(), 1)"),
+        fence("js starter", "function f() {}"),
+        fence("js test returns one", "assertEqual(f(), 1);"),
+        "</Exercise>",
+      ),
+    );
+    expect(exercises.map((exercise) => exercise.id)).toEqual(["one"]);
+    expect(examples).toEqual([
+      {
+        line: 5,
+        code: { python: "print(1)", javascript: "console.log(1);" },
+        expected: { python: "1", javascript: "1" },
       },
     ]);
   });

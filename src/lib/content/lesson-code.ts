@@ -7,6 +7,7 @@ import type { CodeLanguage } from "./code-languages";
 import { remarkCodeTabs } from "./remark-code-tabs";
 import { remarkCommitGraph } from "./remark-commit-graph";
 import { remarkExercise } from "./remark-exercise";
+import { remarkQuiz } from "./remark-quiz";
 
 /*
  * The runnable code in a lesson, for `npm run check:content`
@@ -48,9 +49,12 @@ const attribute = (element: MdxJsxFlowElement, name: string) => {
 const isElement = (node: Nodes, name: string): node is MdxJsxFlowElement =>
   node.type === "mdxJsxFlowElement" && node.name === name;
 
-/** A plain ```text fence, which after a <CodeTabs> is both languages' output. */
+/**
+ * A plain fence (```text, or no language at all), which after a <CodeTabs> is
+ * both languages' output.
+ */
 const isSharedOutput = (node: Nodes | undefined): node is Code =>
-  node?.type === "code" && node.lang === "text" && !node.meta;
+  node?.type === "code" && (!node.lang || node.lang === "text") && !node.meta;
 
 function readExample(tabs: MdxJsxFlowElement, next: Nodes | undefined) {
   const code: Partial<Record<CodeLanguage, string>> = {};
@@ -105,6 +109,7 @@ export function readLessonCode(source: string, path = "lesson"): LessonCode {
       remarkExercise,
       remarkCommitGraph,
       remarkCodeTabs,
+      remarkQuiz,
       () => (root: Root) => {
         tree = root;
       },
@@ -116,10 +121,11 @@ export function readLessonCode(source: string, path = "lesson"): LessonCode {
     parent.children.forEach((node, i) => {
       if (isElement(node, "CodeTabs")) {
         result.examples.push(readExample(node, parent.children[i + 1]));
-      } else if (isElement(node, "Exercise")) {
-        result.exercises.push(readExercise(node));
-      } else if ("children" in node) {
-        walk(node);
+      } else {
+        if (isElement(node, "Exercise"))
+          result.exercises.push(readExercise(node));
+        // An exercise's prompt and hints can hold examples too.
+        if ("children" in node) walk(node);
       }
     });
   })(tree!);

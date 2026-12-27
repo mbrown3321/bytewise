@@ -172,7 +172,8 @@ async function main(args: string[]): Promise<boolean> {
     ? args.map((file) => path.resolve(file))
     : allLessonFiles();
   const js = createJavaScriptRunner();
-  const checker = new Checker(await createPythonRunner(), js);
+  const py = await createPythonRunner();
+  const checker = new Checker(py, js);
   const { failures } = checker;
   // Solutions are found by exercise id, so ids must be unique across lessons.
   const exerciseIds = new Map<string, string>();
@@ -192,12 +193,15 @@ async function main(args: string[]): Promise<boolean> {
     }
   } finally {
     js.dispose();
+    py.dispose();
   }
 
   // Only when checking every lesson can a solution be known to be unused.
   if (!args.length) {
     for (const entry of fs.readdirSync(SOLUTIONS)) {
-      const id = entry.replace(/\.(py|js)$/, "");
+      // Skips hidden files (.DS_Store) and any that aren't solutions.
+      const id = /^([^.].*)\.(py|js)$/.exec(entry)?.[1];
+      if (id === undefined) continue;
       if (!exerciseIds.has(id))
         failures.push(`solutions/${entry}: no lesson has an exercise "${id}".`);
     }

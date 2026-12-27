@@ -2,13 +2,14 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 /** Where lessons say their JavaScript programs live, as stack traces show it. */
 export const JAVASCRIPT_FILE = "/home/you/hello.js";
 
 const TIMEOUT_MS = 10_000;
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "../../../..");
 
 // Loaded before the program with --require: the site's console (its methods,
@@ -19,12 +20,16 @@ const PREAMBLE = `
 require(${JSON.stringify(path.join(ROOT, "scripts/ts-paths.mjs"))});
 const { createConsole } = require(${JSON.stringify(path.resolve(here, "../../runner/execute.ts"))});
 const { createAnswerer } = require(${JSON.stringify(path.join(here, "answers.ts"))});
-const console = createConsole(({ stream, text }) => process[stream].write(text + "\\n"));
+let printed = "";
+const console = createConsole(({ stream, text }) => {
+  printed += text + "\\n";
+  process[stream].write(text + "\\n");
+});
 Object.defineProperty(globalThis, "console", { value: console, configurable: true, writable: true });
 const answer = createAnswerer(process.env.BYTEWISE_EXPECTED ?? "");
 globalThis.prompt = (message = "") => {
   const shown = String(message);
-  const text = answer(shown);
+  const text = answer(shown, printed);
   if (text === undefined)
     throw new Error("The expected output has no answer for " + shown);
   console.log(shown + text);
@@ -33,10 +38,10 @@ globalThis.prompt = (message = "") => {
 `;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const OUR_FRAME = new RegExp(
-  `\\n {4}at (?![^\\n]*${escape(JAVASCRIPT_FILE)})[^\\n]*`,
-  "g",
-);
+// A stack frame: "at name (place)" or "at place", where the place is a
+// file:line:column, <anonymous> or native.
+const FRAME =
+  /\n {4}at (?:[^\n]* )?(?:\([^\n]*:\d+:\d+\)|\(<anonymous>\)|\(native\)|\S+:\d+:\d+)(?=\n|$)/g;
 const OUR_LINE = new RegExp(`${escape(JAVASCRIPT_FILE)}:(\\d+)`, "g");
 
 /**
@@ -54,7 +59,9 @@ export function cleanNodeOutput(
   }: { file: string; lineOffset: number; keepFrames: boolean },
 ): string {
   let text = output.replaceAll(file, JAVASCRIPT_FILE);
-  text = text.replace(keepFrames ? OUR_FRAME : /\n {4}at [^\n]*/g, "");
+  text = text.replace(FRAME, (frame) =>
+    keepFrames && frame.includes(JAVASCRIPT_FILE) ? frame : "",
+  );
   if (lineOffset)
     text = text.replace(
       OUR_LINE,
@@ -107,7 +114,10 @@ export function createJavaScriptRunner(): JavaScriptRunner {
             timeout: TIMEOUT_MS,
           },
         );
-        timedOut = result.signal !== null;
+        timedOut =
+          (result.error as NodeJS.ErrnoException | undefined)?.code ===
+          "ETIMEDOUT";
+        if (result.error && !timedOut) throw result.error;
       } finally {
         fs.closeSync(out);
       }

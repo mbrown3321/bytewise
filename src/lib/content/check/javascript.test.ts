@@ -22,6 +22,19 @@ describe("the JavaScript runner", () => {
     expect(js.run(code, "Name: Ada\nHi Ada")).toBe("Name: Ada\nHi Ada\n");
   });
 
+  it("answers a prompt() with no message after the line printed before it", () => {
+    const code =
+      'console.log("Enter your name:");\nconst name = prompt();\nconsole.log("Hello,", name);';
+    const expected = "Enter your name:\nAda\nHello, Ada";
+    expect(js.run(code, expected)).toBe(`${expected}\n`);
+  });
+
+  it("keeps printed lines that only start like a stack frame", () => {
+    expect(js.run('console.log("Schedule:\\n    at 9am: standup");')).toBe(
+      "Schedule:\n    at 9am: standup\n",
+    );
+  });
+
   it("shows an uncaught error as Node would for /home/you/hello.js", () => {
     expect(js.run("let x = 1;\nundefinedName;")).toBe(
       [

@@ -2,7 +2,7 @@
 // ./scripts/ts-paths.mjs file.ts`), as Node strips the types itself: resolves
 // the `@/` alias to src/ and extensionless relative imports to .ts files,
 // the way the bundler and tsconfig.json do.
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 
 const root = new URL("../", import.meta.url).href;
@@ -19,7 +19,8 @@ registerHooks({
         : specifier.startsWith(".")
           ? new URL(specifier, context.parentURL)
           : undefined;
-      if (url && !existsSync(url)) {
+      // A folder resolves to its index.ts, as the bundler does.
+      if (url && !statSync(url, { throwIfNoEntry: false })?.isFile()) {
         for (const suffix of [".ts", ".tsx", "/index.ts"]) {
           const candidate = new URL(url.href + suffix);
           if (existsSync(candidate))

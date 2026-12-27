@@ -22,3 +22,17 @@ describe("createAnswerer", () => {
     expect(answer("")).toBe("42");
   });
 });
+
+describe("createAnswerer with what the program printed", () => {
+  it("doesn't take a line the program printed itself as an answer", () => {
+    const answer = createAnswerer(
+      ["Enter your name:", "Ada", "Hello, Ada"].join("\n"),
+    );
+    expect(answer("", "Enter your name:\n")).toBe("Ada");
+  });
+
+  it("reads an unfinished printed line as part of the prompt", () => {
+    const answer = createAnswerer(["Hi", "Name: Ada", "Bye"].join("\n"));
+    expect(answer("", "Hi\nName: ")).toBe("Ada");
+  });
+});

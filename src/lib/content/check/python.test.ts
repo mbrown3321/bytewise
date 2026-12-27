@@ -1,11 +1,13 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPythonRunner, type PythonRunner } from "./python";
 
 let py: PythonRunner;
 
 beforeAll(async () => {
-  py = await createPythonRunner();
+  py = await createPythonRunner({ timeoutMs: 500 });
 }, 30_000);
+
+afterAll(() => py.dispose());
 
 describe("the Python runner", () => {
   it("returns what the program printed", () => {
@@ -28,6 +30,53 @@ describe("the Python runner", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("leaves library frames out of a traceback, and keeps chained ones", () => {
+    const code = [
+      "import json",
+      "try:",
+      '    json.loads("oops")',
+      "except ValueError as error:",
+      '    raise RuntimeError("bad config") from error',
+    ].join("\n");
+    expect(py.run(code)).toBe(
+      [
+        "Traceback (most recent call last):",
+        '  File "/home/you/hello.py", line 3, in <module>',
+        '    json.loads("oops")',
+        "    ~~~~~~~~~~^^^^^^^^",
+        "json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+        "",
+        "The above exception was the direct cause of the following exception:",
+        "",
+        "Traceback (most recent call last):",
+        '  File "/home/you/hello.py", line 5, in <module>',
+        '    raise RuntimeError("bad config") from error',
+        "RuntimeError: bad config",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps the traceback of a syntax error raised while running", () => {
+    expect(py.run('eval("1 +")')).toContain(
+      '  File "/home/you/hello.py", line 1, in <module>',
+    );
+  });
+
+  it("stops a program that runs too long, and says so", () => {
+    expect(py.run('print("start")\nwhile True:\n    pass')).toBe(
+      "start\n[stopped after 0.5 seconds]\n",
+    );
+    expect(py.run('print("next")')).toBe("next\n");
+  });
+
+  it("answers an input() with no prompt after the line printed before it", () => {
+    const code =
+      'print("Enter your name:")\nname = input()\nprint("Hello,", name)';
+    const expected = "Enter your name:\nAda\nHello, Ada";
+    expect(py.run(code, expected)).toBe(`${expected}\n`);
   });
 
   it("shows a syntax error without a traceback", () => {
