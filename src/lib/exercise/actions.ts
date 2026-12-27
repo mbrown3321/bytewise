@@ -3,13 +3,12 @@
 import { refresh } from "next/cache";
 import { awardBadges } from "@/achievements/award";
 import { isCodeLanguage } from "@/lib/content/code-languages";
-import { getLessonExercises } from "@/lib/content/exercises";
+import { getLessonItems } from "@/lib/content/lesson-items";
 import { getLesson } from "@/lib/content/loader";
 import { completeLessonIfDone } from "@/lib/progress/completion";
 import { getUserId } from "@/lib/progress/data";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_CODE_BYTES, type AttemptInput } from "./attempts";
-import { testsHash } from "./tests-hash";
 
 export type AttemptResult =
   { saved: false; error?: string } | { saved: true; lessonCompleted: boolean };
@@ -30,15 +29,14 @@ export async function recordExerciseAttempt(
   input: AttemptInput,
 ): Promise<AttemptResult> {
   const lesson = getLesson(input.track, input.module, input.lesson);
-  const exercises = lesson ? getLessonExercises(lesson) : undefined;
-  const tests = isCodeLanguage(input.language)
-    ? exercises?.get(input.exerciseId)?.[input.language]
-    : undefined;
-  if (!lesson || !exercises || !tests) {
+  const items = lesson ? await getLessonItems(lesson) : undefined;
+  const exercise = items?.exercises.get(input.exerciseId);
+  if (!lesson || !items || !exercise || !isCodeLanguage(input.language)) {
     return { saved: false, error: "This exercise no longer exists." };
   }
+  const tests = exercise.tests[input.language];
+  const currentHash = exercise.testsHash[input.language];
   // The tab was open while a deploy changed the tests.
-  const currentHash = testsHash(tests);
   if (input.testsHash !== currentHash) {
     return { saved: false, error: OUTDATED_ERROR };
   }
@@ -83,7 +81,12 @@ export async function recordExerciseAttempt(
   // the page's dynamic parts. They rerender once this action finishes.
   refresh();
 
-  const lessonCompleted = await completeLessonIfDone(supabase, userId, lesson);
+  const lessonCompleted = await completeLessonIfDone(
+    supabase,
+    userId,
+    lesson,
+    items,
+  );
   await awardBadges(supabase, userId);
   return { saved: true, lessonCompleted };
 }

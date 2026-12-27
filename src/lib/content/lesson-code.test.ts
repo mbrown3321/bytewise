@@ -100,6 +100,10 @@ describe("readLessonCode", () => {
             { name: "is a number", code: "assert(typeof f() === 'number');" },
           ],
         },
+        testsHash: {
+          python: expect.any(String),
+          javascript: expect.any(String),
+        },
       },
     ]);
   });

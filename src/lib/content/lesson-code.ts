@@ -1,13 +1,8 @@
 import { createProcessor } from "@mdx-js/mdx";
 import type { Code, Nodes, Parent, Root } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
-import remarkGfm from "remark-gfm";
-import type { TestCase } from "@/lib/exercise/harness";
 import type { CodeLanguage } from "./code-languages";
-import { remarkCodeTabs } from "./remark-code-tabs";
-import { remarkCommitGraph } from "./remark-commit-graph";
-import { remarkExercise } from "./remark-exercise";
-import { remarkQuiz } from "./remark-quiz";
+import { type ExerciseItem, LESSON_REMARK_PLUGINS } from "./lesson-plugins";
 
 /*
  * The runnable code in a lesson, for `npm run check:content`
@@ -29,13 +24,7 @@ export type Example = {
   expected: Partial<Record<CodeLanguage, string>>;
 };
 
-export type ExerciseCode = {
-  id: string;
-  /** The line of the <Exercise> tag. */
-  line: number;
-  starter: Record<CodeLanguage, string>;
-  tests: Record<CodeLanguage, TestCase[]>;
-};
+export type ExerciseCode = ExerciseItem & { id: string };
 
 export type LessonCode = { examples: Example[]; exercises: ExerciseCode[] };
 
@@ -79,55 +68,35 @@ function readExample(tabs: MdxJsxFlowElement, next: Nodes | undefined) {
   };
 }
 
-function readExercise(exercise: MdxJsxFlowElement): ExerciseCode {
-  const starter: Partial<Record<CodeLanguage, string>> = {};
-  const tests: ExerciseCode["tests"] = { python: [], javascript: [] };
-  for (const marker of exercise.children) {
-    if (!isElement(marker, "ExerciseCode")) continue;
-    const language = attribute(marker, "language") as CodeLanguage;
-    const code = attribute(marker, "code") ?? "";
-    if (attribute(marker, "kind") === "starter") starter[language] = code;
-    else tests[language].push({ name: attribute(marker, "name") ?? "", code });
-  }
-  return {
-    id: attribute(exercise, "id") ?? "",
-    line: exercise.position?.start.line ?? 0,
-    starter: starter as ExerciseCode["starter"],
-    tests,
-  };
-}
-
 /**
  * The examples and exercises in a lesson's MDX, in document order. Throws, as
  * the page would, if the lesson breaks the <CodeTabs> or <Exercise> rules.
  */
 export function readLessonCode(source: string, path = "lesson"): LessonCode {
   let tree: Root | undefined;
-  createProcessor({
+  const file = createProcessor({
     remarkPlugins: [
-      remarkGfm,
-      remarkExercise,
-      remarkCommitGraph,
-      remarkCodeTabs,
-      remarkQuiz,
+      ...LESSON_REMARK_PLUGINS,
       () => (root: Root) => {
         tree = root;
       },
     ],
   }).processSync({ value: source, path });
 
-  const result: LessonCode = { examples: [], exercises: [] };
+  const examples: Example[] = [];
   (function walk(parent: Parent) {
     parent.children.forEach((node, i) => {
       if (isElement(node, "CodeTabs")) {
-        result.examples.push(readExample(node, parent.children[i + 1]));
-      } else {
-        if (isElement(node, "Exercise"))
-          result.exercises.push(readExercise(node));
+        examples.push(readExample(node, parent.children[i + 1]));
+      } else if ("children" in node) {
         // An exercise's prompt and hints can hold examples too.
-        if ("children" in node) walk(node);
+        walk(node);
       }
     });
   })(tree!);
-  return result;
+  const exercises = [...(file.data.exercises ?? [])].map(([id, item]) => ({
+    id,
+    ...item,
+  }));
+  return { examples, exercises };
 }

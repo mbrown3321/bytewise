@@ -1,22 +1,22 @@
-import { evaluate } from "@mdx-js/mdx";
+import { compile, run } from "@mdx-js/mdx";
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
 import type { MDXContent } from "mdx/types";
 import * as runtime from "react/jsx-runtime";
-import remarkGfm from "remark-gfm";
 import {
   createHighlighter,
   createJavaScriptRegexEngine,
   type Highlighter,
 } from "shiki";
-import { remarkCodeTabs } from "./remark-code-tabs";
-import { remarkCommitGraph } from "./remark-commit-graph";
-import { remarkExercise } from "./remark-exercise";
-import { remarkQuiz } from "./remark-quiz";
+import {
+  LESSON_REMARK_PLUGINS,
+  type LessonItems,
+  lessonItems,
+} from "./lesson-plugins";
 
 // Lessons live in content/ and are found through curriculum.json, not the
 // bundler, so they're compiled on the server when a lesson page renders.
 // Lesson pages are prerendered, so for known lessons that happens during
-// the build. `evaluate` runs the compiled code with `new Function`, which is
+// the build. `run` runs the compiled code with `new Function`, which is
 // fine here because lessons are trusted files from this repo.
 
 let highlighter: Promise<Highlighter> | undefined;
@@ -37,49 +37,55 @@ function getHighlighter() {
   return highlighter;
 }
 
+export type CompiledLesson = {
+  /**
+   * The body. Render it with `components` holding the custom components
+   * lessons may use, such as <Quiz>, <CodeTabs>, <Exercise>, and
+   * <CommitGraph>.
+   */
+  Content: MDXContent;
+  /** The exercises and quiz questions the server checks answers against. */
+  items: LessonItems;
+};
+
 /**
- * Compiles a lesson's MDX body into a component. `path` names the file in
- * error messages. Render the result with `components` holding the custom
- * components lessons may use, such as <Quiz>, <CodeTabs>, <Exercise>, and
- * <CommitGraph>.
- * Throws if a lesson has program code or an exercise that isn't in both
- * Python and JavaScript.
+ * Compiles a lesson's MDX in one pass into its body and its items. `path`
+ * names the file in error messages. Throws if the lesson breaks a rule of
+ * the lesson syntax, such as program code or an exercise that isn't in both
+ * Python and JavaScript. `highlight: false` skips syntax highlighting, for
+ * callers that only need the items.
  */
 export async function compileLesson(
   source: string,
   path: string,
-): Promise<MDXContent> {
-  const { default: Content } = await evaluate(
+  { highlight = true }: { highlight?: boolean } = {},
+): Promise<CompiledLesson> {
+  const file = await compile(
     { value: source, path },
     {
-      ...runtime,
-      // remarkExercise first: it takes the program fences out of exercises.
-      // remarkCommitGraph before remarkCodeTabs, which rejects ```commits.
-      remarkPlugins: [
-        remarkGfm,
-        remarkExercise,
-        remarkCommitGraph,
-        remarkCodeTabs,
-        remarkQuiz,
-      ],
-      rehypePlugins: [
-        [
-          rehypeShikiFromHighlighter,
-          await getHighlighter(),
-          {
-            // Colors render as light-dark(), which follows the page's
-            // color-scheme, so dark mode needs no extra CSS.
-            themes: { light: "github-light", dark: "github-dark" },
-            defaultColor: "light-dark()",
-            // Load grammars on first use. An unknown language fails the
-            // build instead of silently rendering plain text.
-            lazy: true,
-            // Fences without a language still get the code block styling.
-            defaultLanguage: "text",
-          },
-        ],
-      ],
+      outputFormat: "function-body",
+      remarkPlugins: LESSON_REMARK_PLUGINS,
+      rehypePlugins: highlight
+        ? [
+            [
+              rehypeShikiFromHighlighter,
+              await getHighlighter(),
+              {
+                // Colors render as light-dark(), which follows the page's
+                // color-scheme, so dark mode needs no extra CSS.
+                themes: { light: "github-light", dark: "github-dark" },
+                defaultColor: "light-dark()",
+                // Load grammars on first use. An unknown language fails the
+                // build instead of silently rendering plain text.
+                lazy: true,
+                // Fences without a language still get the code block styling.
+                defaultLanguage: "text",
+              },
+            ],
+          ]
+        : [],
     },
   );
-  return Content;
+  const { default: Content } = await run(file, runtime);
+  return { Content, items: lessonItems(file) };
 }

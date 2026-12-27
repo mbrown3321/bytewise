@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Exercise, ExerciseCode, Hint } from "@/components/exercise/exercise";
 import type { ExerciseCode as Code } from "@/components/exercise/exercise-client";
-import { parseExercises } from "@/lib/content/exercises";
 import { compileLesson } from "@/lib/content/mdx";
 import type { CodeLanguage } from "@/lib/content/code-languages";
 import { testsHash } from "./tests-hash";
@@ -36,12 +35,16 @@ describe("testsHash", () => {
         .code;
       return null;
     };
-    const Content = await compileLesson(source, "lesson");
+    const { Content, items } = await compileLesson(source, "lesson");
     renderToStaticMarkup(
       <Content components={{ Exercise: Probe, ExerciseCode, Hint }} />,
     );
-    const server = parseExercises(source).get("ex")!;
-    expect(page?.python.testsHash).toBe(testsHash(server.python));
-    expect(page?.javascript.testsHash).toBe(testsHash(server.javascript));
+    const server = items.exercises.get("ex")!;
+    expect(page?.python.testsHash).toBe(testsHash(server.tests.python));
+    expect(page?.javascript.testsHash).toBe(testsHash(server.tests.javascript));
+    expect(server.testsHash).toEqual({
+      python: page?.python.testsHash,
+      javascript: page?.javascript.testsHash,
+    });
   });
 });

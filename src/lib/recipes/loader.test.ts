@@ -274,10 +274,11 @@ describe("the real recipes folder", () => {
   it("compiles every recipe body", async () => {
     for (const r of recipes()) {
       const file = path.join("recipes", r.file);
-      await expect(
-        compileLesson(readRecipeSource(r, RECIPES_ROOT), file),
+      const { Content } = await compileLesson(
+        readRecipeSource(r, RECIPES_ROOT),
         file,
-      ).resolves.toBeTypeOf("function");
+      );
+      expect(Content, file).toBeTypeOf("function");
     }
   });
 });

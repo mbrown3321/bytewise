@@ -20,8 +20,7 @@
  *
  * - Every <Question> needs an `id`: a slug, unique in the lesson. Signed-in
  *   readers' answers are saved under it (and earn XP when correct), so
- *   renaming one loses earlier answers. remarkQuiz checks ids and works out
- *   each question's answer key, for the page and the server alike.
+ *   renaming one loses earlier answers.
  * - Everything in a <Question> other than <Option> and <Explanation> is the
  *   question's prompt. Tags may sit on consecutive lines (as above) or be
  *   separated by blank lines; both forms work.
@@ -32,9 +31,10 @@
  *   multiple select anyway.
  * - <Explanation> is optional and shown once the reader checks an answer.
  * - `title` names the quiz for screen readers (default "Quiz").
- * - Invalid quizzes (no id, no prompt, fewer than two options, an empty option, no
- *   correct option, two explanations) throw when rendered, which fails the
- *   build for prerendered lessons.
+ * - remarkQuiz (src/lib/content/remark-quiz.ts) checks each question when the
+ *   lesson compiles (no id, no prompt, fewer than two options, an empty
+ *   option, no correct option, two explanations), naming the file and line,
+ *   and works out its answer key for the page and the server alike.
  *
  * These are not Client Components: <Question> reads its children on the
  * server and hands plain props to the interactive QuestionCard.
@@ -109,6 +109,7 @@ export function Question({
   multiple?: boolean;
   children: ReactNode;
 }) {
+  // remarkQuiz checks the rest when the lesson compiles.
   if (!id) {
     throw new Error("<Question> needs an `id`.");
   }
@@ -118,7 +119,6 @@ export function Question({
   const prompt: ReactNode[] = [];
   const options: QuestionCardProps["options"] = [];
   let explanation: ReactNode;
-  let hasExplanation = false;
 
   // MDX wraps tags written on consecutive lines in one paragraph with the
   // prompt (<p>Prompt <Option>…</Option> <Option>…</Option></p>), so lift
@@ -127,20 +127,8 @@ export function Question({
     for (const child of Children.toArray(nodes)) {
       if (isMarker(child) && child.type === Option) {
         const { correct, children: content } = child.props as OptionProps;
-        if (correct !== undefined && typeof correct !== "boolean") {
-          throw new Error(
-            '<Option correct> takes no value. Write `correct`, not `correct="true"`.',
-          );
-        }
-        if (isBlank(content)) {
-          throw new Error("An <Option> needs content.");
-        }
         options.push({ content, correct: correct === true });
       } else if (isMarker(child)) {
-        if (hasExplanation) {
-          throw new Error("A <Question> can have only one <Explanation>.");
-        }
-        hasExplanation = true;
         explanation = child.props.children;
       } else if (
         isValidElement<{ children?: ReactNode }>(child) &&
@@ -153,17 +141,7 @@ export function Question({
     }
   }
   collect(children);
-
-  if (prompt.length === 0) {
-    throw new Error("A <Question> needs a prompt.");
-  }
-  if (options.length < 2) {
-    throw new Error("A <Question> needs at least two <Option>s.");
-  }
   const correctCount = options.filter((option) => option.correct).length;
-  if (correctCount === 0) {
-    throw new Error("A <Question> needs at least one <Option correct>.");
-  }
 
   return (
     <QuestionCard

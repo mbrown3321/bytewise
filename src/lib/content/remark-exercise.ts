@@ -1,11 +1,13 @@
 import type { Parent, RootContent } from "mdast";
 import type { MdxJsxAttribute, MdxJsxFlowElement } from "mdast-util-mdx-jsx";
+import type { VFile } from "vfile";
 import {
   CODE_LANGUAGE_LABELS,
   CODE_LANGUAGES,
   type CodeLanguage,
 } from "./code-languages";
-import { MAX_TEST_NAME_CHARS } from "@/lib/exercise/harness";
+import { MAX_TEST_NAME_CHARS, type TestCase } from "@/lib/exercise/harness";
+import { testsHash } from "@/lib/exercise/tests-hash";
 import { compiles } from "@/lib/runner/execute";
 import { programLanguage } from "./remark-code-tabs";
 
@@ -41,9 +43,32 @@ import { programLanguage } from "./remark-code-tabs";
  * <Hint>s, is the exercise's prompt and hints. This plugin enforces that at
  * compile time, along with ids that are unique in the lesson and slug-shaped,
  * and turns the fences into <ExerciseCode> markers holding the raw code, so
- * they're never highlighted and <Exercise> can pass them to the runner.
+ * they're never highlighted and <Exercise> can pass them to the runner. Each
+ * starter marker also gets `testsHash`, the hash of that language's tests.
  * It runs before remarkCodeTabs, which then sees no program fences here.
+ *
+ * It records each exercise in `file.data.exercises`, so the server checks
+ * attempts against exactly what the page runs.
  */
+
+/** An exercise as the server and the content checker know it. */
+export type ExerciseItem = {
+  /** The line of the <Exercise> tag. */
+  line: number;
+  starter: Record<CodeLanguage, string>;
+  /** The hidden tests, in order. */
+  tests: Record<CodeLanguage, TestCase[]>;
+  /** testsHash of each language's tests, as the page sends it. */
+  testsHash: Record<CodeLanguage, string>;
+};
+
+declare module "vfile" {
+  interface DataMap {
+    /** Each exercise by id, in document order. */
+    // globalThis: inside this module, `Map` is vfile's source-map type.
+    exercises: globalThis.Map<string, ExerciseItem>;
+  }
+}
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -51,9 +76,9 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const INTERNAL = new Set(["ExerciseCode"]);
 
 export function remarkExercise() {
-  return (tree: Parent, file: { path?: string }) => {
+  return (tree: Parent, file: VFile) => {
     const path = file.path ?? "lesson";
-    const ids = new Set<string>();
+    const exercises = new Map<string, ExerciseItem>();
 
     function fail(node: RootContent, reason: string): never {
       const line = node.position?.start.line;
@@ -88,9 +113,8 @@ export function remarkExercise() {
           `Exercise id "${id}" must be lowercase letters and digits joined by hyphens.`,
         );
       }
-      if (ids.has(id))
+      if (exercises.has(id))
         fail(exercise, `Two exercises in this lesson have the id "${id}".`);
-      ids.add(id);
       return id;
     }
 
@@ -110,12 +134,15 @@ export function remarkExercise() {
     }
 
     function transform(exercise: MdxJsxFlowElement) {
-      readId(exercise);
-      const starters = new Set<CodeLanguage>();
-      const tests: Record<CodeLanguage, Set<string>> = {
-        python: new Set(),
-        javascript: new Set(),
+      const id = readId(exercise);
+      const item: ExerciseItem = {
+        line: exercise.position?.start.line ?? 0,
+        starter: { python: "", javascript: "" },
+        tests: { python: [], javascript: [] },
+        testsHash: { python: "", javascript: "" },
       };
+      const { tests } = item;
+      const starters: Partial<Record<CodeLanguage, MdxJsxFlowElement>> = {};
 
       exercise.children = exercise.children.map((child) => {
         if (child.type !== "code") {
@@ -134,10 +161,14 @@ export function remarkExercise() {
         const label = CODE_LANGUAGE_LABELS[language];
         const [kind = "", ...rest] = (child.meta ?? "").trim().split(/\s+/);
         if (kind === "starter" && rest.length === 0) {
-          if (starters.has(language))
+          if (starters[language])
             fail(child, `<Exercise> has more than one ${label} starter.`);
-          starters.add(language);
-          return marker({ language, kind, code: child.value });
+          item.starter[language] = child.value;
+          return (starters[language] = marker({
+            language,
+            kind,
+            code: child.value,
+          }));
         }
         if (kind === "test") {
           const name = rest.join(" ");
@@ -157,10 +188,10 @@ export function remarkExercise() {
           if (language === "javascript" && !compiles(child.value)) {
             fail(child, `The JavaScript test "${name}" has a syntax error.`);
           }
-          if (tests[language].has(name)) {
+          if (tests[language].some((test) => test.name === name)) {
             fail(child, `<Exercise> has two ${label} tests named "${name}".`);
           }
-          tests[language].add(name);
+          tests[language].push({ name, code: child.value });
           return marker({ language, kind, name, code: child.value });
         }
         return fail(
@@ -171,11 +202,19 @@ export function remarkExercise() {
 
       for (const language of CODE_LANGUAGES) {
         const label = CODE_LANGUAGE_LABELS[language];
-        if (!starters.has(language))
+        const starter = starters[language];
+        if (!starter)
           fail(exercise, `<Exercise> needs a ${label} starter block.`);
-        if (tests[language].size === 0)
+        if (tests[language].length === 0)
           fail(exercise, `<Exercise> needs at least one ${label} test.`);
+        item.testsHash[language] = testsHash(tests[language]);
+        starter.attributes.push({
+          type: "mdxJsxAttribute",
+          name: "testsHash",
+          value: item.testsHash[language],
+        });
       }
+      exercises.set(id, item);
     }
 
     function walk(parent: Parent, inExercise: boolean) {
@@ -212,5 +251,6 @@ export function remarkExercise() {
     }
 
     walk(tree, false);
+    file.data.exercises = exercises;
   };
 }

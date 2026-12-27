@@ -6,11 +6,7 @@
  * the interactive ExerciseClient; everything else is the prompt.
  */
 import { Children, isValidElement, type ReactNode } from "react";
-import {
-  CODE_LANGUAGES,
-  type CodeLanguage,
-} from "@/lib/content/code-languages";
-import { testsHash } from "@/lib/exercise/tests-hash";
+import type { CodeLanguage } from "@/lib/content/code-languages";
 import { ExerciseClient, type ExerciseCode as Code } from "./exercise-client";
 
 type ExerciseCodeProps = {
@@ -18,6 +14,8 @@ type ExerciseCodeProps = {
   kind: "starter" | "test";
   name?: string;
   code: string;
+  /** On starters: the hash of the language's tests, from remarkExercise. */
+  testsHash?: string;
 };
 
 // Markers that <Exercise> reads; they never render themselves.
@@ -50,9 +48,13 @@ export function Exercise({
       child.type === ExerciseCode
     ) {
       markers++;
-      const { language, kind, name, code: source } = child.props;
-      if (kind === "starter") code[language].starter = source;
-      else code[language].tests.push({ name: name ?? "", code: source });
+      const { language, kind, name, code: source, testsHash } = child.props;
+      if (kind === "starter") {
+        code[language].starter = source;
+        code[language].testsHash = testsHash ?? "";
+      } else {
+        code[language].tests.push({ name: name ?? "", code: source });
+      }
     } else if (
       isValidElement<{ children: ReactNode }>(child) &&
       child.type === Hint
@@ -66,9 +68,6 @@ export function Exercise({
     throw new Error(
       "<Exercise> must be compiled with the remark-exercise plugin.",
     );
-  }
-  for (const language of CODE_LANGUAGES) {
-    code[language].testsHash = testsHash(code[language].tests);
   }
 
   return (

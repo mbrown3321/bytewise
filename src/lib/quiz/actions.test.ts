@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import type { QuizAnswerKey } from "@/lib/content/quizzes";
+import type { QuizAnswerKey } from "@/lib/content/lesson-plugins";
 import type { AnswerInput } from "./actions";
 import { answerKeyHash } from "./key-hash";
 
@@ -72,12 +72,8 @@ vi.mock("@/lib/content/loader", () => ({
   getLesson: (track: string, module: string, lesson: string) =>
     track === "t" && module === "m" && lesson === "l" ? LESSON : undefined,
 }));
-vi.mock("@/lib/content/quizzes", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getLessonQuizzes: () => questions,
-}));
-vi.mock("@/lib/content/exercises", () => ({
-  getLessonExercises: () => exercises,
+vi.mock("@/lib/content/lesson-items", () => ({
+  getLessonItems: async () => ({ exercises, questions }),
 }));
 vi.mock("@/lib/progress/data", () => ({
   getUserId: async () => userId,

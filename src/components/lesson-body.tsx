@@ -26,6 +26,6 @@ export async function LessonBody({
   path: string;
 }) {
   "use cache";
-  const Content = await compileLesson(source, path);
+  const { Content } = await compileLesson(source, path);
   return <Content components={components} />;
 }

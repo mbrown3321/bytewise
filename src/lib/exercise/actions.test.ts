@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { ExerciseItem } from "@/lib/content/lesson-plugins";
 import type { AttemptInput } from "./attempts";
 import { testsHash } from "./tests-hash";
 
@@ -17,7 +18,17 @@ const LESSON = {
   file: "t/l.mdx",
 };
 
-let exercises: Map<string, typeof TESTS>;
+const EXERCISE: ExerciseItem = {
+  line: 1,
+  starter: { python: "", javascript: "" },
+  tests: TESTS,
+  testsHash: {
+    python: testsHash(TESTS.python),
+    javascript: testsHash(TESTS.javascript),
+  },
+};
+
+let exercises: Map<string, ExerciseItem>;
 let userId: string | undefined;
 type Rpc = (
   name: string,
@@ -50,12 +61,8 @@ vi.mock("@/lib/content/loader", () => ({
   getLesson: (track: string, module: string, lesson: string) =>
     track === "t" && module === "m" && lesson === "l" ? LESSON : undefined,
 }));
-vi.mock("@/lib/content/exercises", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getLessonExercises: () => exercises,
-}));
-vi.mock("@/lib/content/quizzes", () => ({
-  getLessonQuizzes: () => new Map(),
+vi.mock("@/lib/content/lesson-items", () => ({
+  getLessonItems: async () => ({ exercises, questions: new Map() }),
 }));
 vi.mock("@/lib/progress/data", () => ({
   getUserId: async () => userId,
@@ -85,8 +92,8 @@ const input = (overrides: Partial<AttemptInput> = {}): AttemptInput => ({
 beforeEach(() => {
   vi.clearAllMocks();
   exercises = new Map([
-    ["one", TESTS],
-    ["two", TESTS],
+    ["one", EXERCISE],
+    ["two", EXERCISE],
   ]);
   userId = "user-1";
   rpc = vi.fn(

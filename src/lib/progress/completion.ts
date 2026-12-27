@@ -1,18 +1,19 @@
-import { getLessonExercises } from "@/lib/content/exercises";
+import type { LessonItems } from "@/lib/content/lesson-plugins";
 import type { LessonSummary } from "@/lib/content/loader";
-import { getLessonQuizzes } from "@/lib/content/quizzes";
 import type { SupabaseClient } from "@/lib/supabase/server";
 import { saveLessonStatus } from "./data";
 
 /**
  * Marks the lesson completed once each of its exercises has a pass, in either
- * language, and each of its quiz questions has a correct answer. Returns
- * whether it did. Call it after a pass or a correct answer.
+ * language, and each of its quiz questions has a correct answer. `items` are
+ * the lesson's, from getLessonItems. Returns whether it did. Call it after a
+ * pass or a correct answer.
  */
 export async function completeLessonIfDone(
   supabase: SupabaseClient,
   userId: string,
   lesson: LessonSummary,
+  { exercises, questions }: LessonItems,
 ): Promise<boolean> {
   const key = {
     user_id: userId,
@@ -22,7 +23,7 @@ export async function completeLessonIfDone(
   };
   // One row per item, so repeat passes and answers can't crowd any out.
   const checks = await Promise.all([
-    ...[...getLessonExercises(lesson).keys()].map((exerciseId) =>
+    ...[...exercises.keys()].map((exerciseId) =>
       supabase
         .from("exercise_attempts")
         .select("id")
@@ -30,7 +31,7 @@ export async function completeLessonIfDone(
         .limit(1),
     ),
     // Only answers to the question as it is now count.
-    ...[...getLessonQuizzes(lesson)].map(([questionId, { hash }]) =>
+    ...[...questions].map(([questionId, { hash }]) =>
       supabase
         .from("quiz_answers")
         .select("id")

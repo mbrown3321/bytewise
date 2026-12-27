@@ -2,8 +2,9 @@
 
 import { refresh } from "next/cache";
 import { awardBadges } from "@/achievements/award";
+import { getLessonItems } from "@/lib/content/lesson-items";
 import { getLesson } from "@/lib/content/loader";
-import { getLessonQuizzes, isCorrect } from "@/lib/content/quizzes";
+import { isCorrect } from "@/lib/content/quizzes";
 import { completeLessonIfDone } from "@/lib/progress/completion";
 import { getUserId } from "@/lib/progress/data";
 import { createClient } from "@/lib/supabase/server";
@@ -37,10 +38,9 @@ export async function recordQuizAnswer(
   input: AnswerInput,
 ): Promise<AnswerResult> {
   const lesson = getLesson(input.track, input.module, input.lesson);
-  const key = lesson
-    ? getLessonQuizzes(lesson).get(input.questionId)
-    : undefined;
-  if (!lesson || !key) {
+  const items = lesson ? await getLessonItems(lesson) : undefined;
+  const key = items?.questions.get(input.questionId);
+  if (!lesson || !items || !key) {
     return { saved: false, error: "This question no longer exists." };
   }
   // The tab was open while a deploy changed the question.
@@ -85,7 +85,12 @@ export async function recordQuizAnswer(
   // it, in the page's dynamic parts. They rerender once this action finishes.
   refresh();
 
-  const lessonCompleted = await completeLessonIfDone(supabase, userId, lesson);
+  const lessonCompleted = await completeLessonIfDone(
+    supabase,
+    userId,
+    lesson,
+    items,
+  );
   await awardBadges(supabase, userId);
   return { saved: true, correct, lessonCompleted };
 }

@@ -10,7 +10,8 @@ const graph = (...fences: string[]) =>
 const BEFORE = fence("before", "a1 Add the cart (HEAD -> main)");
 const AFTER = fence("after", "a1 Add the cart", "b2 Add tests (HEAD -> main)");
 
-const compile = (source: string) => compileLesson(source, "lesson.mdx");
+const compile = async (source: string) =>
+  (await compileLesson(source, "lesson.mdx")).Content;
 
 describe("remarkCommitGraph", () => {
   it("compiles a valid graph", async () => {
