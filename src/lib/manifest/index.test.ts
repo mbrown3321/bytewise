@@ -104,4 +104,11 @@ describe("in development", () => {
     );
     expect(dev.getCategories()).not.toBe(dev.getCategories());
   });
+
+  it("freezes what it reads, like the manifest", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const dev = await import("./index");
+    expect(() => dev.getTracks().pop()).toThrow(TypeError);
+    expect(() => dev.getCategories()[0].recipes.pop()).toThrow(TypeError);
+  });
 });

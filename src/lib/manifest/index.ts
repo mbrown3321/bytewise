@@ -15,7 +15,13 @@ import {
   type Recipe,
   recipeLinks,
 } from "@/lib/recipes/loader";
-import { fromJson, type Manifest, type ManifestJson, readItems } from "./build";
+import {
+  deepFreeze,
+  fromJson,
+  type Manifest,
+  type ManifestJson,
+  readItems,
+} from "./build";
 // Written by scripts/build-manifest.ts (npm run content:manifest), which
 // predev, prebuild, pretypecheck, and pretest run.
 import generated from "./manifest.generated.json";
@@ -25,7 +31,8 @@ import generated from "./manifest.generated.json";
 // curriculum.json or parses a lesson for its exercises and quiz answers.
 // Server-only: the manifest holds every exercise's hidden tests and every
 // quiz's answers. In development the same reads come straight from disk, so
-// content edits show up without restarting `npm run dev`.
+// content edits show up without restarting `npm run dev`, and are frozen
+// like the manifest's, so code that mutates them fails there too.
 
 const DEV = process.env.NODE_ENV === "development";
 
@@ -33,7 +40,8 @@ let manifest: Manifest | undefined;
 const built = () =>
   (manifest ??= fromJson(generated as unknown as ManifestJson));
 
-export const getTracks = (): Track[] => (DEV ? loadTracks() : built().tracks);
+export const getTracks = (): Track[] =>
+  DEV ? deepFreeze(loadTracks()) : built().tracks;
 
 export const getTrack = (trackSlug: string) =>
   findTrack(getTracks(), trackSlug);
@@ -58,7 +66,7 @@ export function getLessonItems(lesson: LessonSummary): LessonItems {
 }
 
 export const getCategories = (): Category[] =>
-  DEV ? loadCategories(loadTracks()) : built().categories;
+  DEV ? deepFreeze(loadCategories(loadTracks())) : built().categories;
 
 export const getRecipe = (slug: string): Recipe | undefined =>
   findRecipe(getCategories(), slug);

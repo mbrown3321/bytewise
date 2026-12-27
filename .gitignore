@@ -50,4 +50,4 @@ next-env.d.ts
 /public/pyodide/
 
 # Content manifest, written by scripts/build-manifest.ts
-/src/lib/manifest/manifest.generated.json
+/src/lib/manifest/manifest.generated.json*

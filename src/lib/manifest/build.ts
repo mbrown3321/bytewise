@@ -1,6 +1,5 @@
 import {
   CONTENT_ROOT,
-  deepFreeze,
   loadTracks,
   readLessonSource,
   type LessonSummary,
@@ -98,3 +97,11 @@ export const fromJson = (json: ManifestJson): Manifest => ({
     ]),
   ),
 });
+
+export function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}

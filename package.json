@@ -18,7 +18,7 @@
     "pretypecheck": "npm run --silent content:manifest",
     "typecheck": "next typegen && tsc --noEmit",
     "supabase": "scripts/supabase.sh",
-    "predev": "node scripts/copy-pyodide.mjs && npm run --silent content:manifest",
+    "predev": "node scripts/copy-pyodide.mjs && npm run --silent content:manifest -- --dev",
     "prebuild": "node scripts/copy-pyodide.mjs && npm run --silent content:manifest",
     "test:e2e": "playwright test",
     "check:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./scripts/ts-paths.mjs scripts/check-content.ts",

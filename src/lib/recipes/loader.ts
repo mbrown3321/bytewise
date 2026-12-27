@@ -1,12 +1,13 @@
 import path from "node:path";
 import {
   assertUnique,
-  checkMdxFiles,
   ContentError,
+  loadCollection,
+  readMdxSource,
+} from "@/lib/content/collection";
+import {
   findLesson,
   type LessonSummary,
-  parseJsonFile,
-  readLessonSource,
   type Track,
 } from "@/lib/content/loader";
 import {
@@ -18,8 +19,9 @@ import {
 // recipes/recipes.json defines the git reference: categories of recipes,
 // each with its URL slug, metadata, and the .mdx file holding its body. The
 // rules mirror content/curriculum.json: loadCategories validates every
-// recipe, including its links to lessons and other recipes, so one bad entry
-// fails the build. Like the curriculum, pages read the result from the
+// recipe with the file rules lessons share (src/lib/content/collection.ts)
+// plus its links to lessons and other recipes, so one bad entry fails the
+// build. Like the curriculum, pages read the result from the
 // manifest (src/lib/manifest).
 
 export const RECIPES_ROOT = path.join(process.cwd(), "recipes");
@@ -40,19 +42,22 @@ export function loadCategories(
   tracks: readonly Track[],
   root = RECIPES_ROOT,
 ): Category[] {
-  const file = path.join(root, RECIPES_FILE);
-  const { categories } = parseJsonFile(file, recipesFileSchema);
-  const recipes = categories.flatMap((category) => category.recipes);
-
-  assertUnique(file, categories, "category", "recipes.json");
-  assertUnique(file, recipes, "recipe", "recipes.json");
-  checkLinks(file, recipes, tracks);
-  checkMdxFiles(
+  const { categories } = loadCollection({
     root,
-    file,
-    recipes.map(({ slug, file }) => ({ name: slug, file })),
-    "recipe",
-  );
+    configFile: RECIPES_FILE,
+    schema: recipesFileSchema,
+    kind: "recipe",
+    entries: ({ categories }) =>
+      allRecipes(categories).map((recipe) => ({
+        ...recipe,
+        name: recipe.slug,
+      })),
+    check: ({ categories }, file, recipes) => {
+      assertUnique(file, categories, "category", RECIPES_FILE);
+      assertUnique(file, recipes, "recipe", RECIPES_FILE);
+      checkLinks(file, recipes, tracks);
+    },
+  });
 
   return categories.map((category) => ({
     ...category,
@@ -64,15 +69,16 @@ export function loadCategories(
 }
 
 export const findRecipe = (categories: readonly Category[], slug: string) =>
-  categories
-    .flatMap((category) => category.recipes)
-    .find((recipe) => recipe.slug === slug);
+  allRecipes(categories).find((recipe) => recipe.slug === slug);
 
 /** A recipe's MDX body, read when its page renders. */
 export const readRecipeSource = (
   recipe: Pick<RecipeConfig, "file">,
   root = RECIPES_ROOT,
-) => readLessonSource(recipe, root);
+) => readMdxSource(recipe, root);
+
+const allRecipes = <R>(categories: readonly { recipes: R[] }[]) =>
+  categories.flatMap((category) => category.recipes);
 
 /** The lesson a "track/module/lesson" link names, if it's in `tracks`. */
 function lessonAt(tracks: readonly Track[], link: string) {
