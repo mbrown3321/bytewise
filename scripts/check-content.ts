@@ -8,7 +8,6 @@
 // formatting. Exits with 1 if anything fails, naming the file and line.
 import fs from "node:fs";
 import path from "node:path";
-import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import {
   createJavaScriptRunner,
   type JavaScriptRunner,
@@ -82,7 +81,7 @@ class Checker {
    * Checks one lesson and returns its exercise ids, or undefined if the
    * lesson can't be read.
    */
-  checkLesson(file: string): string[] | undefined {
+  async checkLesson(file: string): Promise<string[] | undefined> {
     const name = display(file);
     let lesson;
     try {
@@ -104,7 +103,7 @@ class Checker {
         const code = example.code[language];
         const output = (
           language === "python"
-            ? this.py.run(code, expected)
+            ? await this.py.run(code, expected)
             : this.js.run(code, expected)
         ).replace(/\n$/, ""); // A fence's text doesn't end with a newline.
         if (output !== expected)
@@ -115,16 +114,17 @@ class Checker {
     }
     for (const exercise of lesson.exercises) {
       this.exercises++;
-      this.checkExercise(`${name}:${exercise.line}`, exercise);
+      await this.checkExercise(`${name}:${exercise.line}`, exercise);
     }
     return lesson.exercises.map((exercise) => exercise.id);
   }
 
-  private checkExercise(where: string, exercise: ExerciseCode) {
+  private async checkExercise(where: string, exercise: ExerciseCode) {
     for (const language of CODE_LANGUAGES) {
       const label = `the ${CODE_LANGUAGE_LABELS[language]} exercise "${exercise.id}"`;
       const starter = exercise.starter[language];
-      if (this.runTests(language, starter, exercise.tests[language]).passed)
+      const tests = exercise.tests[language];
+      if ((await this.runTests(language, starter, tests)).passed)
         this.failures.push(
           `${where}: ${label} passes with just its starter code.`,
         );
@@ -137,7 +137,7 @@ class Checker {
       }
       const source = fs.readFileSync(solution, "utf8");
       const code = REPLACE.test(source) ? source : `${starter}\n${source}`;
-      const result = this.runTests(language, code, exercise.tests[language]);
+      const result = await this.runTests(language, code, tests);
       if (!result.passed)
         this.failures.push(
           `${where}: ${label} fails with ${file}:\n${indent(result.report)}`,
@@ -146,11 +146,15 @@ class Checker {
   }
 
   /** Whether `code` passes every one of `tests`, and if not, why. */
-  private runTests(language: CodeLanguage, code: string, tests: TestCase[]) {
+  private async runTests(
+    language: CodeLanguage,
+    code: string,
+    tests: TestCase[],
+  ) {
     const program = buildTestProgram(language, code, tests);
     const output =
       language === "python"
-        ? this.py.run(program)
+        ? await this.py.run(program)
         : this.js.run(program, "", { async: true });
     const results: TestResult[] = [];
     const printed: string[] = [];
@@ -185,7 +189,7 @@ async function main(args: string[]): Promise<boolean> {
   try {
     for (const file of files) {
       const before = failures.length;
-      const ids = checker.checkLesson(file);
+      const ids = await checker.checkLesson(file);
       if (!ids) allRead = false;
       for (const id of ids ?? []) {
         const other = exerciseIds.get(id);
@@ -228,21 +232,4 @@ async function main(args: string[]): Promise<boolean> {
   return failures.length === 0;
 }
 
-if (isMainThread) {
-  // Pyodide needs a bigger stack than Node gives by default (browsers give
-  // more) to free a deeply nested object, so the checks run in a worker.
-  const worker = new Worker(new URL(import.meta.url), {
-    argv: process.argv.slice(2),
-    resourceLimits: { stackSizeMb: 64 },
-  });
-  process.exitCode = 1;
-  worker.on("message", (ok: boolean) => {
-    process.exitCode = ok ? 0 : 1;
-  });
-  worker.on("error", (error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
-} else {
-  parentPort!.postMessage(await main(process.argv.slice(2)));
-}
+process.exitCode = (await main(process.argv.slice(2))) ? 0 : 1;
