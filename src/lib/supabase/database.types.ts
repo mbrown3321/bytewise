@@ -23,7 +23,35 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "exercise_attempts": {
+            "attempts": {
+                  Row: {
+                    "code": string | null,"content_hash": string,"created_at": string,"id": number,"item_id": string,"kind": string,"language": string | null,"legacy_id": number | null,"lesson_id": string,"passed": boolean,"selected": (number)[] | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code"?: string | null,"content_hash": string,"created_at"?: string,"id"?: never,"item_id": string,"kind": string,"language"?: string | null,"legacy_id"?: number | null,"lesson_id": string,"passed": boolean,"selected"?: (number)[] | null,"user_id": string
+                  }
+                  Update: {
+                    "code"?: string | null,"content_hash"?: string,"created_at"?: string,"id"?: never,"item_id"?: string,"kind"?: string,"language"?: string | null,"legacy_id"?: number | null,"lesson_id"?: string,"passed"?: boolean,"selected"?: (number)[] | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"completions": {
+                  Row: {
+                    "earned_at": string,"item_id": string,"kind": string,"lesson_id": string,"undone": boolean,"updated_at": string,"user_id": string,"xp": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "earned_at"?: string,"item_id": string,"kind": string,"lesson_id": string,"undone"?: boolean,"updated_at"?: string,"user_id": string,"xp": number
+                  }
+                  Update: {
+                    "earned_at"?: string,"item_id"?: string,"kind"?: string,"lesson_id"?: string,"undone"?: boolean,"updated_at"?: string,"user_id"?: string,"xp"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"exercise_attempts": {
                   Row: {
                     "code": string,"created_at": string,"exercise_id": string,"id": number,"language": string,"lesson_slug": string,"module_slug": string,"passed": boolean | null,"passed_count": number,"tests_hash": string,"total_count": number,"track_slug": string,"user_id": string
                   }
@@ -113,7 +141,13 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "get_my_streaks":
+            "backfill_progress":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"completion_kind":
+{ Args: { "p_reason": string }; Returns: string
+                           },
+"get_my_streaks":
 { Args: Record<PropertyKey, never>; Returns: {
               "current_streak": number,"longest_streak": number
             }[]
@@ -144,11 +178,22 @@ export type Database = {
 "is_timezone":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"legacy_lesson_completed":
+{ Args: { "p_lesson_slug": string,"p_user_id": string }; Returns: boolean
+                           },
+"progress_differences":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "measure": string,"new_value": string,"old_value": string,"user_id": string
+            }[]
+                           },
 "record_exercise_attempt":
 { Args: { "p_code": string,"p_exercise_id": string,"p_language": string,"p_lesson_slug": string,"p_module_slug": string,"p_passed_count": number,"p_tests_hash": string,"p_total_count": number,"p_track_slug": string }; Returns: boolean
                            },
 "record_quiz_answer":
 { Args: { "p_correct": boolean,"p_key_hash": string,"p_lesson_slug": string,"p_module_slug": string,"p_option_count": number,"p_question_id": string,"p_selected": (number)[],"p_track_slug": string }; Returns: boolean
+                           },
+"sync_lesson_undone":
+{ Args: { "p_lesson_slug": string,"p_user_id": string }; Returns: undefined
                            },
 "user_streaks":
 { Args: { "p_user_id": string }; Returns: {
