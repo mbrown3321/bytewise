@@ -66,5 +66,8 @@ export async function logIn(page: Page, { email, password }: Reader) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  // Checking a password is slow by design, and slower on a busy CI runner.
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible({
+    timeout: 15_000,
+  });
 }

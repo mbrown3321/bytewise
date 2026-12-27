@@ -67,8 +67,9 @@ jobs:
         with:
           version: 3.7.0
       # Only the database, auth and REST, which are all the app uses. Applies
-      # the migrations too.
-      - run: npm run supabase -- start --exclude realtime,storage,functions,studio,mail,analytics,pooler
+      # the migrations too. --eager, or they'd start on the first test's login
+      # and slow it down.
+      - run: npm run supabase -- start --eager --exclude realtime,storage,functions,studio,mail,analytics,pooler
 
       - run: npm run test:e2e
 
