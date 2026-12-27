@@ -270,7 +270,7 @@ describe("validation errors", () => {
     expectError(
       {
         ...oneLesson("l.mdx"),
-        "lesson-ids.json": ["l", "removed"],
+        "lesson-ids.json": { published: ["l", "removed"], retired: [] },
         "l.mdx": "# L",
       },
       /lesson-ids\.json: no lesson has the published id "removed"/,
@@ -279,15 +279,51 @@ describe("validation errors", () => {
 
   it("rejects a lesson whose id isn't published", () => {
     expectError(
-      { ...oneLesson("l.mdx"), "lesson-ids.json": [], "l.mdx": "# L" },
-      /lesson-ids\.json: add the id "l" of lesson "t\/m\/l" to this list/,
+      {
+        ...oneLesson("l.mdx"),
+        "lesson-ids.json": { published: [], retired: [] },
+        "l.mdx": "# L",
+      },
+      /lesson-ids\.json: add the id "l" of lesson "t\/m\/l" to "published"/,
     );
   });
 
-  it("rejects a published id listed twice", () => {
+  it("accepts a removed lesson's id as retired", () => {
+    const root = contentTree({
+      ...oneLesson("l.mdx"),
+      "lesson-ids.json": { published: ["l"], retired: ["gone"] },
+      "l.mdx": "# L",
+    });
+    expect(() => getTracks(root)).not.toThrow();
+  });
+
+  it("rejects a lesson that reuses a retired id", () => {
     expectError(
-      { ...oneLesson("l.mdx"), "lesson-ids.json": ["l", "l"], "l.mdx": "# L" },
-      /lesson-ids\.json: "l" is listed twice/,
+      {
+        ...oneLesson("l.mdx"),
+        "lesson-ids.json": { published: [], retired: ["l"] },
+        "l.mdx": "# L",
+      },
+      /curriculum\.json: lesson "t\/m\/l" uses the retired id "l"/,
+    );
+  });
+
+  it("rejects an id listed twice", () => {
+    expectError(
+      {
+        ...oneLesson("l.mdx"),
+        "lesson-ids.json": { published: ["l", "l"], retired: [] },
+        "l.mdx": "# L",
+      },
+      /lesson-ids\.json: invalid fields[\s\S]*"l" is listed more than once \(in published\)/,
+    );
+    expectError(
+      {
+        ...oneLesson("l.mdx"),
+        "lesson-ids.json": { published: ["l"], retired: ["l"] },
+        "l.mdx": "# L",
+      },
+      /"l" is listed more than once \(in published and retired\)/,
     );
   });
 

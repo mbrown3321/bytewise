@@ -37,10 +37,7 @@ export const mdxFileSchema = (folder: string, owners: string) =>
     );
 
 export const lessonSchema = z.strictObject({
-  /**
-   * Permanent and unique across the curriculum: saved data refers to the
-   * lesson by it, so it never changes when the lesson moves or is renamed.
-   */
+  /** What saved data refers to the lesson by; see checkLessonIds. */
   id: slugSchema,
   /** The lesson's URL segment, unique within its module. */
   slug: slugSchema,
@@ -72,11 +69,28 @@ export const curriculumSchema = z.strictObject({
 });
 
 /**
- * content/lesson-ids.json: every published lesson id. Each must still belong
- * to a lesson, so changing or removing an id fails until the list is edited
- * too, which makes it a deliberate, reviewed change.
+ * content/lesson-ids.json: the ids of published lessons, and of removed
+ * lessons, which are never reused. An id appears once in all.
  */
-export const publishedLessonIdsSchema = z.array(slugSchema);
+export const lessonIdsSchema = z
+  .strictObject({
+    published: z.array(slugSchema),
+    retired: z.array(slugSchema),
+  })
+  .superRefine(({ published, retired }, ctx) => {
+    const lists = new Map<string, string[]>();
+    for (const [list, ids] of Object.entries({ published, retired })) {
+      for (const id of ids) lists.set(id, [...(lists.get(id) ?? []), list]);
+    }
+    for (const [id, found] of lists) {
+      if (found.length > 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: `"${id}" is listed more than once (in ${[...new Set(found)].join(" and ")})`,
+        });
+      }
+    }
+  });
 
 export type LessonConfig = z.infer<typeof lessonSchema>;
 export type ModuleConfig = z.infer<typeof moduleSchema>;

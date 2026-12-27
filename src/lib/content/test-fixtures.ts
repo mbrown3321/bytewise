@@ -78,9 +78,12 @@ type LessonIds = { modules?: { lessons?: { id?: unknown }[] }[] };
  */
 export const curriculum = (...tracks: object[]) => ({
   "curriculum.json": { tracks },
-  "lesson-ids.json": (tracks as LessonIds[]).flatMap((track) =>
-    (track.modules ?? []).flatMap((mod) =>
-      (mod.lessons ?? []).map((lesson) => lesson.id),
+  "lesson-ids.json": {
+    published: (tracks as LessonIds[]).flatMap((track) =>
+      (track.modules ?? []).flatMap((mod) =>
+        (mod.lessons ?? []).map((lesson) => lesson.id),
+      ),
     ),
-  ),
+    retired: [],
+  },
 });

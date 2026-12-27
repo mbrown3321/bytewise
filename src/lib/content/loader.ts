@@ -3,7 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   curriculumSchema,
-  publishedLessonIdsSchema,
+  lessonIdsSchema,
   type LessonConfig,
   type ModuleConfig,
   type TrackConfig,
@@ -15,10 +15,6 @@ import {
 // The first call validates the whole curriculum, so one bad entry fails the
 // build instead of a single page. Results are cached per root, except in
 // development, where content edits should show up without a restart.
-//
-// A lesson's slug is its URL segment; its id is what saved data refers to,
-// and never changes. content/lesson-ids.json lists every published id, so
-// one that changes or disappears fails the build.
 
 export const CONTENT_ROOT = path.join(process.cwd(), "content");
 
@@ -70,8 +66,15 @@ function loadTracks(root: string): Track[] {
   const file = path.join(root, CURRICULUM_FILE);
   const curriculum = parseJsonFile(file, curriculumSchema);
   checkUniqueSlugs(file, curriculum.tracks);
-  checkLessonIds(root, file, curriculum.tracks);
-  checkLessonFiles(root, file, curriculum.tracks);
+  const lessons = lessonEntries(curriculum.tracks);
+  checkIdsAreSlugs(file, lessons);
+  checkLessonIds(root, file, lessons);
+  checkMdxFiles(
+    root,
+    file,
+    lessons.map(({ name, lesson }) => ({ name, file: lesson.file })),
+    "lesson",
+  );
 
   return curriculum.tracks.map((track) => ({
     ...track,
@@ -190,77 +193,94 @@ export function assertUnique(
   }
 }
 
+/** Every lesson, named by its path ("track/module/lesson") for errors. */
+function lessonEntries(tracks: TrackConfig[]) {
+  return tracks.flatMap((track) =>
+    track.modules.flatMap((mod) =>
+      mod.lessons.map((lesson) => ({
+        name: `${track.slug}/${mod.slug}/${lesson.slug}`,
+        lesson,
+      })),
+    ),
+  );
+}
+
 /**
- * Lesson ids are unique across the curriculum, and content/lesson-ids.json
- * lists exactly the ids in use: a published id can't change or disappear,
- * and a new lesson's id must be added to the list.
+ * Saved data refers to a lesson by its id, so ids are unique across the
+ * curriculum and content/lesson-ids.json pins them: every lesson's id is
+ * published, every published id belongs to a lesson, and a retired id (a
+ * removed lesson's) is never used again, so a new lesson can't inherit an
+ * old one's progress. The file only holds the current lists, so review has
+ * to catch an id dropped from both.
  */
-function checkLessonIds(root: string, file: string, tracks: TrackConfig[]) {
+function checkLessonIds(
+  root: string,
+  file: string,
+  lessons: { name: string; lesson: LessonConfig }[],
+) {
   const names = new Map<string, string>();
-  for (const track of tracks) {
-    for (const mod of track.modules) {
-      for (const lesson of mod.lessons) {
-        const name = `${track.slug}/${mod.slug}/${lesson.slug}`;
-        const other = names.get(lesson.id);
-        if (other) {
-          throw new ContentError(
-            file,
-            `lessons "${other}" and "${name}" both have the id "${lesson.id}"`,
-          );
-        }
-        names.set(lesson.id, name);
-        // Until MAT-280 drops the old progress tables, which key lessons by
-        // slug, a lesson's id is its slug, so the new tables' backfill can
-        // map old rows to ids without a lookup table. With the checks
-        // above, that keeps lesson slugs unique and unchanged too.
-        if (lesson.id !== lesson.slug) {
-          throw new ContentError(
-            file,
-            `lesson "${name}" must use its slug as its id until MAT-280 ` +
-              `(it has the id "${lesson.id}")`,
-          );
-        }
-      }
+  for (const { name, lesson } of lessons) {
+    const other = names.get(lesson.id);
+    if (other) {
+      throw new ContentError(
+        file,
+        `lessons "${other}" and "${name}" both have the id "${lesson.id}"`,
+      );
     }
+    names.set(lesson.id, name);
   }
 
   const idsFile = path.join(root, LESSON_IDS_FILE);
-  const published = parseJsonFile(idsFile, publishedLessonIdsSchema);
-  const seen = new Set<string>();
-  for (const id of published) {
-    if (seen.has(id)) {
-      throw new ContentError(idsFile, `"${id}" is listed twice`);
-    }
-    seen.add(id);
-    if (!names.has(id)) {
+  const { published, retired } = parseJsonFile(idsFile, lessonIdsSchema);
+  for (const id of retired) {
+    const name = names.get(id);
+    if (name) {
       throw new ContentError(
-        idsFile,
-        `no lesson has the published id "${id}"; saved data refers to ` +
-          `lessons by id, so a published id must never change or be removed`,
+        file,
+        `lesson "${name}" uses the retired id "${id}"; give it a new id ` +
+          `(and, until MAT-280, the same new slug)`,
       );
     }
   }
-  for (const [id, name] of names) {
-    if (!seen.has(id)) {
+  for (const id of published) {
+    if (!names.has(id)) {
       throw new ContentError(
         idsFile,
-        `add the id "${id}" of lesson "${name}" to this list`,
+        `no lesson has the published id "${id}"; an id never changes, ` +
+          `and a removed lesson's id moves to "retired"`,
+      );
+    }
+  }
+  const listed = new Set(published);
+  for (const [id, name] of names) {
+    if (!listed.has(id)) {
+      throw new ContentError(
+        idsFile,
+        `add the id "${id}" of lesson "${name}" to "published"`,
       );
     }
   }
 }
 
-/** Every lesson's file must exist, hold only its body, and be used once. */
-function checkLessonFiles(root: string, file: string, tracks: TrackConfig[]) {
-  const entries = tracks.flatMap((track) =>
-    track.modules.flatMap((mod) =>
-      mod.lessons.map((lesson) => ({
-        name: `${track.slug}/${mod.slug}/${lesson.slug}`,
-        file: lesson.file,
-      })),
-    ),
-  );
-  checkMdxFiles(root, file, entries, "lesson");
+/**
+ * The old progress tables key lessons by slug, so until MAT-280 drops them a
+ * lesson's id is its slug: the new tables' backfill maps old rows to ids
+ * without a lookup table, and with checkLessonIds, lesson slugs stay unique
+ * and unchanged. MAT-280 deletes this check.
+ */
+function checkIdsAreSlugs(
+  file: string,
+  lessons: { name: string; lesson: LessonConfig }[],
+) {
+  for (const { name, lesson } of lessons) {
+    if (lesson.id !== lesson.slug) {
+      throw new ContentError(
+        file,
+        `lesson "${name}" must use its slug as its id until MAT-280 ` +
+          `(it has the id "${lesson.id}")`,
+      );
+    }
+  }
 }
 
 /**
