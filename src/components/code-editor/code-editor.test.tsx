@@ -199,6 +199,37 @@ describe("ConsolePanel", () => {
     expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled();
   });
 
+  it("follows the output when the log is resized, e.g. shown again", () => {
+    let resized = () => {};
+    let observed: Element | undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(element: Element) {
+          observed = element;
+        }
+        disconnect() {}
+      },
+    );
+    render(
+      <ConsolePanel
+        lines={[{ stream: "stdout", text: "x" }]}
+        onClear={() => {}}
+      />,
+    );
+    const log = screen.getByRole("log");
+    expect(observed).toBe(log);
+    Object.defineProperty(log, "scrollHeight", { value: 500 });
+    // A hidden log's scroll position is lost.
+    log.scrollTop = 0;
+    resized();
+    expect(log.scrollTop).toBe(500);
+    vi.unstubAllGlobals();
+  });
+
   it("renders extra content after the output", () => {
     render(
       <ConsolePanel lines={[]} onClear={() => {}}>

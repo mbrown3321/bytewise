@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Exercise, ExerciseCode, Hint } from "@/components/exercise/exercise";
-import type { ExerciseCode as Code } from "@/components/exercise/exercise-client";
+import type { ExerciseCode as Code } from "@/components/exercise/use-exercise";
 import { readLessonItems } from "@/lib/content/lesson-plugins";
 import { compileLesson } from "@/lib/content/mdx";
 import type { CodeLanguage } from "@/lib/content/code-languages";

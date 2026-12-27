@@ -7,7 +7,8 @@
  */
 import { Children, isValidElement, type ReactNode } from "react";
 import type { CodeLanguage } from "@/lib/content/code-languages";
-import { ExerciseClient, type ExerciseCode as Code } from "./exercise-client";
+import { ExerciseClient } from "./exercise-client";
+import type { ExerciseCode as Code } from "./use-exercise";
 
 type ExerciseCodeProps = {
   language: CodeLanguage;

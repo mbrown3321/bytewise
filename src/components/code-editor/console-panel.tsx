@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { OutputLine } from "@/lib/runner/types";
 
 type ConsolePanelProps = {
@@ -11,6 +11,10 @@ type ConsolePanelProps = {
   children?: ReactNode;
 };
 
+function followOutput(log: HTMLElement | null, pinned: boolean) {
+  if (log && pinned) log.scrollTop = log.scrollHeight;
+}
+
 /** Program output under the editor: stdout in the normal color, stderr in red. */
 export function ConsolePanel({ lines, onClear, children }: ConsolePanelProps) {
   const logRef = useRef<HTMLDivElement>(null);
@@ -18,9 +22,20 @@ export function ConsolePanel({ lines, onClear, children }: ConsolePanelProps) {
 
   // Follow new output unless the reader has scrolled up to look back.
   useLayoutEffect(() => {
-    const log = logRef.current;
-    if (log && pinned.current) log.scrollTop = log.scrollHeight;
+    followOutput(logRef.current, pinned.current);
   }, [lines, children]);
+
+  // And when the log changes size: a hidden console (an exercise's other
+  // language) loses its scroll position and gets it back when shown again.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      followOutput(log, pinned.current),
+    );
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section

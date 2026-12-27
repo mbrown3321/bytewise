@@ -19,11 +19,11 @@ import type { AttemptResult } from "@/lib/exercise/actions";
 import { CHECK_VERSION_EVENT } from "@/lib/version";
 import { Exercise, ExerciseCode, Hint } from "./exercise";
 import { ExerciseLessonProvider } from "./exercise-lesson";
+import { ExerciseClient } from "./exercise-client";
 import {
   EXERCISE_PASSED_EVENT,
-  ExerciseClient,
   type ExerciseCode as Code,
-} from "./exercise-client";
+} from "./use-exercise";
 
 vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
 // The signed-in reader's id; undefined when signed out.
@@ -326,6 +326,36 @@ describe("ExerciseClient", () => {
     expect(screen.getByText("All tests passed!")).toBeInTheDocument();
   });
 
+  it("finishes a Check in a language the reader has switched away from", async () => {
+    let finish: (() => void) | undefined;
+    await setup(
+      (_, { onOutput }) =>
+        new Promise<RunResult>((resolve) => {
+          finish = () => {
+            onOutput({
+              stream: "stdout",
+              text: results({ name: "one", passed: true }),
+            });
+            resolve({ status: "ok" });
+          };
+        }),
+    );
+    await click("Check");
+    await waitFor(() => expect(finish).toBeDefined());
+    // The picker waits for the shown language's Check.
+    expect(screen.getByRole("button", { name: "JavaScript" })).toBeDisabled();
+    act(() => setCodeLanguage("javascript"));
+    await screen.findByRole("textbox", { name: "JavaScript code" });
+    // JavaScript isn't checking, so it and the picker are ready.
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Python" })).toBeEnabled();
+    await act(async () => finish!());
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    act(() => setCodeLanguage("python"));
+    expect(screen.getByText("All tests passed!")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+  });
+
   it("runs only the reader's code on Run", async () => {
     const { run } = await setup((_, { onOutput }) => {
       onOutput({ stream: "stdout", text: "ran" });
@@ -467,6 +497,33 @@ describe("ExerciseClient attempts", () => {
     expect(
       screen.getByRole("textbox", { name: "JavaScript code" }),
     ).toHaveTextContent("function f() {}");
+  });
+
+  it("doesn't overwrite an edit with saved code that arrives later", async () => {
+    let restore: (
+      saved: Partial<Record<CodeLanguage, string>>,
+    ) => void = () => {};
+    fetchLatestCode.mockReturnValueOnce(
+      new Promise((resolve) => (restore = resolve)),
+    );
+    const python = await setupInLesson(passing);
+    const view = EditorView.findFromDOM(python)!;
+    act(() =>
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: "mine = 1" },
+      }),
+    );
+    await act(async () =>
+      restore({ python: "saved py", javascript: "saved js" }),
+    );
+    expect(python).toHaveTextContent("mine = 1");
+    await click("Run");
+    expect(run.mock.calls.at(-1)?.[0]).toBe("mine = 1");
+    // The language the reader hasn't edited still gets its saved code.
+    await click("JavaScript");
+    expect(
+      await screen.findByRole("textbox", { name: "JavaScript code" }),
+    ).toHaveTextContent("saved js");
   });
 
   describe("when another reader signs in", () => {
