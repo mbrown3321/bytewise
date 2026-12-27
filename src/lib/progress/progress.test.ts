@@ -1,47 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { completedLessons, isCompleted, progressOf, percent } from "./progress";
 
-const ref = (moduleSlug: string, slug: string) => ({
-  trackSlug: "foundations",
-  moduleSlug,
-  slug,
-});
+const basics = [{ id: "a" }, { id: "b" }];
+const loops = [{ id: "c" }, { id: "d" }, { id: "e" }];
+const allLessons = [...basics, ...loops];
 
-const basics = { lessons: [ref("basics", "a"), ref("basics", "b")] };
-const loops = {
-  lessons: [ref("loops", "a"), ref("loops", "b"), ref("loops", "c")],
-};
-const allLessons = [...basics.lessons, ...loops.lessons];
-
-const row = (
-  module_slug: string,
-  lesson_slug: string,
-  track_slug = "foundations",
-) => ({ track_slug, module_slug, lesson_slug });
+const row = (lesson_id: string) => ({ lesson_id });
 
 describe("completedLessons", () => {
-  it("keys rows by their full slug path", () => {
-    const done = completedLessons([row("basics", "a")]);
-    expect(isCompleted(ref("basics", "a"), done)).toBe(true);
-    // The same lesson slug in another module is a different lesson.
-    expect(isCompleted(ref("loops", "a"), done)).toBe(false);
+  it("finds lessons by id", () => {
+    const done = completedLessons([row("a")]);
+    expect(isCompleted({ id: "a" }, done)).toBe(true);
+    expect(isCompleted({ id: "b" }, done)).toBe(false);
   });
 });
 
 describe("progressOf", () => {
-  const done = completedLessons([
-    row("basics", "a"),
-    row("basics", "b"),
-    row("loops", "c"),
-    // Orphans: a renamed lesson, a removed module, and another track.
-    row("basics", "old-slug"),
-    row("gone", "a"),
-    row("basics", "a", "other-track"),
-  ]);
+  // "gone" is no longer in the curriculum.
+  const done = completedLessons(["a", "b", "e", "gone"].map(row));
 
   it("counts only lessons in the curriculum", () => {
-    expect(progressOf(basics.lessons, done)).toEqual({ done: 2, total: 2 });
-    expect(progressOf(loops.lessons, done)).toEqual({ done: 1, total: 3 });
+    expect(progressOf(basics, done)).toEqual({ done: 2, total: 2 });
+    expect(progressOf(loops, done)).toEqual({ done: 1, total: 3 });
     expect(progressOf(allLessons, done)).toEqual({ done: 3, total: 5 });
   });
 

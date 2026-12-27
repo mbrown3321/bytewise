@@ -32,21 +32,14 @@ const track = (slug: string, modules: Record<string, string[]>): Track => ({
 });
 
 const tracks = [
-  track("foundations", { basics: ["a", "b"], loops: ["a"] }),
-  track("cs", { bigo: ["a", "b"] }),
+  track("foundations", { basics: ["a", "b"], loops: ["c"] }),
+  track("cs", { bigo: ["d", "e"] }),
 ];
 
 let clock = 0;
-const row = (
-  track_slug: string,
-  module_slug: string,
-  lesson_slug: string,
-  status = "completed",
-): ActivityRow => ({
-  track_slug,
-  module_slug,
-  lesson_slug,
-  status,
+const row = (lesson_id: string, undone = false): ActivityRow => ({
+  lesson_id,
+  undone,
   updated_at: new Date(Date.UTC(2026, 0, 1, 0, clock++)).toISOString(),
 });
 
@@ -61,8 +54,8 @@ describe("buildDashboard", () => {
 
   it("shows the first unfinished lesson in each started track", () => {
     const { tracks: started, overall } = buildDashboard(tracks, [
-      row("foundations", "basics", "a"),
-      row("foundations", "loops", "a"),
+      row("a"),
+      row("c"),
     ]);
     expect(overall).toEqual({ done: 2, total: 5 });
     expect(started).toHaveLength(1);
@@ -71,27 +64,19 @@ describe("buildDashboard", () => {
     expect(started[0].next?.title).toBe("basics/b");
   });
 
-  it("counts an in-progress lesson as starting its track", () => {
-    const { tracks: started } = buildDashboard(tracks, [
-      row("cs", "bigo", "b", "in_progress"),
-    ]);
+  it("counts a lesson marked not complete as starting its track", () => {
+    const { tracks: started } = buildDashboard(tracks, [row("e", true)]);
     expect(started.map((t) => t.track.slug)).toEqual(["cs"]);
-    expect(started[0].next?.title).toBe("bigo/a");
+    expect(started[0].next?.title).toBe("bigo/d");
   });
 
   it("has no next lesson once a track is complete", () => {
-    const { tracks: started } = buildDashboard(tracks, [
-      row("cs", "bigo", "a"),
-      row("cs", "bigo", "b"),
-    ]);
+    const { tracks: started } = buildDashboard(tracks, [row("d"), row("e")]);
     expect(started[0].next).toBeNull();
   });
 
   it("ignores rows for lessons not in the curriculum", () => {
-    const dashboard = buildDashboard(tracks, [
-      row("gone", "basics", "a"),
-      row("foundations", "basics", "old-slug"),
-    ]);
+    const dashboard = buildDashboard(tracks, [row("gone"), row("removed")]);
     expect(dashboard.tracks).toEqual([]);
     expect(dashboard.recent).toEqual([]);
     expect(dashboard.overall.done).toBe(0);
@@ -99,19 +84,19 @@ describe("buildDashboard", () => {
 
   it("lists recent lessons newest first, up to the limit", () => {
     const rows = [
-      row("foundations", "basics", "a"),
-      row("foundations", "basics", "b", "in_progress"),
-      row("foundations", "loops", "a"),
-      row("cs", "bigo", "a"),
-      row("cs", "bigo", "b"),
-      row("gone", "x", "y"),
+      row("a"),
+      row("b", true),
+      row("c"),
+      row("d"),
+      row("e"),
+      row("gone"),
     ];
     const { recent } = buildDashboard(tracks, rows);
     expect(recent).toHaveLength(RECENT_LIMIT);
     expect(recent.map((r) => r.lesson.title)).toEqual([
-      "bigo/b",
-      "bigo/a",
-      "loops/a",
+      "bigo/e",
+      "bigo/d",
+      "loops/c",
       "basics/b",
       "basics/a",
     ]);

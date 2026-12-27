@@ -1,48 +1,26 @@
 // Progress math, kept pure so it's easy to test. Progress is always counted
-// against the curriculum: rows for lessons that no longer exist (for example
-// after a slug rename) are ignored because only curriculum lessons are looked
-// up.
+// against the curriculum: completions of lessons that no longer exist are
+// ignored because only curriculum lessons are looked up.
 
-export type LessonRef = {
-  trackSlug: string;
-  moduleSlug: string;
-  slug: string;
-};
-
-export type ProgressRow = {
-  track_slug: string;
-  module_slug: string;
-  lesson_slug: string;
-};
+/** A lesson by its permanent id, which outlives its slug, module and track. */
+export type LessonRef = { id: string };
 
 export type Progress = { done: number; total: number };
 
-/** One user's completed lessons, as keys from `lessonKey`. */
+/** The ids of one user's completed lessons. */
 export type CompletedLessons = ReadonlySet<string>;
 
-export function lessonKey(lesson: LessonRef): string {
-  return `${lesson.trackSlug}/${lesson.moduleSlug}/${lesson.slug}`;
-}
-
 export function completedLessons(
-  rows: readonly ProgressRow[],
+  rows: readonly { lesson_id: string }[],
 ): CompletedLessons {
-  return new Set(
-    rows.map((row) =>
-      lessonKey({
-        trackSlug: row.track_slug,
-        moduleSlug: row.module_slug,
-        slug: row.lesson_slug,
-      }),
-    ),
-  );
+  return new Set(rows.map((row) => row.lesson_id));
 }
 
 export function isCompleted(
   lesson: LessonRef,
   completed: CompletedLessons,
 ): boolean {
-  return completed.has(lessonKey(lesson));
+  return completed.has(lesson.id);
 }
 
 /** Progress through a list of curriculum lessons (a module's or a track's). */

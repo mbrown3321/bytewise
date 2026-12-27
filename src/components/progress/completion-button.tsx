@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { setLessonCompleted } from "@/lib/progress/actions";
-import type { LessonRef } from "@/lib/progress/progress";
+import type { LessonSummary } from "@/lib/content/loader";
 import { CompletedMark } from "./progress-display";
 
 // "Mark complete", or "Completed" with an undo, for a signed-in user.
@@ -10,7 +10,7 @@ export function CompletionButton({
   lesson,
   completed,
 }: {
-  lesson: LessonRef;
+  lesson: Pick<LessonSummary, "trackSlug" | "moduleSlug" | "slug">;
   completed: boolean;
 }) {
   const [state, action, pending] = useActionState(setLessonCompleted, {});

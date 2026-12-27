@@ -395,7 +395,7 @@ describe("authoring", () => {
 });
 
 describe("saving answers", () => {
-  const LESSON = { track: "t", module: "m", lesson: "l" };
+  const LESSON = { id: "l", track: "t", module: "m", lesson: "l" };
   const KEY_HASH = "k";
   const inLesson = (node: ReactNode) => (
     <>
@@ -466,7 +466,7 @@ describe("saving answers", () => {
     expect(await screen.findByText("Not quite.")).toBeInTheDocument();
     // Checked options' names include their mark, such as "Incorrect answer".
     expect(screen.getByRole("radio", { name: /^let/ })).toBeChecked();
-    expect(fetchLatestAnswer).toHaveBeenCalledWith(LESSON, "q", KEY_HASH);
+    expect(fetchLatestAnswer).toHaveBeenCalledWith(LESSON.id, "q", KEY_HASH);
     expect(recordQuizAnswer).not.toHaveBeenCalled();
   });
 

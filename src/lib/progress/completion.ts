@@ -15,35 +15,25 @@ export async function completeLessonIfDone(
   lesson: LessonSummary,
   { exercises, questions }: LessonItems,
 ): Promise<boolean> {
-  const key = {
-    user_id: userId,
-    track_slug: lesson.trackSlug,
-    module_slug: lesson.moduleSlug,
-    lesson_slug: lesson.slug,
-  };
-  // One row per item, so repeat passes and answers can't crowd any out.
-  const checks = await Promise.all([
-    ...[...exercises.keys()].map((exerciseId) =>
-      supabase
-        .from("exercise_attempts")
-        .select("id")
-        .match({ ...key, exercise_id: exerciseId, passed: true })
-        .limit(1),
-    ),
+  const items = [
+    ...[...exercises.keys()].map((id) => ({ kind: "exercise", item_id: id })),
     // Only answers to the question as it is now count.
-    ...[...questions].map(([questionId, { hash }]) =>
+    ...[...questions].map(([id, { hash }]) => ({
+      kind: "question",
+      item_id: id,
+      content_hash: hash,
+    })),
+  ];
+  // One row per item, so repeat passes and answers can't crowd any out.
+  const checks = await Promise.all(
+    items.map((item) =>
       supabase
-        .from("quiz_answers")
+        .from("attempts")
         .select("id")
-        .match({
-          ...key,
-          question_id: questionId,
-          key_hash: hash,
-          correct: true,
-        })
+        .match({ user_id: userId, lesson_id: lesson.id, passed: true, ...item })
         .limit(1),
     ),
-  ]);
+  );
   const checkError = checks.find((check) => check.error)?.error;
   if (checkError) {
     console.error("Couldn't load lesson results:", checkError.message);

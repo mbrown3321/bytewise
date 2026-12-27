@@ -1,11 +1,8 @@
 import { cache } from "react";
 import { createClient, type SupabaseClient } from "@/lib/supabase/server";
+import type { LessonSummary } from "@/lib/content/loader";
 import type { ActivityRow } from "./dashboard";
-import {
-  type CompletedLessons,
-  completedLessons,
-  type LessonRef,
-} from "./progress";
+import { type CompletedLessons, completedLessons } from "./progress";
 
 /** The signed-in user's id, or undefined when signed out. */
 export async function getUserId(
@@ -19,12 +16,13 @@ export async function getUserId(
  * Marks a lesson completed for a user, or back to in_progress. Undoing keeps
  * the row rather than deleting it, so the lesson still counts as started.
  * Completing an already-completed lesson (say, from a stale tab, or passing
- * its exercises again) keeps its original completed_at.
+ * its exercises again) keeps its original completed_at. Writes go to
+ * lesson_progress, whose triggers update completions, until MAT-279.
  */
 export async function saveLessonStatus(
   supabase: SupabaseClient,
   userId: string,
-  lesson: LessonRef,
+  lesson: LessonSummary,
   completed: boolean,
 ): Promise<{ error?: { message: string } }> {
   const key = {
@@ -65,10 +63,9 @@ export const getCompletedLessons = cache(
     if (!userId) return null;
 
     const { data, error } = await supabase
-      .from("lesson_progress")
-      .select("track_slug, module_slug, lesson_slug")
-      .eq("user_id", userId)
-      .eq("status", "completed");
+      .from("completions")
+      .select("lesson_id")
+      .match({ user_id: userId, kind: "lesson", undone: false });
     if (error) {
       // Progress is an extra on these pages, so a failed load hides it
       // instead of taking the page down.
@@ -80,10 +77,11 @@ export const getCompletedLessons = cache(
 );
 
 /**
- * All the signed-in user's lesson_progress rows for the dashboard, null when
- * signed out. Unlike getCompletedLessons, a failed query throws: progress is
- * the whole point of the dashboard. Reads the session cookie, so call it only
- * inside a Suspense boundary.
+ * Every lesson the signed-in user has completed, including ones since marked
+ * not complete, for the dashboard. Null when signed out. Unlike
+ * getCompletedLessons, a failed query throws: progress is the whole point of
+ * the dashboard. Reads the session cookie, so call it only inside a Suspense
+ * boundary.
  */
 export async function getLessonActivity(): Promise<ActivityRow[] | null> {
   const supabase = await createClient();
@@ -91,9 +89,9 @@ export async function getLessonActivity(): Promise<ActivityRow[] | null> {
   if (!userId) return null;
 
   const { data, error } = await supabase
-    .from("lesson_progress")
-    .select("track_slug, module_slug, lesson_slug, status, updated_at")
-    .eq("user_id", userId);
+    .from("completions")
+    .select("lesson_id, undone, updated_at")
+    .match({ user_id: userId, kind: "lesson" });
   if (error) throw new Error(`Couldn't load lesson progress: ${error.message}`);
   return data;
 }

@@ -57,14 +57,11 @@ export function QuestionCard({
   const saves = useRef(0);
 
   // Show a signed-in reader their latest answer, checked, as they left it.
-  const trackSlug = lesson?.track;
-  const moduleSlug = lesson?.module;
-  const lessonSlug = lesson?.lesson;
+  const lessonId = lesson?.id;
   useEffect(() => {
-    if (!trackSlug || !moduleSlug || !lessonSlug) return;
+    if (!lessonId) return;
     let current = true;
-    const where = { track: trackSlug, module: moduleSlug, lesson: lessonSlug };
-    fetchLatestAnswer(where, questionId, keyHash).then(
+    fetchLatestAnswer(lessonId, questionId, keyHash).then(
       (saved) => {
         if (!current || !saved || touched.current) return;
         setSelected(new Set(saved));
@@ -75,7 +72,7 @@ export function QuestionCard({
     return () => {
       current = false;
     };
-  }, [trackSlug, moduleSlug, lessonSlug, questionId, keyHash]);
+  }, [lessonId, questionId, keyHash]);
 
   /** Saves a checked answer for a signed-in reader; signed out, does nothing. */
   async function save(answer: number[]) {

@@ -4,6 +4,7 @@ import type { AnswerInput } from "./actions";
 import { answerKeyHash } from "./key-hash";
 
 const LESSON = {
+  id: "l",
   trackSlug: "t",
   moduleSlug: "m",
   slug: "l",
@@ -36,18 +37,18 @@ let rpc: Mock<Rpc>;
 // each question was answered correctly under.
 let passed: Set<string>;
 let correct: Map<string, string>;
-const from = vi.fn((table: string) => ({
+const from = vi.fn(() => ({
   select: () => ({
     match: (filter: {
-      exercise_id?: string;
-      question_id?: string;
-      key_hash?: string;
+      kind: string;
+      item_id: string;
+      content_hash?: string;
     }) => ({
       limit: async () => ({
         data: (
-          table === "exercise_attempts"
-            ? passed.has(filter.exercise_id!)
-            : correct.get(filter.question_id!) === filter.key_hash
+          filter.kind === "exercise"
+            ? passed.has(filter.item_id)
+            : correct.get(filter.item_id) === filter.content_hash
         )
           ? [{ id: 1 }]
           : [],
@@ -87,6 +88,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const { recordQuizAnswer } = await import("./actions");
 
 const input = (overrides: Partial<AnswerInput> = {}): AnswerInput => ({
+  id: "l",
   track: "t",
   module: "m",
   lesson: "l",

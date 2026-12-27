@@ -63,6 +63,7 @@ test("a correct quiz answer earns XP, starts a streak and is restored", async ({
 test("passing the exercise and the quiz completes the lesson", async ({
   page,
 }) => {
+  const total = XP.exercise + answers.length * XP.question + XP.lesson;
   const solution = readFileSync(`solutions/${exerciseId}.js`, "utf8").trim();
 
   await test.step("pass the exercise", async () => {
@@ -89,19 +90,30 @@ test("passing the exercise and the quiz completes the lesson", async ({
       page.getByRole("button", { name: "Mark as not complete" }),
     ).toBeVisible();
     await expect(status(page, "Badge unlocked")).toContainText("First Steps");
-    const total = XP.exercise + answers.length * XP.question + XP.lesson;
     await expect(
       header(page).getByText(`${total} XP`, { exact: true }),
     ).toBeVisible();
   });
 
+  const onDashboard = page
+    .getByRole("region", { name: "Recent activity" })
+    .getByRole("listitem")
+    .filter({ hasText: lesson.title });
   await test.step("the dashboard shows it completed", async () => {
     await page.goto("/dashboard");
+    await expect(onDashboard).toContainText("Completed");
+  });
+
+  await test.step("marking it not complete keeps the XP", async () => {
+    await openLesson(page);
+    await page.getByRole("button", { name: "Mark as not complete" }).click();
     await expect(
-      page
-        .getByRole("region", { name: "Recent activity" })
-        .getByRole("listitem")
-        .filter({ hasText: lesson.title }),
-    ).toContainText("Completed");
+      page.getByRole("button", { name: "Mark complete" }),
+    ).toBeVisible();
+    await page.goto("/dashboard");
+    await expect(onDashboard).toContainText("In progress");
+    await expect(
+      header(page).getByText(`${total} XP`, { exact: true }),
+    ).toBeVisible();
   });
 });

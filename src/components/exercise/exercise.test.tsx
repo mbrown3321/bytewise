@@ -170,7 +170,7 @@ describe("ExerciseClient", () => {
       const page = (mode: "visible" | "hidden") => (
         <Activity mode={mode}>
           <ExerciseLessonProvider
-            lesson={{ track: "t", module: "m", lesson: "l" }}
+            lesson={{ id: "l", track: "t", module: "m", lesson: "l" }}
           >
             <ExerciseClient id="ex" code={CODE} hints={[]} />
           </ExerciseLessonProvider>
@@ -414,7 +414,7 @@ describe("ExerciseClient", () => {
 });
 
 describe("ExerciseClient attempts", () => {
-  const LESSON = { track: "t", module: "m", lesson: "l" };
+  const LESSON = { id: "l", track: "t", module: "m", lesson: "l" };
   const passing: Script = (_, { onOutput }) => {
     onOutput({
       stream: "stdout",

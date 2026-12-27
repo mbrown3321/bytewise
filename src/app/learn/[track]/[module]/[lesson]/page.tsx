@@ -39,7 +39,12 @@ export default async function Page({
       progress={<LessonCompletion lesson={lesson} />}
     >
       <ExerciseLessonProvider
-        lesson={{ track: track.slug, module: mod.slug, lesson: lesson.slug }}
+        lesson={{
+          id: lesson.id,
+          track: track.slug,
+          module: mod.slug,
+          lesson: lesson.slug,
+        }}
       >
         <LessonBody
           source={readLessonSource(lesson)}

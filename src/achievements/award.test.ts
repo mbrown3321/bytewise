@@ -1,19 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { awardBadges } from "./award";
 
-const lesson = (moduleSlug: string, slug: string) => ({
-  trackSlug: "t",
-  moduleSlug,
-  slug,
-});
-
 vi.mock("@/lib/manifest", () => ({
   getTracks: () => [
     {
-      modules: [
-        { lessons: [] },
-        { lessons: [lesson("m", "one"), lesson("m", "two")] },
-      ],
+      modules: [{ lessons: [] }, { lessons: [{ id: "one" }, { id: "two" }] }],
     },
   ],
 }));
@@ -40,19 +31,13 @@ const supabase = {
         }
       : {
           select: () => ({
-            eq: () => ({
-              eq: async (_column: string, reason: string) =>
-                reason === "lesson_completed"
-                  ? {
-                      data: lessons.map((slug) => ({
-                        track_slug: "t",
-                        module_slug: "m",
-                        lesson_slug: slug,
-                      })),
-                      error: null,
-                    }
-                  : { count: exercises, error: null },
-            }),
+            match: async ({ kind }: { kind: string }) =>
+              kind === "lesson"
+                ? {
+                    data: lessons.map((id) => ({ lesson_id: id })),
+                    error: null,
+                  }
+                : { count: exercises, error: null },
           }),
         },
   rpc: () => ({

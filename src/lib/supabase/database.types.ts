@@ -147,6 +147,11 @@ export type Database = {
 "completion_kind":
 { Args: { "p_reason": string }; Returns: string
                            },
+"get_latest_attempts":
+{ Args: { "p_lesson_id": string }; Returns: {
+              "code": string,"content_hash": string,"item_id": string,"kind": string,"language": string,"selected": (number)[]
+            }[]
+                           },
 "get_my_streaks":
 { Args: Record<PropertyKey, never>; Returns: {
               "current_streak": number,"longest_streak": number

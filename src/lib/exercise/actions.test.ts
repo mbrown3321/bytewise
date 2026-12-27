@@ -12,6 +12,7 @@ const TESTS = {
 };
 
 const LESSON = {
+  id: "l",
   trackSlug: "t",
   moduleSlug: "m",
   slug: "l",
@@ -39,9 +40,9 @@ type Rpc = (
 }>;
 let rpc: Mock<Rpc>;
 let passed: Set<string>;
-const match = vi.fn((filter: { exercise_id: string }) => ({
+const match = vi.fn((filter: { item_id: string }) => ({
   limit: async () => ({
-    data: passed.has(filter.exercise_id) ? [{ id: 1 }] : [],
+    data: passed.has(filter.item_id) ? [{ id: 1 }] : [],
     error: null,
   }),
 }));
@@ -76,6 +77,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const { recordExerciseAttempt } = await import("./actions");
 
 const input = (overrides: Partial<AttemptInput> = {}): AttemptInput => ({
+  id: "l",
   track: "t",
   module: "m",
   lesson: "l",
@@ -218,10 +220,9 @@ describe("recordExerciseAttempt", () => {
     });
     expect(match).toHaveBeenCalledWith({
       user_id: "user-1",
-      track_slug: "t",
-      module_slug: "m",
-      lesson_slug: "l",
-      exercise_id: "two",
+      lesson_id: "l",
+      kind: "exercise",
+      item_id: "two",
       passed: true,
     });
     expect(saveLessonStatus).not.toHaveBeenCalled();

@@ -1,18 +1,19 @@
 import type { LessonSummary, Track } from "@/lib/content/loader";
 import {
   completedLessons,
-  lessonKey,
+  isCompleted,
   type Progress,
-  type ProgressRow,
   progressOf,
 } from "./progress";
 
 // What the dashboard shows, worked out from the curriculum and the user's
-// lesson_progress rows. Like the rest of progress, rows for lessons that are
-// no longer in the curriculum are ignored.
+// lesson completions. Like the rest of progress, rows for lessons that are no
+// longer in the curriculum are ignored.
 
-export type ActivityRow = ProgressRow & {
-  status: string;
+export type ActivityRow = {
+  lesson_id: string;
+  /** Marked not complete since. The lesson still counts as started. */
+  undone: boolean;
   updated_at: string;
 };
 
@@ -40,9 +41,7 @@ export function buildDashboard(
   tracks: readonly Track[],
   rows: readonly ActivityRow[],
 ): Dashboard {
-  const completed = completedLessons(
-    rows.filter((row) => row.status === "completed"),
-  );
+  const completed = completedLessons(rows.filter((row) => !row.undone));
   const trackLessons = new Map(
     tracks.map((track) => [
       track.slug,
@@ -52,17 +51,11 @@ export function buildDashboard(
   const lessons = new Map(
     [...trackLessons.values()]
       .flat()
-      .map((lesson): [string, LessonSummary] => [lessonKey(lesson), lesson]),
+      .map((lesson): [string, LessonSummary] => [lesson.id, lesson]),
   );
 
   const known = rows.flatMap((row) => {
-    const lesson = lessons.get(
-      lessonKey({
-        trackSlug: row.track_slug,
-        moduleSlug: row.module_slug,
-        slug: row.lesson_slug,
-      }),
-    );
+    const lesson = lessons.get(row.lesson_id);
     return lesson ? [{ row, lesson }] : [];
   });
   const startedTracks = new Set(known.map(({ lesson }) => lesson.trackSlug));
@@ -76,7 +69,7 @@ export function buildDashboard(
         return {
           track: { slug: track.slug, title: track.title },
           progress: progressOf(own, completed),
-          next: own.find((lesson) => !completed.has(lessonKey(lesson))) ?? null,
+          next: own.find((lesson) => !isCompleted(lesson, completed)) ?? null,
         };
       }),
     recent: known
@@ -84,7 +77,7 @@ export function buildDashboard(
       .slice(0, RECENT_LIMIT)
       .map(({ row, lesson }) => ({
         lesson,
-        completed: row.status === "completed",
+        completed: !row.undone,
       })),
   };
 }

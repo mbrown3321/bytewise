@@ -37,22 +37,20 @@ export async function awardBadges(
   }
 }
 
-/** Counts from xp_events, which keeps a lesson's row when it's undone. */
+/** Counts from completions, which keeps a lesson's row when it's undone. */
 async function loadStats(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<Stats> {
   const [lessons, exercises, streaks] = await Promise.all([
     supabase
-      .from("xp_events")
-      .select("track_slug, module_slug, lesson_slug")
-      .eq("user_id", userId)
-      .eq("reason", "lesson_completed"),
+      .from("completions")
+      .select("lesson_id")
+      .match({ user_id: userId, kind: "lesson" }),
     supabase
-      .from("xp_events")
+      .from("completions")
       .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("reason", "exercise_passed"),
+      .match({ user_id: userId, kind: "exercise" }),
     supabase.rpc("get_my_streaks").single(),
   ]);
   if (lessons.error) throw lessons.error;

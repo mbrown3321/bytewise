@@ -31,15 +31,12 @@ type ExerciseClientProps = {
  * they navigate back to the page.
  */
 function useSavedCode(id: string) {
-  const lesson = useExerciseLesson();
+  const lessonId = useExerciseLesson()?.id;
   const [saved, setSaved] = useState<Partial<Record<CodeLanguage, string>>>({});
-  const track = lesson?.track;
-  const moduleSlug = lesson?.module;
-  const lessonSlug = lesson?.lesson;
   useEffect(() => {
-    if (!track || !moduleSlug || !lessonSlug) return;
+    if (!lessonId) return;
     let current = true;
-    fetchLatestCode({ track, module: moduleSlug, lesson: lessonSlug }, id).then(
+    fetchLatestCode(lessonId, id).then(
       (latest) => {
         if (current) setSaved(latest);
       },
@@ -48,7 +45,7 @@ function useSavedCode(id: string) {
     return () => {
       current = false;
     };
-  }, [track, moduleSlug, lessonSlug, id]);
+  }, [lessonId, id]);
   return saved;
 }
 

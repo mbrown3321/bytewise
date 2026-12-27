@@ -25,8 +25,8 @@ update public.profiles p
   where p.id = v.id;
 
 -- The week starts Monday 00:00 UTC, for everyone.
-insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug, created_at) values
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 50, 'lesson_completed', 't', 'm', 'l',
+insert into public.completions (user_id, xp, kind, lesson_id, item_id, earned_at) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 50, 'lesson', 'l', 'l',
    date_trunc('week', now(), 'UTC') + interval '1 hour');
 
 set local role anon;
@@ -38,10 +38,10 @@ select results_eq(
 
 -- Reader b earned more XP but hasn't opted in.
 reset role;
-insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug, created_at) values
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 50, 'lesson_completed', 't', 'm', 'l',
+insert into public.completions (user_id, xp, kind, lesson_id, item_id, earned_at) values
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 50, 'lesson', 'l', 'l',
    date_trunc('week', now(), 'UTC') + interval '1 hour'),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 50, 'lesson_completed', 't', 'm', 'l2',
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 50, 'lesson', 'l2', 'l2',
    date_trunc('week', now(), 'UTC') + interval '2 hours');
 
 set local role anon;
@@ -54,10 +54,10 @@ select results_eq(
 -- One second before Monday 00:00 UTC is last week, for a and for d, who
 -- earned XP only last week.
 reset role;
-insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug, exercise_id, created_at) values
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 20, 'exercise_passed', 't', 'm', 'l', 'ex',
+insert into public.completions (user_id, xp, kind, lesson_id, item_id, earned_at) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 20, 'exercise', 'l', 'ex',
    date_trunc('week', now(), 'UTC') - interval '1 second'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddddd', 20, 'exercise_passed', 't', 'm', 'l', 'ex',
+  ('dddddddd-dddd-dddd-dddd-dddddddddddd', 20, 'exercise', 'l', 'ex',
    date_trunc('week', now(), 'UTC') - interval '1 second');
 
 set local role anon;
@@ -69,8 +69,8 @@ select results_eq(
 
 -- Reader c earned less than a this week.
 reset role;
-insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug, exercise_id, created_at) values
-  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 20, 'exercise_passed', 't', 'm', 'l', 'ex',
+insert into public.completions (user_id, xp, kind, lesson_id, item_id, earned_at) values
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 20, 'exercise', 'l', 'ex',
    date_trunc('week', now(), 'UTC') + interval '1 hour');
 
 set local role anon;
@@ -97,12 +97,12 @@ select results_eq(
 -- the next rank skips past them, and tied readers are listed by username so
 -- the order is stable.
 reset role;
-insert into public.xp_events (user_id, amount, reason, track_slug, module_slug, lesson_slug, question_id, created_at) values
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 10, 'question_answered', 't', 'm', 'l', 'q1',
+insert into public.completions (user_id, xp, kind, lesson_id, item_id, earned_at) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 10, 'question', 'l', 'q1',
    date_trunc('week', now(), 'UTC') + interval '3 hours'),
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 10, 'question_answered', 't', 'm', 'l', 'q2',
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 10, 'question', 'l', 'q2',
    date_trunc('week', now(), 'UTC') + interval '3 hours'),
-  ('ffffffff-ffff-ffff-ffff-ffffffffffff', 10, 'question_answered', 't', 'm', 'l', 'q1',
+  ('ffffffff-ffff-ffff-ffff-ffffffffffff', 10, 'question', 'l', 'q1',
    date_trunc('week', now(), 'UTC') + interval '3 hours');
 
 set local role anon;
