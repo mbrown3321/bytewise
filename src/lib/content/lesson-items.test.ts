@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { testsHash } from "@/lib/exercise/tests-hash";
 import { getLessonItems } from "./lesson-items";
 import { getLesson, getTracks } from "./loader";
+import { readLessonItems } from "./lesson-plugins";
 import { compileLesson } from "./mdx";
 
 const fence = (info: string, body: string) =>
@@ -28,12 +29,11 @@ const QUESTION = [
   "</Question>",
 ].join("\n");
 
-const items = async (source: string) =>
-  (await compileLesson(source, "lesson", { highlight: false })).items;
+const items = (source: string) => readLessonItems(source, "lesson");
 
-describe("compileLesson's items", () => {
-  it("has each exercise's code, tests and their hash, in order", async () => {
-    const { exercises } = await items(
+describe("readLessonItems", () => {
+  it("has each exercise's code, tests and their hash, in order", () => {
+    const { exercises } = items(
       ["# Lesson", exercise("first"), exercise("second")].join("\n\n"),
     );
     expect([...exercises.keys()]).toEqual(["first", "second"]);
@@ -55,46 +55,51 @@ describe("compileLesson's items", () => {
     });
   });
 
-  it("has the exercises and questions from the same pass", async () => {
-    const { exercises, questions } = await items(
+  it("has the exercises and questions from the same pass", () => {
+    const { exercises, questions } = items(
       [exercise("ex"), QUESTION].join("\n\n"),
     );
     expect([...exercises.keys()]).toEqual(["ex"]);
     expect(questions.get("pick")).toMatchObject({ options: 2, correct: [1] });
   });
 
-  it("is empty for a lesson with neither", async () => {
-    const { exercises, questions } = await items("Just prose.");
+  it("is empty for a lesson with neither", () => {
+    const { exercises, questions } = items("Just prose.");
     expect(exercises.size).toBe(0);
     expect(questions.size).toBe(0);
   });
 
-  it("rejects exercises the page would reject", async () => {
-    await expect(items('<Exercise id="Bad">\n\n</Exercise>')).rejects.toThrow(
+  it("rejects exercises the page would reject", () => {
+    expect(() => items('<Exercise id="Bad">\n\n</Exercise>')).toThrow(
       "lowercase letters",
+    );
+  });
+
+  it("matches the items of the page's compile", async () => {
+    const source = [exercise("ex"), QUESTION].join("\n\n");
+    expect((await compileLesson(source, "lesson")).items).toEqual(
+      items(source),
     );
   });
 });
 
 describe("getLessonItems", () => {
-  it("reads every curriculum lesson", async () => {
+  it("reads every curriculum lesson", () => {
     const lessons = getTracks().flatMap((track) =>
       track.modules.flatMap((mod) => mod.lessons),
     );
-    await Promise.all(lessons.map((lesson) => getLessonItems(lesson)));
+    for (const lesson of lessons) getLessonItems(lesson);
   });
 
-  it("reads a lesson's exercises and questions", async () => {
-    const exercises = (
-      await getLessonItems(
-        getLesson("cs-for-working-devs", "big-o", "big-o-in-everyday-code")!,
-      )
-    ).exercises;
+  it("reads a lesson's exercises and questions", () => {
+    const { exercises } = getLessonItems(
+      getLesson("cs-for-working-devs", "big-o", "big-o-in-everyday-code")!,
+    );
     const tests = exercises.get("first-duplicate")?.tests;
     expect(tests?.python.map((t) => t.name)).toContain("no duplicates");
     expect(tests?.javascript.length).toBe(tests?.python.length);
 
-    const { questions } = await getLessonItems(
+    const { questions } = getLessonItems(
       getLesson("foundations", "values-and-variables", "values-and-types")!,
     );
     expect(questions.size).toBeGreaterThan(0);

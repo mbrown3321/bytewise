@@ -78,15 +78,18 @@ class Checker {
     this.js = js;
   }
 
-  /** Checks one lesson and returns its exercise ids. */
-  checkLesson(file: string): string[] {
+  /**
+   * Checks one lesson and returns its exercise ids, or undefined if the
+   * lesson can't be read.
+   */
+  checkLesson(file: string): string[] | undefined {
     const name = display(file);
     let lesson;
     try {
       lesson = readLessonCode(fs.readFileSync(file, "utf8"), name);
     } catch (error) {
       this.failures.push(error instanceof Error ? error.message : `${error}`);
-      return [];
+      return undefined;
     }
     for (const example of lesson.examples) {
       this.examples++;
@@ -177,11 +180,14 @@ async function main(args: string[]): Promise<boolean> {
   const { failures } = checker;
   // Solutions are found by exercise id, so ids must be unique across lessons.
   const exerciseIds = new Map<string, string>();
+  let allRead = true;
 
   try {
     for (const file of files) {
       const before = failures.length;
-      for (const id of checker.checkLesson(file)) {
+      const ids = checker.checkLesson(file);
+      if (!ids) allRead = false;
+      for (const id of ids ?? []) {
         const other = exerciseIds.get(id);
         if (other)
           failures.push(
@@ -196,8 +202,9 @@ async function main(args: string[]): Promise<boolean> {
     py.dispose();
   }
 
-  // Only when checking every lesson can a solution be known to be unused.
-  if (!args.length) {
+  // Only when every lesson was checked, and read, can a solution be known to
+  // be unused.
+  if (!args.length && allRead) {
     for (const entry of fs.readdirSync(SOLUTIONS)) {
       // Skips hidden files (.DS_Store) and any that aren't solutions.
       const id = /^([^.].*)\.(py|js)$/.exec(entry)?.[1];

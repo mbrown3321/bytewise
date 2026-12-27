@@ -1,4 +1,4 @@
-import type { QuizAnswerKey } from "./lesson-plugins";
+import type { QuizAnswerKey } from "./remark-quiz";
 
 /** Whether `selected` (option indexes) is exactly the correct options. */
 export function isCorrect(key: QuizAnswerKey, selected: readonly number[]) {

@@ -29,7 +29,7 @@ export async function recordExerciseAttempt(
   input: AttemptInput,
 ): Promise<AttemptResult> {
   const lesson = getLesson(input.track, input.module, input.lesson);
-  const items = lesson ? await getLessonItems(lesson) : undefined;
+  const items = lesson && getLessonItems(lesson);
   const exercise = items?.exercises.get(input.exerciseId);
   if (!lesson || !items || !exercise || !isCodeLanguage(input.language)) {
     return { saved: false, error: "This exercise no longer exists." };

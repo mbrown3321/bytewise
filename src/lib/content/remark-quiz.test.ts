@@ -4,7 +4,7 @@ import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vitest";
 import { answerKeyHash } from "@/lib/quiz/key-hash";
-import { compileLesson } from "./mdx";
+import { readLessonItems } from "./lesson-plugins";
 import { remarkQuiz } from "./remark-quiz";
 
 /** The keyHash attribute remarkQuiz gives each <Question>, in order. */
@@ -31,7 +31,7 @@ function keyHashes(source: string): unknown[] {
 
 /** The answer keys remarkQuiz records, as the server reads them. */
 const questions = async (source: string, path = "lesson") =>
-  (await compileLesson(source, path, { highlight: false })).items.questions;
+  readLessonItems(source, path).questions;
 
 const question = (id: string) =>
   [
@@ -191,6 +191,21 @@ describe("remarkQuiz checks", () => {
       "a prompt only in an explanation",
       quiz(ONE, TWO, "  <Explanation>Why.</Explanation>"),
       "A <Question> needs a prompt.",
+    ],
+    [
+      "only a comment as its prompt",
+      quiz("  {/* TODO */}", ONE, TWO),
+      "A <Question> needs a prompt.",
+    ],
+    [
+      "only a comment on its own line as its prompt",
+      quiz("", "{/* TODO */}", "", ONE, TWO),
+      "A <Question> needs a prompt.",
+    ],
+    [
+      "an option holding only a comment",
+      quiz(PROMPT, TWO, "  <Option>{/* later */}</Option>"),
+      "An <Option> needs content.",
     ],
     [
       "one option",

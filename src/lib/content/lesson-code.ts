@@ -2,7 +2,8 @@ import { createProcessor } from "@mdx-js/mdx";
 import type { Code, Nodes, Parent, Root } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import type { CodeLanguage } from "./code-languages";
-import { type ExerciseItem, LESSON_REMARK_PLUGINS } from "./lesson-plugins";
+import { LESSON_REMARK_PLUGINS, lessonItems } from "./lesson-plugins";
+import type { ExerciseItem } from "./remark-exercise";
 
 /*
  * The runnable code in a lesson, for `npm run check:content`
@@ -94,7 +95,7 @@ export function readLessonCode(source: string, path = "lesson"): LessonCode {
       }
     });
   })(tree!);
-  const exercises = [...(file.data.exercises ?? [])].map(([id, item]) => ({
+  const exercises = [...lessonItems(file).exercises].map(([id, item]) => ({
     id,
     ...item,
   }));

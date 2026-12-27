@@ -47,17 +47,26 @@ const containsMarker = (node: Nodes): boolean =>
   "children" in node &&
   node.children.some((child) => isMarker(child) || containsMarker(child));
 
-// Whether `node` has nothing to show: only whitespace text, if anything.
+// An expression that renders nothing: empty, or only comments ({/* … */}).
+const isEmptyExpression = (value: string) =>
+  value.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "").trim() === "";
+
+// Whether `node` has nothing to show: only whitespace text and empty
+// expressions, if anything.
 const isBlank = (node: Nodes): boolean =>
   node.type === "text"
     ? node.value.trim() === ""
-    : "children" in node &&
-      !isJsx(node) &&
-      node.children.every((child) => isBlank(child));
+    : node.type === "mdxFlowExpression" || node.type === "mdxTextExpression"
+      ? isEmptyExpression(node.value)
+      : "children" in node &&
+        !isJsx(node) &&
+        node.children.every((child) => isBlank(child));
 
 // Whether `node` holds some of the question's prompt: anything but the
 // <Option>s and <Explanation>, which <Question> lifts out of the paragraph
-// MDX wraps them in when they're on consecutive lines.
+// MDX wraps them in when they're on consecutive lines. Keep this in step with
+// `collect` in <Question> (src/components/quiz/quiz.tsx), which splits the
+// rendered children the same way.
 const hasPrompt = (node: Nodes): boolean =>
   !isMarker(node) &&
   (containsMarker(node)
@@ -99,6 +108,7 @@ function isCorrect(option: Jsx, fail: (reason: string) => never): boolean {
 export function remarkQuiz() {
   return (tree: Root, file: VFile) => {
     const path = file.path ?? "lesson";
+    const source = String(file.value);
     const questions = new Map<string, QuizAnswerKey>();
 
     for (const question of findAll(tree, "Question")) {
@@ -142,7 +152,6 @@ export function remarkQuiz() {
       if (explanations.length > 1) {
         fail("A <Question> can have only one <Explanation>.");
       }
-      const source = String(file.value);
       const hash = answerKeyHash(
         options.map((option) =>
           source.slice(

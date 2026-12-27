@@ -1,25 +1,20 @@
-import type { LessonItems } from "./lesson-plugins";
+import { type LessonItems, readLessonItems } from "./lesson-plugins";
 import { type LessonSummary, readLessonSource } from "./loader";
-import { compileLesson } from "./mdx";
 
-const cache = new Map<string, Promise<LessonItems>>();
+const cache = new Map<string, LessonItems>();
 
 /**
- * A curriculum lesson's exercises and quiz questions, from the same compile
- * as its page; cached outside development.
+ * A curriculum lesson's exercises and quiz questions, read with the same
+ * remark plugins as its page; cached outside development, so edits show up
+ * in `npm run dev`.
  */
-export function getLessonItems(lesson: LessonSummary): Promise<LessonItems> {
+export function getLessonItems(lesson: LessonSummary): LessonItems {
   const cached = cache.get(lesson.file);
   if (cached) return cached;
-  const items = compileLesson(
+  const items = readLessonItems(
     readLessonSource(lesson),
     `content/${lesson.file}`,
-    { highlight: false },
-  ).then(({ items }) => items);
-  if (process.env.NODE_ENV !== "development") {
-    cache.set(lesson.file, items);
-    // Let the next request try again instead of reusing the failure.
-    items.catch(() => cache.delete(lesson.file));
-  }
+  );
+  if (process.env.NODE_ENV !== "development") cache.set(lesson.file, items);
   return items;
 }

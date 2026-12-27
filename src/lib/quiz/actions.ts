@@ -38,7 +38,7 @@ export async function recordQuizAnswer(
   input: AnswerInput,
 ): Promise<AnswerResult> {
   const lesson = getLesson(input.track, input.module, input.lesson);
-  const items = lesson ? await getLessonItems(lesson) : undefined;
+  const items = lesson && getLessonItems(lesson);
   const key = items?.questions.get(input.questionId);
   if (!lesson || !items || !key) {
     return { saved: false, error: "This question no longer exists." };

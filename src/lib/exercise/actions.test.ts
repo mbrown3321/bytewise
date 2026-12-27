@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import type { ExerciseItem } from "@/lib/content/lesson-plugins";
+import type { ExerciseItem } from "@/lib/content/remark-exercise";
 import type { AttemptInput } from "./attempts";
 import { testsHash } from "./tests-hash";
 
@@ -62,7 +62,7 @@ vi.mock("@/lib/content/loader", () => ({
     track === "t" && module === "m" && lesson === "l" ? LESSON : undefined,
 }));
 vi.mock("@/lib/content/lesson-items", () => ({
-  getLessonItems: async () => ({ exercises, questions: new Map() }),
+  getLessonItems: () => ({ exercises, questions: new Map() }),
 }));
 vi.mock("@/lib/progress/data", () => ({
   getUserId: async () => userId,
