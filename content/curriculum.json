@@ -473,6 +473,13 @@
               "summary": "See that branches, HEAD, tags and origin/main are just names for commits, and use the reflog to get back commits that seem lost.",
               "minutes": 15,
               "file": "cs-for-working-devs/git-internals/branches-head-and-refs.mdx"
+            },
+            {
+              "slug": "merging-and-rebasing-under-the-hood",
+              "title": "Merging and rebasing under the hood",
+              "summary": "Find the merge base, see when git fast-forwards or does a three-way merge, and see why a rebase makes new commits that shouldn't be shared.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/git-internals/merging-and-rebasing-under-the-hood.mdx"
             }
           ]
         }

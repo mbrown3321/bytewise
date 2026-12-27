@@ -1,0 +1,366 @@
+[Branches and merging](/learn/foundations/version-control/branches-and-merging) showed what `git merge` does from the outside: sometimes it fast-forwards, sometimes it makes a merge commit, and sometimes it stops with a conflict. With the last two lessons' model of objects and refs, you can see why it picks each one, and what `git rebase` does differently. It all starts with one question: where did the two branches split?
+
+## The merge base
+
+Here's a cookbook repository where `main` and a `desserts` branch have both moved on since they split:
+
+```console
+$ git log --oneline --graph --all
+* b571482 (HEAD -> main) Add garlic to the soup
+| * 5aaf0b5 (desserts) Ice the cake
+| * 73f4a06 Add a cake recipe
+|/
+* 3166352 Salt the pancakes
+* f3101f6 Add first recipes
+```
+
+Before merging, git finds the **merge base**: the newest commit reachable from both branches (strictly, a common ancestor that isn't an ancestor of another common ancestor, using reachability from [Branches, HEAD, and refs](/learn/cs-for-working-devs/git-internals/branches-head-and-refs)). `git merge-base` shows it:
+
+```console
+$ git merge-base main desserts
+3166352603065715967eb8713e78416631ff15a2
+```
+
+"Salt the pancakes" is where the branches split. Everything after it is what each side changed, and the merge base decides what kind of merge happens.
+
+## Fast-forward merges
+
+If the merge base is the commit you're on, your branch hasn't moved since the other split off, so there's nothing to combine: git just moves your branch's ref forward to the other branch's commit. That's a **fast-forward**, and it's how the `salt` branch was merged into `main` earlier in this repository's life:
+
+```console
+$ git merge salt
+Updating f3101f6..3166352
+Fast-forward
+ recipes/pancakes.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+`Updating f3101f6..3166352` is the whole story: `main` held `f3101f6`, and now it holds `3166352`. No new objects were made. (If you'd rather always record a merge, `git merge --no-ff` makes a merge commit even when a fast-forward is possible.)
+
+## Three-way merges
+
+When both branches have moved on, as `main` and `desserts` have, git does a **three-way merge**. It compares three snapshots: the merge base, your branch (**ours**), and the other branch (**theirs**). For each file, and within a file for each part of it:
+
+- If ours and theirs are the same, there's nothing to decide.
+- If only one side changed it since the base, git takes that side's version.
+- If both sides changed it differently, that's a **conflict**.
+
+The base is what makes this work. With only the two branch tips, git couldn't tell "`desserts` added `cake.md`" from "`main` deleted `cake.md`". The base answers it: `cake.md` wasn't there before, so `desserts` added it.
+
+Here, `main` changed `soup.md` and `desserts` added `cake.md`, so nothing conflicts:
+
+```console
+$ git merge desserts
+Merge made by the 'ort' strategy.
+ recipes/cake.md | 3 +++
+ 1 file changed, 3 insertions(+)
+ create mode 100644 recipes/cake.md
+```
+
+Git builds a tree from the merged files and records it in a **merge commit**. It's an ordinary commit object, except that it has two `parent` lines, ours first:
+
+```console
+$ git cat-file -p HEAD
+tree 7c6cf8c481cc620bed26257b4d76b08828682167
+parent b57148290f80bd939ea1442939f18fabde701247
+parent 5aaf0b533150b43d0de40ea5dbb2e449d2824615
+author Ada Lovelace <ada@example.com> 1772701200 +0000
+committer Ada Lovelace <ada@example.com> 1772701200 +0000
+
+Merge branch 'desserts'
+```
+
+Both histories are now reachable from `main`, and none of the existing commits changed:
+
+```console
+$ git log --oneline --graph
+*   8a229ee (HEAD -> main) Merge branch 'desserts'
+|\
+| * 5aaf0b5 (desserts) Ice the cake
+| * 73f4a06 Add a cake recipe
+* | b571482 Add garlic to the soup
+|/
+* 3166352 Salt the pancakes
+* f3101f6 Add first recipes
+```
+
+The next time these branches meet, their merge base will be `5aaf0b5` or later, so git won't try to merge the cake changes again. That's what the second parent is for.
+
+### Conflicts, with the base showing
+
+By default, conflict markers show only ours and theirs, as in [Branches and merging](/learn/foundations/version-control/branches-and-merging). With `merge.conflictStyle` set to `diff3`, they show the base too, which tells you what each side actually changed. Here `main` added basil to the soup while a `soups` branch roasted the tomatoes:
+
+```console
+$ git -c merge.conflictStyle=diff3 merge soups
+Auto-merging recipes/soup.md
+CONFLICT (content): Merge conflict in recipes/soup.md
+Automatic merge failed; fix conflicts and then commit the result.
+
+$ cat recipes/soup.md
+<<<<<<< HEAD
+Tomato and basil soup
+Tomatoes, onion, garlic, basil, stock.
+||||||| 8a229ee
+Tomato soup
+Tomatoes, onion, garlic, stock.
+=======
+Roasted tomato soup
+Tomatoes, onion, garlic, stock.
+>>>>>>> soups
+```
+
+The middle section is the base, `8a229ee`. Comparing it with each side shows that both renamed the soup and only `main` changed the ingredients, so the right answer is probably "Roasted tomato and basil soup" with basil in the list. To use this style everywhere, run `git config --global merge.conflictStyle zdiff3` (the same, with the common lines moved out of the markers). [Resolve a merge conflict](/git/resolve-merge-conflict) has the steps for finishing a merge.
+
+## Rebasing
+
+A `drinks` branch has two commits, "Add lemonade" and "Add iced tea", and `main` has moved on since it started, with "Add basil to the soup". Instead of merging, you can **rebase** `drinks` onto `main`:
+
+```console
+$ git switch drinks
+Switched to branch 'drinks'
+
+$ git rebase main
+Successfully rebased and updated refs/heads/drinks.
+```
+
+A rebase finds the merge base, takes the commits on your branch since then, and **replays** them one at a time on top of the new base. Replaying a commit means working out the change it made (its diff against its parent) and applying that change to the new parent, just like `git cherry-pick`. Then git moves the branch's ref to the last new commit:
+
+<CommitGraph>
+```commits before
+8a229ee Merge branch 'desserts'
+b4c4dae Add basil to the soup (main)
+6501b74 ^8a229ee Add lemonade
+0c97639 Add iced tea (HEAD -> drinks)
+```
+```commits after rebase
+8a229ee Merge branch 'desserts'
+b4c4dae Add basil to the soup (main)
+6501b74 ^8a229ee Add lemonade
+0c97639 Add iced tea
+0d23565 ^b4c4dae Add lemonade
+bda2e4e Add iced tea (HEAD -> drinks)
+```
+</CommitGraph>
+
+The replayed commits make the same changes with the same messages, but they're new objects with new hashes. They have to be: a commit's hash covers its parent, and their parents are different. Compare the old and new "Add iced tea":
+
+```console
+$ git cat-file -p drinks@{1}
+tree a1bf6da97cbf268d9c36742c9b60f12f3db436a1
+parent 6501b74beabf08c3842aa7919cbe60fe132e2dd7
+author Ada Lovelace <ada@example.com> 1772794800 +0000
+committer Ada Lovelace <ada@example.com> 1772794800 +0000
+
+Add iced tea
+
+$ git cat-file -p HEAD
+tree 3492543a5b803584f3df837ccc219eeb662210ff
+parent 0d235652e4932fb009ba496dc705d97b2e939c26
+author Ada Lovelace <ada@example.com> 1772794800 +0000
+committer Ada Lovelace <ada@example.com> 1772874000 +0000
+
+Add iced tea
+```
+
+The parent is different, so is the tree (the new one has the basil soup from `main` in it), and the committer time is when the rebase ran. The author, author time and message carried over. The old commits still exist, unreachable from any branch, and `drinks@{1}` in the reflog still points to them, so a rebase you regret can be undone with `git reset --hard drinks@{1}`.
+
+Now `main` is an ancestor of `drinks`, so merging `drinks` into `main` is a fast-forward, and history stays a straight line.
+
+A rebase can conflict too, once for each replayed commit that clashes: resolve each one and run `git rebase --continue`. That's the cost of a straight history: a merge resolves all the differences once, while a rebase may make you resolve the same clash in several commits.
+
+## Why rewriting shared history causes trouble
+
+A rebase makes new commits and moves a ref. That's harmless while the old commits exist only in your clone. Once someone else has them, you and they have two different histories of the same work.
+
+Say you'd pushed `drinks` before rebasing, and a teammate had pulled it and added a commit. You force-push the rebased branch. Their `drinks` is still built on the old commits, so when they pull, git sees two diverged histories. With `pull.rebase false`, the setting from [Undoing mistakes and sharing with GitHub](/learn/foundations/version-control/undoing-and-sharing), it merges them. The same changes now appear twice, as the old commits and the new copies:
+
+<CommitGraph>
+```commits before
+8a229ee Merge branch 'desserts'
+b4c4dae Add basil to the soup (main)
+6501b74 ^8a229ee Add lemonade
+0c97639 Add iced tea (origin/drinks)
+c5d6e7f Add a smoothie (HEAD -> drinks)
+```
+```commits after their pull
+8a229ee Merge branch 'desserts'
+b4c4dae Add basil to the soup (main)
+6501b74 ^8a229ee Add lemonade
+0c97639 Add iced tea
+c5d6e7f Add a smoothie
+0d23565 ^b4c4dae Add lemonade
+bda2e4e Add iced tea (origin/drinks)
+f1a2b3c ^c5d6e7f ^bda2e4e Merge branch 'drinks' of github.com:you/cookbook (HEAD -> drinks)
+```
+</CommitGraph>
+
+If they push that, the old commits are back on the remote. And if they'd pushed the smoothie before your force-push, it would have vanished from the remote without anyone noticing. `git push --force-with-lease` refuses in that case, because the remote's branch isn't where your `origin/drinks` says it was. (That check uses your last fetch, so if something fetched in the background since you last looked, such as your editor, `--force-with-lease` can't protect you. Adding `--force-if-includes` closes that gap.)
+
+So the rule from [Undoing mistakes and sharing with GitHub](/learn/foundations/version-control/undoing-and-sharing) holds for rebases too: **rewrite commits only while they're yours alone.** Rebasing your own branch before you share it, or onto the latest `main` before a pull request, is fine. Rebasing `main`, or a branch others build on, isn't. [Update my branch with main](/git/update-branch-with-main) compares the two approaches in practice.
+
+## Check your understanding
+
+<Quiz title="Merging and rebasing under the hood">
+  <Question id="fast-forward-when">
+    When does `git merge other` fast-forward?
+    <Option>When the two branches changed different files</Option>
+    <Option correct>When the merge base is the commit you're on, so your branch has nothing the other lacks</Option>
+    <Option>When the other branch has only one commit</Option>
+    <Explanation>A fast-forward only moves your ref. That's possible when your commit is already in the other branch's history. Changing different files avoids conflicts, but if both branches moved on, git still needs a merge commit.</Explanation>
+  </Question>
+
+  <Question id="why-base">
+    Why does a three-way merge need the merge base, and not just the two branch tips?
+    <Option correct>To tell which side changed something, so it can take that side's version</Option>
+    <Option>To find the newest version of each file by its timestamp</Option>
+    <Option>Because the merge commit's first parent is the merge base</Option>
+    <Explanation>If a file differs between the tips, only the base shows whether one side changed it (take that side) or both did (a conflict). A merge commit's parents are the two tips, not the base.</Explanation>
+  </Question>
+
+  <Question id="rebase-hashes">
+    After a rebase, why do your commits have new hashes, even when no conflict changed them?
+    <Option>Rebasing compresses the commits differently</Option>
+    <Option correct>Each replayed commit has a new parent (and usually a new tree), and a commit's hash covers both</Option>
+    <Option>Git adds the word "rebased" to each message</Option>
+    <Explanation>A commit object names its tree and its parent, so putting the same change on a different parent makes a different object. The old commits still exist until they're garbage collected.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="merge-internals">
+
+Write the two halves of a merge.
+
+- `merge_base(commits, a, b)` takes `commits`, which maps each commit id to a list of its parent ids, and returns the best common ancestor of `a` and `b`: a commit reachable from both (counting each commit as reachable from itself) that isn't an ancestor of another such commit. Follow every parent, not just the first. Return `None` (`null` in JavaScript) if they have no common ancestor. The tests only use histories with a single best answer.
+- `merge_files(base, ours, theirs)` does a three-way merge of whole files. Each argument maps file paths to contents, and a missing path means the file doesn't exist in that snapshot. For each path in any of them: if ours and theirs agree, keep that; if only one side differs from the base, take that side; otherwise it's a conflict. Treat a missing file as one more version, so deleting a file is a change too. Return `{"files": ..., "conflicts": ...}`: the merged files, without missing ones or conflicted ones, and a sorted list of conflicted paths.
+
+```python starter
+def merge_base(commits, a, b):
+    pass
+
+def merge_files(base, ours, theirs):
+    pass
+```
+```python test finds the merge base
+commits = {"h": ["g"], "a": [], "d": ["c"], "b": ["a"], "e": ["b"], "m": ["e", "d"], "c": ["b"], "f": ["m"], "g": ["m"]}
+assert_equal(merge_base(commits, "e", "d"), "b")
+assert_equal(merge_base(commits, "d", "e"), "b")
+assert_equal(merge_base(commits, "f", "h"), "m")
+assert_equal(merge_base(commits, "a", "h"), "a")
+assert_equal(merge_base(commits, "h", "h"), "h")
+```
+```python test follows every parent
+commits = {"a": [], "b": ["a"], "c": ["b"], "d": ["c"], "e": ["b"], "m": ["e", "d"]}
+assert_equal(merge_base(commits, "m", "c"), "c")
+assert_equal(merge_base(commits, "c", "m"), "c")
+```
+```python test picks the best common ancestor
+commits = {"r": [], "s": ["r"], "t": ["s"], "u": ["t"], "v": ["u"], "x": ["r", "v"], "y": ["u"]}
+assert_equal(merge_base(commits, "x", "y"), "u")
+assert_equal(merge_base(commits, "y", "x"), "u")
+commits = {"r": [], "s": ["r"], "t": ["s"], "u": ["t"], "v": ["u"], "w": ["u"], "x": ["r", "v"], "y": ["r", "w"]}
+assert_equal(merge_base(commits, "x", "y"), "u")
+commits = {"a": [], "b": ["a"], "p": [], "q": ["p"]}
+assert_equal(merge_base(commits, "b", "q"), None)
+```
+```python test merges changed and added files
+base = {"soup.md": "tomato", "cake.md": "flour", "tea.md": "tea"}
+ours = {"soup.md": "tomato, garlic", "cake.md": "flour", "tea.md": "tea", "salad.md": "lettuce"}
+theirs = {"soup.md": "tomato", "cake.md": "flour, icing", "tea.md": "tea", "pie.md": "apples"}
+assert_equal(
+    merge_files(base, ours, theirs),
+    {"files": {"soup.md": "tomato, garlic", "cake.md": "flour, icing", "tea.md": "tea", "salad.md": "lettuce", "pie.md": "apples"}, "conflicts": []},
+)
+ours = {"soup.md": "tomato, basil", "cake.md": "flour", "tea.md": "iced tea"}
+theirs = {"soup.md": "roasted tomato", "cake.md": "flour", "tea.md": "iced tea"}
+assert_equal(
+    merge_files(base, ours, theirs),
+    {"files": {"cake.md": "flour", "tea.md": "iced tea"}, "conflicts": ["soup.md"]},
+)
+```
+```python test handles deleted and added files
+base = {"soup.md": "tomato", "cake.md": "flour", "tea.md": "tea", "pie.md": "apples"}
+ours = {"tea.md": "green tea", "jam.md": "plums", "zest.md": "lemon", "apple.md": "green"}
+theirs = {"soup.md": "tomato", "cake.md": "flour, icing", "jam.md": "plums", "zest.md": "lime", "apple.md": "red"}
+assert_equal(
+    merge_files(base, ours, theirs),
+    {"files": {"jam.md": "plums"}, "conflicts": ["apple.md", "cake.md", "tea.md", "zest.md"]},
+)
+```
+```js starter
+function mergeBase(commits, a, b) {
+}
+
+function mergeFiles(base, ours, theirs) {
+}
+```
+```js test finds the merge base
+const commits = { h: ["g"], a: [], d: ["c"], b: ["a"], e: ["b"], m: ["e", "d"], c: ["b"], f: ["m"], g: ["m"] };
+assertEqual(mergeBase(commits, "e", "d"), "b");
+assertEqual(mergeBase(commits, "d", "e"), "b");
+assertEqual(mergeBase(commits, "f", "h"), "m");
+assertEqual(mergeBase(commits, "a", "h"), "a");
+assertEqual(mergeBase(commits, "h", "h"), "h");
+```
+```js test follows every parent
+const commits = { a: [], b: ["a"], c: ["b"], d: ["c"], e: ["b"], m: ["e", "d"] };
+assertEqual(mergeBase(commits, "m", "c"), "c");
+assertEqual(mergeBase(commits, "c", "m"), "c");
+```
+```js test picks the best common ancestor
+let commits = { r: [], s: ["r"], t: ["s"], u: ["t"], v: ["u"], x: ["r", "v"], y: ["u"] };
+assertEqual(mergeBase(commits, "x", "y"), "u");
+assertEqual(mergeBase(commits, "y", "x"), "u");
+commits = { r: [], s: ["r"], t: ["s"], u: ["t"], v: ["u"], w: ["u"], x: ["r", "v"], y: ["r", "w"] };
+assertEqual(mergeBase(commits, "x", "y"), "u");
+commits = { a: [], b: ["a"], p: [], q: ["p"] };
+assertEqual(mergeBase(commits, "b", "q"), null);
+```
+```js test merges changed and added files
+const base = { "soup.md": "tomato", "cake.md": "flour", "tea.md": "tea" };
+assertEqual(
+  mergeFiles(
+    base,
+    { "soup.md": "tomato, garlic", "cake.md": "flour", "tea.md": "tea", "salad.md": "lettuce" },
+    { "soup.md": "tomato", "cake.md": "flour, icing", "tea.md": "tea", "pie.md": "apples" },
+  ),
+  {
+    files: { "soup.md": "tomato, garlic", "cake.md": "flour, icing", "tea.md": "tea", "salad.md": "lettuce", "pie.md": "apples" },
+    conflicts: [],
+  },
+);
+assertEqual(
+  mergeFiles(
+    base,
+    { "soup.md": "tomato, basil", "cake.md": "flour", "tea.md": "iced tea" },
+    { "soup.md": "roasted tomato", "cake.md": "flour", "tea.md": "iced tea" },
+  ),
+  { files: { "cake.md": "flour", "tea.md": "iced tea" }, conflicts: ["soup.md"] },
+);
+```
+```js test handles deleted and added files
+assertEqual(
+  mergeFiles(
+    { "soup.md": "tomato", "cake.md": "flour", "tea.md": "tea", "pie.md": "apples" },
+    { "tea.md": "green tea", "jam.md": "plums", "zest.md": "lemon", "apple.md": "green" },
+    { "soup.md": "tomato", "cake.md": "flour, icing", "jam.md": "plums", "zest.md": "lime", "apple.md": "red" },
+  ),
+  { files: { "jam.md": "plums" }, conflicts: ["apple.md", "cake.md", "tea.md", "zest.md"] },
+);
+```
+
+<Hint>For `merge_base`, collect every ancestor of each commit (a graph search over all parents, including the commit itself). The common ones are the intersection. The best is the one that isn't an ancestor of any other common commit.</Hint>
+
+<Hint>For `merge_files`, look up each path with a default of `None` (`undefined` or `null` in JavaScript) for a missing file, so deletions compare like any other version. Then apply the rules in order: same on both sides, ours unchanged, theirs unchanged, otherwise a conflict.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- The merge base is the best common ancestor of two commits: where their histories split.
+- If the merge base is your commit, `git merge` fast-forwards: it just moves your branch's ref.
+- Otherwise it does a three-way merge against the base, taking whichever side changed each part and stopping on parts both changed. The result is a merge commit with two parents, and nothing that existed changes.
+- `diff3` or `zdiff3` conflict markers show the base, which makes it clear what each side did.
+- A rebase replays your commits onto a new base as new commits with new hashes, then moves your branch. The old ones stay in the reflog for a while.
+- Rewriting commits others already have splits history in two. Rebase only what's yours alone, and force-push with `--force-with-lease`.
