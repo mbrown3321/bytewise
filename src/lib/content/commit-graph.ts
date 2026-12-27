@@ -42,11 +42,12 @@ export type GraphState = {
 
 /** A problem in a graph, at a line counted from the fence's first line (1). */
 export class CommitGraphError extends Error {
-  constructor(
-    message: string,
-    readonly line?: number,
-  ) {
+  // Not a parameter property, which Node can't strip (npm run check:content).
+  readonly line?: number;
+
+  constructor(message: string, line?: number) {
     super(message);
+    this.line = line;
   }
 }
 

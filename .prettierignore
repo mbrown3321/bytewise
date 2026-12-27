@@ -6,6 +6,10 @@ package-lock.json
 *.md
 *.mdx
 
+# Exercise solutions: lesson code, written like the lessons' own (which
+# Prettier skips), often a fragment that follows the starter
+solutions/
+
 # Managed by the Supabase CLI; the email templates' inline styles are left as written
 supabase/config.jsonc
 supabase/templates/
@@ -14,3 +18,4 @@ supabase/templates/
 supabase/.temp/
 supabase/.branches/
 .claude/settings.local.json
+.gnhf/

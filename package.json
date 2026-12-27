@@ -17,7 +17,8 @@
     "supabase": "scripts/supabase.sh",
     "predev": "node scripts/copy-pyodide.mjs",
     "prebuild": "node scripts/copy-pyodide.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./scripts/ts-paths.mjs scripts/check-content.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

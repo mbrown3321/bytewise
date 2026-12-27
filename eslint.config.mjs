@@ -17,6 +17,9 @@ const eslintConfig = defineConfig([
     // Playwright's test output and HTML report.
     "test-results/**",
     "playwright-report/**",
+    // Exercise solutions: lesson code, often a fragment that follows the
+    // starter (npm run check:content).
+    "solutions/**",
     // Agent worktrees, which lint themselves from their own checkout.
     ".claude/worktrees/**",
   ]),
