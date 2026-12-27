@@ -1,4 +1,4 @@
-import { getTracks } from "@/lib/content/loader";
+import { getTracks } from "@/lib/manifest";
 import { completedLessons, progressOf } from "@/lib/progress/progress";
 import type { SupabaseClient } from "@/lib/supabase/server";
 import { BADGES, type Stats } from "./badges";

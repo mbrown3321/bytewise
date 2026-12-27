@@ -23,7 +23,7 @@ import {
   type CodeLanguage,
 } from "@/lib/content/code-languages";
 import { readLessonCode, type ExerciseCode } from "@/lib/content/lesson-code";
-import { getTracks } from "@/lib/content/loader";
+import { loadTracks } from "@/lib/content/loader";
 import {
   buildTestProgram,
   isCompleteReport,
@@ -56,7 +56,7 @@ const display = (file: string) => {
 };
 
 function allLessonFiles(): string[] {
-  return getTracks(CONTENT).flatMap((track) =>
+  return loadTracks(CONTENT).flatMap((track) =>
     track.modules.flatMap((mod) =>
       mod.lessons.map((lesson) => path.join(CONTENT, lesson.file)),
     ),

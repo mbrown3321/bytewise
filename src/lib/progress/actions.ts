@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { awardBadges } from "@/achievements/award";
 import { authHref } from "@/lib/auth/redirect";
-import { getLesson } from "@/lib/content/loader";
+import { getLesson } from "@/lib/manifest";
 import { lessonHref } from "@/lib/content/urls";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId, saveLessonStatus } from "./data";

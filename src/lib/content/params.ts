@@ -1,4 +1,5 @@
-import { getTracks } from "./loader";
+import { getTracks } from "@/lib/manifest";
+import type { Track } from "./loader";
 
 // generateStaticParams for the curriculum routes under app/learn, so every
 // track, module, and lesson page is prerendered at build time.
@@ -17,25 +18,25 @@ function orPlaceholder<T>(params: T[], placeholder: T): T[] {
   return params.length > 0 ? params : [placeholder];
 }
 
-export function trackParams(root?: string) {
+export function trackParams(tracks: readonly Track[] = getTracks()) {
   return orPlaceholder(
-    getTracks(root).map((track) => ({ track: track.slug })),
+    tracks.map((track) => ({ track: track.slug })),
     { track: P },
   );
 }
 
-export function moduleParams(root?: string) {
+export function moduleParams(tracks: readonly Track[] = getTracks()) {
   return orPlaceholder(
-    getTracks(root).flatMap((track) =>
+    tracks.flatMap((track) =>
       track.modules.map((mod) => ({ track: track.slug, module: mod.slug })),
     ),
     { track: P, module: P },
   );
 }
 
-export function lessonParams(root?: string) {
+export function lessonParams(tracks: readonly Track[] = getTracks()) {
   return orPlaceholder(
-    getTracks(root).flatMap((track) =>
+    tracks.flatMap((track) =>
       track.modules.flatMap((mod) =>
         mod.lessons.map((lesson) => ({
           track: track.slug,

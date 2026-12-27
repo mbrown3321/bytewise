@@ -3,8 +3,7 @@
 import { refresh } from "next/cache";
 import { awardBadges } from "@/achievements/award";
 import { isCodeLanguage } from "@/lib/content/code-languages";
-import { getLessonItems } from "@/lib/content/lesson-items";
-import { getLesson } from "@/lib/content/loader";
+import { getLesson, getLessonItems } from "@/lib/manifest";
 import { completeLessonIfDone } from "@/lib/progress/completion";
 import { getUserId } from "@/lib/progress/data";
 import { createClient } from "@/lib/supabase/server";

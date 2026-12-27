@@ -7,7 +7,7 @@ const lesson = (moduleSlug: string, slug: string) => ({
   slug,
 });
 
-vi.mock("@/lib/content/loader", () => ({
+vi.mock("@/lib/manifest", () => ({
   getTracks: () => [
     {
       modules: [

@@ -1,6 +1,6 @@
 import { compile } from "@mdx-js/mdx";
 import { describe, expect, it } from "vitest";
-import { getTracks, readLessonSource } from "./loader";
+import { loadTracks, readLessonSource } from "./loader";
 import { remarkCodeTabs, SINGLE_LANGUAGE_LESSONS } from "./remark-code-tabs";
 
 const fence = (lang: string, body = "x") => ["```" + lang, body, "```"];
@@ -195,7 +195,7 @@ describe("remarkCodeTabs", () => {
   // When a lesson is converted (MAT-159), this fails until it's
   // removed from the list, so the list can't outlive its purpose.
   it("exempts only real lessons that still need it", async () => {
-    const lessons = getTracks().flatMap((track) =>
+    const lessons = loadTracks().flatMap((track) =>
       track.modules.flatMap((mod) => mod.lessons),
     );
     for (const path of SINGLE_LANGUAGE_LESSONS) {

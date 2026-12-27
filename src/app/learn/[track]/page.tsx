@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TrackIndex } from "@/components/curriculum-index";
 import { LessonsProgress } from "@/components/progress/progress-slots";
-import { getTrack } from "@/lib/content/loader";
+import { getTrack } from "@/lib/manifest";
 import { trackParams } from "@/lib/content/params";
 
 export function generateStaticParams() {

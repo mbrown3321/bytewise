@@ -6,13 +6,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Inlined at build time; see src/lib/version.ts.
   env: { APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
-  // Pages under /learn and /git render unknown slugs at request time, and
-  // the loaders then read and validate every file in content/ (and recipes/,
-  // whose lesson links are checked against content/). The tracer only finds
-  // the JSON files on its own, so ship the .mdx files too.
+  // Lesson and recipe pages read their .mdx body when they render, which
+  // can happen at runtime too (after a revalidation, MAT-198). Everything
+  // else about content/ and recipes/ comes from the manifest bundled with
+  // the server (src/lib/manifest), so only the bodies ship as files.
   outputFileTracingIncludes: {
-    "/learn/**": ["./content/**/*"],
-    "/git/**": ["./recipes/**/*", "./content/**/*"],
+    "/learn/**": ["./content/**/*.mdx"],
+    "/git/**": ["./recipes/**/*.mdx"],
   },
   // The Containers and Databases modules moved from CS for Working Devs to
   // Developer tools (MAT-240). Old links and bookmarks keep working.

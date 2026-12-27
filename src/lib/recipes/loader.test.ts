@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { compileLesson } from "@/lib/content/mdx";
+import { loadTracks } from "@/lib/content/loader";
 import {
   contentTree,
   curriculum,
@@ -10,16 +11,12 @@ import {
   track,
 } from "@/lib/content/test-fixtures";
 import {
-  getCategories,
-  getRecipe,
-  getRecipeLinks,
+  findRecipe,
+  loadCategories,
   readRecipeSource,
+  recipeLinks,
   RECIPES_ROOT,
 } from "./loader";
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 type Overrides = Record<string, unknown>;
 
@@ -51,19 +48,21 @@ function recipesTree(categories: object[], extra: Record<string, string> = {}) {
   return contentTree({ ...files, ...extra });
 }
 
-const noContent = () => contentTree(curriculum());
+/** The recipes in `root`, with lesson links checked against `contentRoot`. */
+const load = (root: string, contentRoot?: string) =>
+  loadCategories(contentRoot ? loadTracks(contentRoot) : [], root);
 
-function expectError(root: string, pattern: RegExp, contentRoot = noContent()) {
-  expect(() => getCategories(root, contentRoot)).toThrow(pattern);
+function expectError(root: string, pattern: RegExp, contentRoot?: string) {
+  expect(() => load(root, contentRoot)).toThrow(pattern);
 }
 
-describe("getCategories", () => {
+describe("loadCategories", () => {
   it("keeps the order from recipes.json and tags each recipe with its category", () => {
     const root = recipesTree([
       category("undo", [recipe("b"), recipe("a")]),
       category("branches", [recipe("c")]),
     ]);
-    const categories = getCategories(root, noContent());
+    const categories = load(root);
 
     expect(categories.map((c) => c.slug)).toEqual(["undo", "branches"]);
     expect(categories[0].recipes.map((r) => r.slug)).toEqual(["b", "a"]);
@@ -73,32 +72,6 @@ describe("getCategories", () => {
       lessons: [],
       related: [],
     });
-  });
-
-  it("caches the result for each root outside development", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const root = recipesTree([category("undo")]);
-    const content = noContent();
-    const first = getCategories(root, content);
-
-    fs.rmSync(path.join(root, "recipes.json"));
-    expect(getCategories(root, content)).toBe(first);
-    // A different curriculum may make different lesson links valid.
-    expect(() => getCategories(root, noContent())).toThrow(/not found/);
-  });
-
-  it("re-reads recipes on every call in development", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const root = recipesTree([category("undo")]);
-    getCategories(root, noContent());
-
-    fs.writeFileSync(
-      path.join(root, "recipes.json"),
-      JSON.stringify({ categories: [category("changed")] }),
-    );
-    expect(getCategories(root, noContent()).map((c) => c.slug)).toEqual([
-      "changed",
-    ]);
   });
 
   it("rejects a missing recipes.json", () => {
@@ -139,7 +112,7 @@ describe("getCategories", () => {
         category("undo", [recipe("a", { related: ["b"] })]),
         category("branches", [recipe("b")]),
       ]);
-      expect(getRecipe("a", root, noContent())?.related).toEqual(["b"]);
+      expect(findRecipe(load(root), "a")?.related).toEqual(["b"]);
     });
 
     it("rejects a recipe that doesn't exist", () => {
@@ -177,7 +150,9 @@ describe("getCategories", () => {
       const root = recipesTree([
         category("undo", [recipe("a", { lessons: ["t/m/l"] })]),
       ]);
-      expect(getRecipe("a", root, content())?.lessons).toEqual(["t/m/l"]);
+      expect(findRecipe(load(root, content()), "a")?.lessons).toEqual([
+        "t/m/l",
+      ]);
     });
 
     it("rejects a lesson that isn't in the curriculum", () => {
@@ -235,7 +210,7 @@ describe("getCategories", () => {
       const root = recipesTree([category("undo", [recipe("a")])], {
         ".drafts/b.mdx": "Hidden.",
       });
-      expect(() => getCategories(root, noContent())).not.toThrow();
+      expect(() => load(root)).not.toThrow();
     });
 
     it("rejects paths outside the recipes folder", () => {
@@ -257,16 +232,18 @@ describe("getCategories", () => {
 });
 
 describe("the real recipes folder", () => {
-  const recipes = () => getCategories().flatMap((c) => c.recipes);
+  const categories = () => loadCategories(loadTracks());
+  const recipes = () => categories().flatMap((c) => c.recipes);
 
   it("is valid", () => {
     expect(recipes().length).toBeGreaterThan(0);
   });
 
   it("finds a recipe by slug", () => {
-    const [first] = recipes();
-    expect(getRecipe(first.slug)).toBe(first);
-    expect(getRecipe("not-a-recipe")).toBeUndefined();
+    const all = categories();
+    const first = all[0].recipes[0];
+    expect(findRecipe(all, first.slug)).toBe(first);
+    expect(findRecipe(all, "not-a-recipe")).toBeUndefined();
   });
 
   // Recipes are shell commands: compiling them through the lesson pipeline
@@ -283,7 +260,7 @@ describe("the real recipes folder", () => {
   });
 });
 
-describe("getRecipeLinks", () => {
+describe("recipeLinks", () => {
   it("resolves a recipe's lessons and related recipes", () => {
     const content = contentTree({
       ...curriculum(track("t", [mod("m", [lesson("l", "l.mdx")])])),
@@ -295,7 +272,9 @@ describe("getRecipeLinks", () => {
         recipe("b"),
       ]),
     ]);
-    const links = getRecipeLinks(getRecipe("a", root, content)!, root, content);
+    const tracks = loadTracks(content);
+    const categories = loadCategories(tracks, root);
+    const links = recipeLinks(findRecipe(categories, "a")!, categories, tracks);
     expect(links.lessons.map((l) => l.slug)).toEqual(["l"]);
     expect(links.related.map((r) => r.slug)).toEqual(["b"]);
   });

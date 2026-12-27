@@ -9,16 +9,20 @@
     "lint": "eslint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "pretest": "npm run --silent content:manifest",
     "test": "vitest run",
+    "pretest:watch": "npm run --silent content:manifest",
     "test:watch": "vitest",
     "test:db": "scripts/supabase.sh test db",
     "db:types": "scripts/supabase.sh gen types typescript > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
+    "pretypecheck": "npm run --silent content:manifest",
     "typecheck": "next typegen && tsc --noEmit",
     "supabase": "scripts/supabase.sh",
-    "predev": "node scripts/copy-pyodide.mjs",
-    "prebuild": "node scripts/copy-pyodide.mjs",
+    "predev": "node scripts/copy-pyodide.mjs && npm run --silent content:manifest",
+    "prebuild": "node scripts/copy-pyodide.mjs && npm run --silent content:manifest",
     "test:e2e": "playwright test",
-    "check:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./scripts/ts-paths.mjs scripts/check-content.ts"
+    "check:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./scripts/ts-paths.mjs scripts/check-content.ts",
+    "content:manifest": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./scripts/ts-paths.mjs scripts/build-manifest.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

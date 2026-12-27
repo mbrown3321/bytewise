@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { getTracks, readLessonSource } from "@/lib/content/loader";
+import { readLessonSource } from "@/lib/content/loader";
+import { getTracks } from "@/lib/manifest";
 import { LessonBody } from "./lesson-body";
 
 // LessonBody is an async Server Component, so these tests await it and

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { getTracks } from "@/lib/content/loader";
+import { getTracks } from "@/lib/manifest";
 import Home from "./page";
 
 it("renders a top-level heading", () => {

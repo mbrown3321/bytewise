@@ -2,8 +2,7 @@
 
 import { refresh } from "next/cache";
 import { awardBadges } from "@/achievements/award";
-import { getLessonItems } from "@/lib/content/lesson-items";
-import { getLesson } from "@/lib/content/loader";
+import { getLesson, getLessonItems } from "@/lib/manifest";
 import { isCorrect } from "@/lib/content/quizzes";
 import { completeLessonIfDone } from "@/lib/progress/completion";
 import { getUserId } from "@/lib/progress/data";

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { authHref } from "@/lib/auth/redirect";
-import { getTracks } from "@/lib/content/loader";
+import { getTracks } from "@/lib/manifest";
 import { buildDashboard } from "@/lib/progress/dashboard";
 import { getLessonActivity } from "@/lib/progress/data";
 

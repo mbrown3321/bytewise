@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTracks } from "@/lib/content/loader";
+import { getTracks } from "@/lib/manifest";
 import { trackHref } from "@/lib/content/urls";
 
 const steps = [

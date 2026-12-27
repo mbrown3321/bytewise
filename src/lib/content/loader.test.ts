@@ -1,19 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   ContentError,
-  getLesson,
-  getModule,
-  getTrack,
-  getTracks,
+  findLesson,
+  findModule,
+  findTrack,
+  loadTracks,
   readLessonSource,
 } from "./loader";
 import { contentTree, curriculum, lesson, mod, track } from "./test-fixtures";
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 type Overrides = Record<string, unknown>;
 
@@ -21,35 +17,7 @@ type Overrides = Record<string, unknown>;
 const oneLesson = (file: string, overrides: Overrides = {}) =>
   curriculum(track("t", [mod("m", [lesson("l", file, overrides)])]));
 
-describe("getTracks", () => {
-  it("caches the result for each content root", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const root = contentTree(curriculum(track("foundations")));
-    const first = getTracks(root);
-
-    fs.rmSync(path.join(root, "curriculum.json"));
-    expect(getTracks(root)).toBe(first);
-  });
-
-  it("freezes the shared result so callers can't change it", () => {
-    const root = contentTree(curriculum(track("b"), track("a", [mod("m")])));
-    const tracks = getTracks(root);
-    expect(() => tracks.reverse()).toThrow(TypeError);
-    expect(() => tracks[1].modules.pop()).toThrow(TypeError);
-  });
-
-  it("re-reads content on every call in development", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const root = contentTree(curriculum(track("foundations")));
-    getTracks(root);
-
-    fs.writeFileSync(
-      path.join(root, "curriculum.json"),
-      JSON.stringify({ tracks: [track("changed")] }),
-    );
-    expect(getTracks(root).map((t) => t.slug)).toEqual(["changed"]);
-  });
-
+describe("loadTracks", () => {
   it("keeps the order from curriculum.json, not file names", () => {
     const root = contentTree({
       ...curriculum(
@@ -68,7 +36,7 @@ describe("getTracks", () => {
       "z/3.mdx": "# Three",
     });
 
-    const tracks = getTracks(root);
+    const tracks = loadTracks(root);
     expect(tracks.map((t) => t.slug)).toEqual(["zeta", "alpha"]);
     expect(tracks[0].modules.map((m) => m.slug)).toEqual(["second", "first"]);
     expect(tracks[0].modules[0].lessons.map((l) => l.slug)).toEqual([
@@ -90,7 +58,7 @@ describe("getTracks", () => {
       "01 Foundations/Intro_Lesson.mdx": "# Hello",
     });
 
-    const [t] = getTracks(root);
+    const [t] = loadTracks(root);
     expect(t).toMatchObject({ slug: "foundations", audience: "Everyone" });
     expect(t.modules[0]).toMatchObject({
       slug: "first-programs",
@@ -113,7 +81,7 @@ describe("getTracks", () => {
       curriculum(track("foundations"), track("cs", [mod("big-o")])),
     );
 
-    const tracks = getTracks(root);
+    const tracks = loadTracks(root);
     expect(tracks[0].modules).toEqual([]);
     expect(tracks[1].modules[0].lessons).toEqual([]);
   });
@@ -130,27 +98,32 @@ describe("lookups", () => {
   };
 
   it("finds a track, module, and lesson by slug", () => {
-    const root = contentTree(files);
-    expect(getTrack("foundations", root)?.title).toBe("Track foundations");
-    expect(getModule("foundations", "basics", root)?.title).toBe(
+    const tracks = loadTracks(contentTree(files));
+    expect(findTrack(tracks, "foundations")?.title).toBe("Track foundations");
+    expect(findModule(tracks, "foundations", "basics")?.title).toBe(
       "Module basics",
     );
-    expect(getLesson("foundations", "basics", "variables", root)?.file).toBe(
+    expect(findLesson(tracks, "foundations", "basics", "variables")?.file).toBe(
       "foundations/variables.mdx",
     );
   });
 
   it("returns undefined for unknown slugs", () => {
-    const root = contentTree(files);
-    expect(getTrack("nope", root)).toBeUndefined();
-    expect(getModule("foundations", "nope", root)).toBeUndefined();
-    expect(getLesson("foundations", "basics", "nope", root)).toBeUndefined();
-    expect(getLesson("nope", "basics", "variables", root)).toBeUndefined();
+    const tracks = loadTracks(contentTree(files));
+    expect(findTrack(tracks, "nope")).toBeUndefined();
+    expect(findModule(tracks, "foundations", "nope")).toBeUndefined();
+    expect(findLesson(tracks, "foundations", "basics", "nope")).toBeUndefined();
+    expect(findLesson(tracks, "nope", "basics", "variables")).toBeUndefined();
   });
 
   it("reads a lesson's MDX body", () => {
     const root = contentTree(files);
-    const found = getLesson("foundations", "basics", "variables", root);
+    const found = findLesson(
+      loadTracks(root),
+      "foundations",
+      "basics",
+      "variables",
+    );
     expect(found && readLessonSource(found, root)).toBe("# Variables");
   });
 });
@@ -161,8 +134,8 @@ describe("validation errors", () => {
     message: RegExp,
   ) {
     const root = contentTree(files);
-    expect(() => getTracks(root)).toThrow(ContentError);
-    expect(() => getTracks(root)).toThrow(message);
+    expect(() => loadTracks(root)).toThrow(ContentError);
+    expect(() => loadTracks(root)).toThrow(message);
   }
 
   it("reports a missing curriculum.json instead of returning no tracks", () => {
@@ -228,7 +201,7 @@ describe("validation errors", () => {
     const root = contentTree(
       curriculum(track("a", [mod("intro")]), track("b", [mod("intro")])),
     );
-    expect(() => getTracks(root)).not.toThrow();
+    expect(() => loadTracks(root)).not.toThrow();
   });
 
   it("requires every lesson to have an id", () => {
@@ -294,7 +267,7 @@ describe("validation errors", () => {
       "lesson-ids.json": { published: ["l"], retired: ["gone"] },
       "l.mdx": "# L",
     });
-    expect(() => getTracks(root)).not.toThrow();
+    expect(() => loadTracks(root)).not.toThrow();
   });
 
   it("rejects a lesson that reuses a retired id", () => {
@@ -391,7 +364,9 @@ describe("validation errors", () => {
       ...oneLesson("./basics/a.mdx"),
       "basics/a.mdx": "# A",
     });
-    expect(getLesson("t", "m", "l", root)?.file).toBe("basics/a.mdx");
+    expect(findLesson(loadTracks(root), "t", "m", "l")?.file).toBe(
+      "basics/a.mdx",
+    );
   });
 
   it("rejects a lesson file that is a folder", () => {
@@ -418,7 +393,7 @@ describe("validation errors", () => {
     const shared = contentTree({ "forgotten.mdx": "# Forgotten" });
     const root = contentTree(curriculum(track("t")));
     fs.symlinkSync(shared, path.join(root, "shared"), "dir");
-    expect(() => getTracks(root)).toThrow(
+    expect(() => loadTracks(root)).toThrow(
       /shared\/forgotten\.mdx: not used by any lesson/,
     );
   });
@@ -430,7 +405,7 @@ describe("validation errors", () => {
       "basics/a.mdx": "# A",
     });
     fs.symlinkSync(path.join(root, "basics"), path.join(root, "alias"), "dir");
-    expect(() => getTracks(root)).toThrow(
+    expect(() => loadTracks(root)).toThrow(
       /alias\/a\.mdx: not used by any lesson/,
     );
   });
@@ -438,13 +413,13 @@ describe("validation errors", () => {
   it("stops at symlink loops", () => {
     const root = contentTree({ ...oneLesson("a/l.mdx"), "a/l.mdx": "# L" });
     fs.symlinkSync(path.join(root, "a"), path.join(root, "a/self"), "dir");
-    expect(() => getTracks(root)).not.toThrow();
+    expect(() => loadTracks(root)).not.toThrow();
   });
 
   it("reports a symlink that can't be followed", () => {
     const root = contentTree(curriculum(track("t")));
     fs.symlinkSync("loop.mdx", path.join(root, "loop.mdx"));
-    expect(() => getTracks(root)).toThrow(
+    expect(() => loadTracks(root)).toThrow(
       /loop\.mdx: can't follow symlink \(ELOOP/,
     );
   });
@@ -462,7 +437,7 @@ describe("validation errors", () => {
       ".drafts/wip.mdx": "# WIP",
       ".scratch.mdx": "# Scratch",
     });
-    expect(() => getTracks(root)).not.toThrow();
+    expect(() => loadTracks(root)).not.toThrow();
   });
 
   it("rejects .mdx files that no lesson uses", () => {
@@ -503,6 +478,6 @@ describe("validation errors", () => {
 
 describe("the real content folder", () => {
   it("is valid", () => {
-    expect(() => getTracks()).not.toThrow();
+    expect(() => loadTracks()).not.toThrow();
   });
 });

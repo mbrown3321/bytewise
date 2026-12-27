@@ -57,11 +57,9 @@ vi.mock("next/cache", () => ({ refresh: () => refresh() }));
 vi.mock("@/achievements/award", () => ({
   awardBadges: (...args: unknown[]) => awardBadges(...args),
 }));
-vi.mock("@/lib/content/loader", () => ({
+vi.mock("@/lib/manifest", () => ({
   getLesson: (track: string, module: string, lesson: string) =>
     track === "t" && module === "m" && lesson === "l" ? LESSON : undefined,
-}));
-vi.mock("@/lib/content/lesson-items", () => ({
   getLessonItems: () => ({ exercises, questions: new Map() }),
 }));
 vi.mock("@/lib/progress/data", () => ({

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { testsHash } from "@/lib/exercise/tests-hash";
-import { getLessonItems } from "./lesson-items";
-import { getLesson, getTracks } from "./loader";
 import { readLessonItems } from "./lesson-plugins";
 import { compileLesson } from "./mdx";
 
@@ -80,28 +78,5 @@ describe("readLessonItems", () => {
     expect((await compileLesson(source, "lesson")).items).toEqual(
       items(source),
     );
-  });
-});
-
-describe("getLessonItems", () => {
-  it("reads every curriculum lesson", () => {
-    const lessons = getTracks().flatMap((track) =>
-      track.modules.flatMap((mod) => mod.lessons),
-    );
-    for (const lesson of lessons) getLessonItems(lesson);
-  });
-
-  it("reads a lesson's exercises and questions", () => {
-    const { exercises } = getLessonItems(
-      getLesson("cs-for-working-devs", "big-o", "big-o-in-everyday-code")!,
-    );
-    const tests = exercises.get("first-duplicate")?.tests;
-    expect(tests?.python.map((t) => t.name)).toContain("no duplicates");
-    expect(tests?.javascript.length).toBe(tests?.python.length);
-
-    const { questions } = getLessonItems(
-      getLesson("foundations", "values-and-variables", "values-and-types")!,
-    );
-    expect(questions.size).toBeGreaterThan(0);
   });
 });

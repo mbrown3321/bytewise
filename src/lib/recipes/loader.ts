@@ -2,13 +2,12 @@ import path from "node:path";
 import {
   assertUnique,
   checkMdxFiles,
-  CONTENT_ROOT,
   ContentError,
-  deepFreeze,
-  getLesson,
+  findLesson,
   type LessonSummary,
   parseJsonFile,
   readLessonSource,
+  type Track,
 } from "@/lib/content/loader";
 import {
   recipesFileSchema,
@@ -18,9 +17,10 @@ import {
 
 // recipes/recipes.json defines the git reference: categories of recipes,
 // each with its URL slug, metadata, and the .mdx file holding its body. The
-// rules mirror content/curriculum.json: the first call validates every
+// rules mirror content/curriculum.json: loadCategories validates every
 // recipe, including its links to lessons and other recipes, so one bad entry
-// fails the build. Results are cached per root, except in development.
+// fails the build. Like the curriculum, pages read the result from the
+// manifest (src/lib/manifest).
 
 export const RECIPES_ROOT = path.join(process.cwd(), "recipes");
 
@@ -32,47 +32,21 @@ export type Category = Omit<CategoryConfig, "recipes"> & {
   recipes: Recipe[];
 };
 
-const cache = new Map<string, Category[]>();
-
-export function getCategories(
+/**
+ * Reads and validates the recipes in `root`, checking their lesson links
+ * against `tracks`. Throws a ContentError.
+ */
+export function loadCategories(
+  tracks: readonly Track[],
   root = RECIPES_ROOT,
-  contentRoot = CONTENT_ROOT,
 ): Category[] {
-  // Lesson links are checked against contentRoot, so it's part of the key.
-  const key = `${root}\0${contentRoot}`;
-  const cached = cache.get(key);
-  if (cached) return cached;
-
-  // Frozen because every caller shares the cached result.
-  const categories = deepFreeze(loadCategories(root, contentRoot));
-  if (process.env.NODE_ENV !== "development") cache.set(key, categories);
-  return categories;
-}
-
-export function getRecipe(
-  slug: string,
-  root = RECIPES_ROOT,
-  contentRoot = CONTENT_ROOT,
-): Recipe | undefined {
-  return getCategories(root, contentRoot)
-    .flatMap((category) => category.recipes)
-    .find((recipe) => recipe.slug === slug);
-}
-
-/** A recipe's MDX body, read fresh so edits show up in development. */
-export const readRecipeSource = (
-  recipe: Pick<RecipeConfig, "file">,
-  root = RECIPES_ROOT,
-) => readLessonSource(recipe, root);
-
-function loadCategories(root: string, contentRoot: string): Category[] {
   const file = path.join(root, RECIPES_FILE);
   const { categories } = parseJsonFile(file, recipesFileSchema);
   const recipes = categories.flatMap((category) => category.recipes);
 
   assertUnique(file, categories, "category", "recipes.json");
   assertUnique(file, recipes, "recipe", "recipes.json");
-  checkLinks(file, recipes, contentRoot);
+  checkLinks(file, recipes, tracks);
   checkMdxFiles(
     root,
     file,
@@ -89,21 +63,35 @@ function loadCategories(root: string, contentRoot: string): Category[] {
   }));
 }
 
-/** The lesson a "track/module/lesson" link names, if it's in the curriculum. */
-function lessonAt(link: string, contentRoot: string) {
+export const findRecipe = (categories: readonly Category[], slug: string) =>
+  categories
+    .flatMap((category) => category.recipes)
+    .find((recipe) => recipe.slug === slug);
+
+/** A recipe's MDX body, read when its page renders. */
+export const readRecipeSource = (
+  recipe: Pick<RecipeConfig, "file">,
+  root = RECIPES_ROOT,
+) => readLessonSource(recipe, root);
+
+/** The lesson a "track/module/lesson" link names, if it's in `tracks`. */
+function lessonAt(tracks: readonly Track[], link: string) {
   const [track, mod, slug] = link.split("/");
-  return getLesson(track, mod, slug, contentRoot);
+  return findLesson(tracks, track, mod, slug);
 }
 
-/** A recipe's lessons and related recipes, which the loader has checked exist. */
-export function getRecipeLinks(
+/**
+ * A recipe's lessons and related recipes, which loadCategories has checked
+ * exist.
+ */
+export function recipeLinks(
   recipe: Pick<RecipeConfig, "lessons" | "related">,
-  root = RECIPES_ROOT,
-  contentRoot = CONTENT_ROOT,
+  categories: readonly Category[],
+  tracks: readonly Track[],
 ): { lessons: LessonSummary[]; related: Recipe[] } {
   return {
-    lessons: recipe.lessons.map((link) => lessonAt(link, contentRoot)!),
-    related: recipe.related.map((slug) => getRecipe(slug, root, contentRoot)!),
+    lessons: recipe.lessons.map((link) => lessonAt(tracks, link)!),
+    related: recipe.related.map((slug) => findRecipe(categories, slug)!),
   };
 }
 
@@ -111,7 +99,7 @@ export function getRecipeLinks(
 function checkLinks(
   file: string,
   recipes: RecipeConfig[],
-  contentRoot: string,
+  tracks: readonly Track[],
 ) {
   const slugs = new Set(recipes.map((recipe) => recipe.slug));
   for (const recipe of recipes) {
@@ -139,7 +127,7 @@ function checkLinks(
         throw new ContentError(file, `${where} lists lesson "${lesson}" twice`);
       }
       seenLessons.add(lesson);
-      if (!lessonAt(lesson, contentRoot)) {
+      if (!lessonAt(tracks, lesson)) {
         throw new ContentError(
           file,
           `${where} links to lesson "${lesson}", which isn't in the curriculum`,

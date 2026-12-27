@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RecipeSearch } from "@/components/recipes/recipe-search";
-import { getCategories } from "@/lib/recipes/loader";
+import { getCategories } from "@/lib/manifest";
 
 export const metadata: Metadata = {
   title: "Git recipes",

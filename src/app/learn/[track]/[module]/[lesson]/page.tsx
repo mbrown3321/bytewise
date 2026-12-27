@@ -4,7 +4,8 @@ import { ExerciseLessonProvider } from "@/components/exercise/exercise-lesson";
 import { LessonBody } from "@/components/lesson-body";
 import { LessonPage } from "@/components/lesson-page";
 import { LessonCompletion } from "@/components/progress/progress-slots";
-import { getLesson, getTrack, readLessonSource } from "@/lib/content/loader";
+import { readLessonSource } from "@/lib/content/loader";
+import { getLesson, getTrack } from "@/lib/manifest";
 import { adjacentLessons } from "@/lib/content/navigation";
 import { lessonParams } from "@/lib/content/params";
 

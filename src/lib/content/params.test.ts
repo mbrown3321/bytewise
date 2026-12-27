@@ -5,6 +5,7 @@ import {
   PLACEHOLDER_SLUG,
   trackParams,
 } from "./params";
+import { loadTracks } from "./loader";
 import { slugSchema } from "./schema";
 import { contentTree, curriculum, lesson, mod, track } from "./test-fixtures";
 
@@ -21,12 +22,15 @@ describe("static params", () => {
       "l1.mdx": "Body",
       "l2.mdx": "Body",
     });
-    expect(trackParams(root)).toEqual([{ track: "a" }, { track: "b" }]);
-    expect(moduleParams(root)).toEqual([
+    expect(trackParams(loadTracks(root))).toEqual([
+      { track: "a" },
+      { track: "b" },
+    ]);
+    expect(moduleParams(loadTracks(root))).toEqual([
       { track: "a", module: "m1" },
       { track: "a", module: "m2" },
     ]);
-    expect(lessonParams(root)).toEqual([
+    expect(lessonParams(loadTracks(root))).toEqual([
       { track: "a", module: "m1", lesson: "l1" },
       { track: "a", module: "m1", lesson: "l2" },
     ]);
@@ -35,9 +39,11 @@ describe("static params", () => {
   it("falls back to a placeholder when a level is empty", () => {
     const root = contentTree(curriculum());
     const p = PLACEHOLDER_SLUG;
-    expect(trackParams(root)).toEqual([{ track: p }]);
-    expect(moduleParams(root)).toEqual([{ track: p, module: p }]);
-    expect(lessonParams(root)).toEqual([{ track: p, module: p, lesson: p }]);
+    expect(trackParams(loadTracks(root))).toEqual([{ track: p }]);
+    expect(moduleParams(loadTracks(root))).toEqual([{ track: p, module: p }]);
+    expect(lessonParams(loadTracks(root))).toEqual([
+      { track: p, module: p, lesson: p },
+    ]);
   });
 
   it("uses a placeholder that can never be a real slug", () => {

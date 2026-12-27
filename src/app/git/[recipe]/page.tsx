@@ -3,12 +3,8 @@ import { notFound } from "next/navigation";
 import { LessonBody } from "@/components/lesson-body";
 import { RecipePage } from "@/components/recipes/recipe-page";
 import { PLACEHOLDER_SLUG } from "@/lib/content/params";
-import {
-  getCategories,
-  getRecipe,
-  getRecipeLinks,
-  readRecipeSource,
-} from "@/lib/recipes/loader";
+import { getCategories, getRecipe, getRecipeLinks } from "@/lib/manifest";
+import { readRecipeSource } from "@/lib/recipes/loader";
 
 export function generateStaticParams() {
   const slugs = getCategories().flatMap((c) => c.recipes.map((r) => r.slug));

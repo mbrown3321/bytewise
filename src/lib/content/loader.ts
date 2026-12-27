@@ -12,16 +12,16 @@ import {
 // content/curriculum.json defines every track, module, and lesson: its URL
 // slug, its metadata, and (for lessons) the .mdx file holding its body.
 // Order in the JSON is display order; file and folder names don't matter.
-// The first call validates the whole curriculum, so one bad entry fails the
-// build instead of a single page. Results are cached per root, except in
-// development, where content edits should show up without a restart.
+// loadTracks validates the whole curriculum, so one bad entry fails the
+// build instead of a single page. Pages and server actions don't call it:
+// they read the manifest that scripts/build-manifest.ts writes with it
+// (src/lib/manifest), except in development, where it runs on every request
+// so content edits show up without a restart.
 
 export const CONTENT_ROOT = path.join(process.cwd(), "content");
 
 const CURRICULUM_FILE = "curriculum.json";
 const LESSON_IDS_FILE = "lesson-ids.json";
-
-const cache = new Map<string, Track[]>();
 
 export type LessonSummary = LessonConfig & {
   trackSlug: string;
@@ -44,16 +44,6 @@ export class ContentError extends Error {
   }
 }
 
-export function getTracks(root = CONTENT_ROOT): Track[] {
-  const cached = cache.get(root);
-  if (cached) return cached;
-
-  // Frozen because every caller shares the cached result.
-  const tracks = deepFreeze(loadTracks(root));
-  if (process.env.NODE_ENV !== "development") cache.set(root, tracks);
-  return tracks;
-}
-
 export function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object") {
     Object.values(value).forEach(deepFreeze);
@@ -62,7 +52,8 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
-function loadTracks(root: string): Track[] {
+/** Reads and validates the curriculum in `root`, throwing a ContentError. */
+export function loadTracks(root = CONTENT_ROOT): Track[] {
   const file = path.join(root, CURRICULUM_FILE);
   const curriculum = parseJsonFile(file, curriculumSchema);
   checkUniqueSlugs(file, curriculum.tracks);
@@ -90,40 +81,36 @@ function loadTracks(root: string): Track[] {
   }));
 }
 
-export function getTrack(
-  trackSlug: string,
-  root = CONTENT_ROOT,
-): Track | undefined {
-  return getTracks(root).find((track) => track.slug === trackSlug);
-}
+export const findTrack = (tracks: readonly Track[], trackSlug: string) =>
+  tracks.find((track) => track.slug === trackSlug);
 
-export function getModule(
+export const findModule = (
+  tracks: readonly Track[],
   trackSlug: string,
   moduleSlug: string,
-  root = CONTENT_ROOT,
-): Module | undefined {
-  return getTrack(trackSlug, root)?.modules.find(
-    (mod) => mod.slug === moduleSlug,
-  );
-}
+) =>
+  findTrack(tracks, trackSlug)?.modules.find((mod) => mod.slug === moduleSlug);
 
-export function getLesson(
+export const findLesson = (
+  tracks: readonly Track[],
   trackSlug: string,
   moduleSlug: string,
   lessonSlug: string,
-  root = CONTENT_ROOT,
-): LessonSummary | undefined {
-  return getModule(trackSlug, moduleSlug, root)?.lessons.find(
+) =>
+  findModule(tracks, trackSlug, moduleSlug)?.lessons.find(
     (lesson) => lesson.slug === lessonSlug,
   );
-}
 
-/** A lesson's MDX body, read fresh so edits show up in development. */
+/**
+ * A lesson's MDX body, read when its page renders (the manifest doesn't hold
+ * bodies), so edits show up in development.
+ */
 export function readLessonSource(
   lesson: Pick<LessonConfig, "file">,
   root = CONTENT_ROOT,
 ): string {
-  // next.config.ts ships content/ with the server, so tracing can skip this.
+  // next.config.ts ships the .mdx files with the server, so tracing can skip
+  // this.
   const file = path.join(/*turbopackIgnore: true*/ root, lesson.file);
   return fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8");
 }
