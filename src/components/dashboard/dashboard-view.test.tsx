@@ -4,6 +4,7 @@ import type { LessonSummary } from "@/lib/content/loader";
 import { DashboardView } from "./dashboard-view";
 
 const loops: LessonSummary = {
+  id: "loops",
   trackSlug: "foundations",
   moduleSlug: "basics",
   slug: "loops",

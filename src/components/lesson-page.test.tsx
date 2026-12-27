@@ -4,6 +4,7 @@ import type { LessonSummary, Module, Track } from "@/lib/content/loader";
 import { LessonPage } from "./lesson-page";
 
 const lessonNamed = (slug: string, title: string): LessonSummary => ({
+  id: slug,
   slug,
   trackSlug: "foundations",
   moduleSlug: "basics",

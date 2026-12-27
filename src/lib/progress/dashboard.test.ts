@@ -7,6 +7,7 @@ const lesson = (
   moduleSlug: string,
   slug: string,
 ): LessonSummary => ({
+  id: slug,
   trackSlug,
   moduleSlug,
   slug,

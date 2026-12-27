@@ -97,6 +97,7 @@ describe("getTracks", () => {
       trackSlug: "foundations",
     });
     expect(t.modules[0].lessons[0]).toEqual({
+      id: "what-is-a-program",
       slug: "what-is-a-program",
       trackSlug: "foundations",
       moduleSlug: "first-programs",
@@ -228,6 +229,75 @@ describe("validation errors", () => {
       curriculum(track("a", [mod("intro")]), track("b", [mod("intro")])),
     );
     expect(() => getTracks(root)).not.toThrow();
+  });
+
+  it("requires every lesson to have an id", () => {
+    expectError(
+      { ...oneLesson("l.mdx", { id: undefined }), "l.mdx": "# L" },
+      /invalid fields[\s\S]*lessons\[0\]\.id/,
+    );
+  });
+
+  it("rejects lesson ids that aren't slugs", () => {
+    expectError(
+      { ...oneLesson("l.mdx", { id: "L 1" }), "l.mdx": "# L" },
+      /lowercase letters, numbers, and single hyphens[\s\S]*lessons\[0\]\.id/,
+    );
+  });
+
+  it("rejects a lesson id used twice anywhere in the curriculum", () => {
+    expectError(
+      {
+        ...curriculum(
+          track("a", [mod("m", [lesson("intro", "a.mdx")])]),
+          track("b", [mod("m", [lesson("intro", "b.mdx")])]),
+        ),
+        "a.mdx": "# A",
+        "b.mdx": "# B",
+      },
+      /lessons "a\/m\/intro" and "b\/m\/intro" both have the id "intro"/,
+    );
+  });
+
+  it("requires a lesson's id to be its slug until MAT-280", () => {
+    expectError(
+      { ...oneLesson("l.mdx", { id: "other" }), "l.mdx": "# L" },
+      /lesson "t\/m\/l" must use its slug as its id until MAT-280/,
+    );
+  });
+
+  it("rejects a published id that no lesson has", () => {
+    expectError(
+      {
+        ...oneLesson("l.mdx"),
+        "lesson-ids.json": ["l", "removed"],
+        "l.mdx": "# L",
+      },
+      /lesson-ids\.json: no lesson has the published id "removed"/,
+    );
+  });
+
+  it("rejects a lesson whose id isn't published", () => {
+    expectError(
+      { ...oneLesson("l.mdx"), "lesson-ids.json": [], "l.mdx": "# L" },
+      /lesson-ids\.json: add the id "l" of lesson "t\/m\/l" to this list/,
+    );
+  });
+
+  it("rejects a published id listed twice", () => {
+    expectError(
+      { ...oneLesson("l.mdx"), "lesson-ids.json": ["l", "l"], "l.mdx": "# L" },
+      /lesson-ids\.json: "l" is listed twice/,
+    );
+  });
+
+  it("requires the list of published lesson ids", () => {
+    const files: Record<string, string | object> = {
+      ...oneLesson("l.mdx"),
+      "l.mdx": "# L",
+    };
+    delete files["lesson-ids.json"];
+    expectError(files, /lesson-ids\.json: not found/);
   });
 
   it("rejects lesson files outside content/ or that aren't .mdx", () => {

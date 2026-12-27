@@ -10,6 +10,7 @@ const basics: Module = {
   description: "The first steps.",
   lessons: [
     {
+      id: "what-is-a-program",
       slug: "what-is-a-program",
       trackSlug: "foundations",
       moduleSlug: "basics",
@@ -19,6 +20,7 @@ const basics: Module = {
       file: "basics/program.mdx",
     },
     {
+      id: "variables",
       slug: "variables",
       trackSlug: "foundations",
       moduleSlug: "basics",

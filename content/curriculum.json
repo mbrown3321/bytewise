@@ -12,6 +12,7 @@
           "description": "What a program is, how a computer runs one, and how to write and run your first program.",
           "lessons": [
             {
+              "id": "what-is-a-program",
               "slug": "what-is-a-program",
               "title": "What is a program?",
               "summary": "Programs are precise instructions that turn input into output. Learn why computers need them and how your code runs.",
@@ -19,6 +20,7 @@
               "file": "foundations/programs/what-is-a-program.mdx"
             },
             {
+              "id": "your-first-program",
               "slug": "your-first-program",
               "title": "Your first program",
               "summary": "Print text and numbers, do some arithmetic, write comments, and read your first error messages.",
@@ -33,6 +35,7 @@
           "description": "Numbers, text, and true-or-false values, and how to give data a name so you can use it later.",
           "lessons": [
             {
+              "id": "values-and-types",
               "slug": "values-and-types",
               "title": "Values and types",
               "summary": "Meet numbers, strings, and booleans, check a value's type, and see what happens when you mix types.",
@@ -40,6 +43,7 @@
               "file": "foundations/values-and-variables/values-and-types.mdx"
             },
             {
+              "id": "variables-and-assignment",
               "slug": "variables-and-assignment",
               "title": "Variables and assignment",
               "summary": "Store values under names, use them in calculations, change them, and choose names that make your code easy to read.",
@@ -47,6 +51,7 @@
               "file": "foundations/values-and-variables/variables-and-assignment.mdx"
             },
             {
+              "id": "working-with-numbers",
               "slug": "working-with-numbers",
               "title": "Working with numbers",
               "summary": "Divide into whole parts and remainders, raise numbers to powers, and control the order a calculation happens in.",
@@ -54,6 +59,7 @@
               "file": "foundations/values-and-variables/working-with-numbers.mdx"
             },
             {
+              "id": "working-with-text",
               "slug": "working-with-text",
               "title": "Working with text",
               "summary": "Join strings, build messages from your variables, measure and index text, and tidy it up with string methods.",
@@ -61,6 +67,7 @@
               "file": "foundations/values-and-variables/working-with-text.mdx"
             },
             {
+              "id": "getting-input",
               "slug": "getting-input",
               "title": "Getting input",
               "summary": "Ask the person running your program a question, and convert their answer from text to a number.",
@@ -75,6 +82,7 @@
           "description": "Make decisions with if statements and repeat steps with loops.",
           "lessons": [
             {
+              "id": "comparisons-and-booleans",
               "slug": "comparisons-and-booleans",
               "title": "Comparisons and booleans",
               "summary": "Compare values to get true-or-false answers, and combine them with and, or, and not.",
@@ -82,6 +90,7 @@
               "file": "foundations/control-flow/comparisons-and-booleans.mdx"
             },
             {
+              "id": "making-decisions",
               "slug": "making-decisions",
               "title": "Making decisions",
               "summary": "Use if, else if, and else to choose which lines of code run.",
@@ -89,6 +98,7 @@
               "file": "foundations/control-flow/making-decisions.mdx"
             },
             {
+              "id": "repeating-with-while",
               "slug": "repeating-with-while",
               "title": "Repeating with while",
               "summary": "Repeat code for as long as a condition is true, count with a counter, and stop early with break.",
@@ -96,6 +106,7 @@
               "file": "foundations/control-flow/repeating-with-while.mdx"
             },
             {
+              "id": "repeating-with-for",
               "slug": "repeating-with-for",
               "title": "Repeating with for and range",
               "summary": "Repeat code a set number of times with a for loop, count with range, and loop over the characters of a string.",
@@ -110,6 +121,7 @@
           "description": "Package steps into reusable functions that take inputs and return results.",
           "lessons": [
             {
+              "id": "defining-and-calling-functions",
               "slug": "defining-and-calling-functions",
               "title": "Defining and calling functions",
               "summary": "Write your own functions to name a group of steps, and call them whenever you need them.",
@@ -117,6 +129,7 @@
               "file": "foundations/functions/defining-and-calling-functions.mdx"
             },
             {
+              "id": "parameters-and-return-values",
               "slug": "parameters-and-return-values",
               "title": "Parameters and return values",
               "summary": "Pass values into your functions, return results from them, and give parameters default values.",
@@ -124,6 +137,7 @@
               "file": "foundations/functions/parameters-and-return-values.mdx"
             },
             {
+              "id": "scope",
               "slug": "scope",
               "title": "Scope: where variables live",
               "summary": "Learn where variables can be used, why a function's variables disappear when it returns, and why passing values beats sharing globals.",
@@ -131,6 +145,7 @@
               "file": "foundations/functions/scope.mdx"
             },
             {
+              "id": "breaking-a-problem-into-functions",
               "slug": "breaking-a-problem-into-functions",
               "title": "Breaking a problem into functions",
               "summary": "Split a program into small functions that each do one job, and combine them by passing results along.",
@@ -145,6 +160,7 @@
           "description": "Store and work with many values at once using lists and dictionaries.",
           "lessons": [
             {
+              "id": "lists",
               "slug": "lists",
               "title": "Lists",
               "summary": "Store many values in order in a list, look items up by index, change them, and add new ones.",
@@ -152,6 +168,7 @@
               "file": "foundations/collections/lists.mdx"
             },
             {
+              "id": "looping-over-lists",
               "slug": "looping-over-lists",
               "title": "Looping over lists",
               "summary": "Go through every item in a list to add up, count, find the biggest, and build new lists.",
@@ -159,6 +176,7 @@
               "file": "foundations/collections/looping-over-lists.mdx"
             },
             {
+              "id": "dictionaries",
               "slug": "dictionaries",
               "title": "Dictionaries",
               "summary": "Store values under names you choose, look them up, handle missing keys, and loop over every pair.",
@@ -166,6 +184,7 @@
               "file": "foundations/collections/dictionaries.mdx"
             },
             {
+              "id": "choosing-a-collection",
               "slug": "choosing-a-collection",
               "title": "Choosing a collection",
               "summary": "Meet tuples and sets, and learn when to reach for a list, dictionary, tuple, or set.",
@@ -180,6 +199,7 @@
           "description": "Read error messages, track down bugs, and check that your code does what you expect.",
           "lessons": [
             {
+              "id": "reading-tracebacks",
               "slug": "reading-tracebacks",
               "title": "Reading tracebacks",
               "summary": "Read an error message from top to bottom, and recognize the errors you'll meet most often.",
@@ -187,6 +207,7 @@
               "file": "foundations/debugging/reading-tracebacks.mdx"
             },
             {
+              "id": "debugging-with-print",
               "slug": "debugging-with-print",
               "title": "Debugging with print",
               "summary": "Find bugs that don't cause errors by printing values and types as your program runs.",
@@ -194,6 +215,7 @@
               "file": "foundations/debugging/debugging-with-print.mdx"
             },
             {
+              "id": "checking-with-assert",
               "slug": "checking-with-assert",
               "title": "Checking your code with assert",
               "summary": "Write checks that test your functions for you, and choose the edge cases where bugs hide.",
@@ -201,6 +223,7 @@
               "file": "foundations/debugging/checking-with-assert.mdx"
             },
             {
+              "id": "a-debugging-process",
               "slug": "a-debugging-process",
               "title": "A debugging process",
               "summary": "Fix any bug step by step: reproduce it, shrink it, fix it, and check the fix, and know when to ask for help.",
@@ -215,6 +238,7 @@
           "description": "Git better: save snapshots of your work, try out ideas on branches, undo mistakes, and share your code on GitHub.",
           "lessons": [
             {
+              "id": "saving-work-with-commits",
               "slug": "saving-work-with-commits",
               "title": "Git better: saving your work with commits",
               "summary": "Track a project with git: stage changes, commit snapshots with good messages, see what changed with diff and log, and ignore files that don't belong.",
@@ -222,6 +246,7 @@
               "file": "foundations/version-control/saving-work-with-commits.mdx"
             },
             {
+              "id": "branches-and-merging",
               "slug": "branches-and-merging",
               "title": "Branches and merging",
               "summary": "Try out ideas on branches without risking working code, switch between them, merge finished work back, and resolve merge conflicts.",
@@ -229,6 +254,7 @@
               "file": "foundations/version-control/branches-and-merging.mdx"
             },
             {
+              "id": "undoing-and-sharing",
               "slug": "undoing-and-sharing",
               "title": "Undoing mistakes and sharing with GitHub",
               "summary": "Undo edits, staged files, and commits safely, then push your project to GitHub, clone it, and pull changes from other computers.",
@@ -251,6 +277,7 @@
           "description": "Predict how code behaves as data grows, and spot the patterns that won't scale.",
           "lessons": [
             {
+              "id": "what-big-o-measures",
               "slug": "what-big-o-measures",
               "title": "What Big-O measures",
               "summary": "Describe how work grows with input size, drop constants and smaller terms, and see why growth rate beats raw speed.",
@@ -258,6 +285,7 @@
               "file": "cs-for-working-devs/big-o/what-big-o-measures.mdx"
             },
             {
+              "id": "big-o-in-everyday-code",
               "slug": "big-o-in-everyday-code",
               "title": "Big-O in everyday code",
               "summary": "Recognize O(1), O(log n), O(n), O(n log n), O(n²), and O(2ⁿ) in real code, including hidden loops, space complexity, and amortized cost.",
@@ -272,6 +300,7 @@
           "description": "Know what your lists cost: how arrays and linked lists sit in memory, and when each one is the right choice.",
           "lessons": [
             {
+              "id": "arrays-and-dynamic-arrays",
               "slug": "arrays-and-dynamic-arrays",
               "title": "Arrays and dynamic arrays in memory",
               "summary": "See how arrays sit in memory, why indexing is O(1) and inserting in the middle is O(n), and how dynamic arrays grow with amortized O(1) appends.",
@@ -279,6 +308,7 @@
               "file": "cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays.mdx"
             },
             {
+              "id": "linked-lists-stacks-and-queues",
               "slug": "linked-lists-stacks-and-queues",
               "title": "Linked lists, stacks, and queues",
               "summary": "Weigh linked lists against arrays, see why arrays usually win anyway, and build stacks and queues that stay fast.",
@@ -293,6 +323,7 @@
           "description": "Learn what makes dictionaries and sets fast, what can make them slow, and how to choose good keys.",
           "lessons": [
             {
+              "id": "how-hash-maps-work",
               "slug": "how-hash-maps-work",
               "title": "How hash maps work",
               "summary": "See how hash functions and buckets give dictionaries and sets O(1) average lookups, and when to use Map, Set or a plain object.",
@@ -300,6 +331,7 @@
               "file": "cs-for-working-devs/hash-maps/how-hash-maps-work.mdx"
             },
             {
+              "id": "collisions-resizing-and-choosing-keys",
               "slug": "collisions-resizing-and-choosing-keys",
               "title": "Collisions, resizing, and choosing keys",
               "summary": "Learn how hash maps handle collisions and grow, why every key colliding makes them O(n), and how to choose keys that work.",
@@ -314,6 +346,7 @@
           "description": "Follow a page from the URL to the screen, and see how the browser responds to clicks and slow work without freezing.",
           "lessons": [
             {
+              "id": "what-happens-when-you-load-a-page",
               "slug": "what-happens-when-you-load-a-page",
               "title": "What happens when you load a page",
               "summary": "Follow one page load through the URL, DNS, the connection, HTTP requests and responses, and caching, so you know where to look when a page is slow or broken.",
@@ -321,6 +354,7 @@
               "file": "cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page.mdx"
             },
             {
+              "id": "from-html-to-pixels",
               "slug": "from-html-to-pixels",
               "title": "From HTML to pixels",
               "summary": "See how the browser turns HTML and CSS into a page through the DOM, styles, layout and paint, and why some scripts and style changes slow it down.",
@@ -328,6 +362,7 @@
               "file": "cs-for-working-devs/how-the-web-works/from-html-to-pixels.mdx"
             },
             {
+              "id": "events",
               "slug": "events",
               "title": "Events",
               "summary": "Follow a click through the page as it bubbles, handle many elements with one handler, and avoid the bugs that come from stopping events or never removing handlers.",
@@ -335,6 +370,7 @@
               "file": "cs-for-working-devs/how-the-web-works/events.mdx"
             },
             {
+              "id": "async-and-the-event-loop",
               "slug": "async-and-the-event-loop",
               "title": "Async and the event loop",
               "summary": "See why slow code freezes a page, how the event loop runs one task at a time, and how to use async and await to wait for several things at once.",
@@ -349,6 +385,7 @@
           "description": "Learn the ideas React, Vue and Angular share, so you know what a framework does for you and can pick up any of them faster.",
           "lessons": [
             {
+              "id": "why-frameworks-exist",
               "slug": "why-frameworks-exist",
               "title": "Why frameworks exist",
               "summary": "See how keeping a page in step with its data by hand goes wrong as an app grows, what a framework takes over, and when you can do without one.",
@@ -356,6 +393,7 @@
               "file": "cs-for-working-devs/front-end-frameworks/why-frameworks-exist.mdx"
             },
             {
+              "id": "ui-as-a-function-of-state",
               "slug": "ui-as-a-function-of-state",
               "title": "UI as a function of state",
               "summary": "Describe what the page looks like instead of the steps to change it, keep side effects out of your views, and decide what belongs in the state.",
@@ -363,6 +401,7 @@
               "file": "cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state.mdx"
             },
             {
+              "id": "components-and-one-way-data-flow",
               "slug": "components-and-one-way-data-flow",
               "title": "Components and one-way data flow",
               "summary": "Split a page into components, pass data down and changes up, choose which component owns the state, and see the same component in React, Vue and Angular.",
@@ -370,6 +409,7 @@
               "file": "cs-for-working-devs/front-end-frameworks/components-and-one-way-data-flow.mdx"
             },
             {
+              "id": "reactivity",
               "slug": "reactivity",
               "title": "Reactivity",
               "summary": "See how frameworks know that something changed, by running components again or by tracking what they read, and why some changes never reach the page.",
@@ -377,6 +417,7 @@
               "file": "cs-for-working-devs/front-end-frameworks/reactivity.mdx"
             },
             {
+              "id": "diffing-and-list-keys",
               "slug": "diffing-and-list-keys",
               "title": "Diffing and list keys",
               "summary": "See how frameworks compare the old page with the new one, why they match by position, and how the right key keeps ticks and typed text on the right row.",
@@ -391,6 +432,7 @@
           "description": "See the shapes behind file systems, dependency graphs and database indexes, and how to search them.",
           "lessons": [
             {
+              "id": "trees-and-binary-search-trees",
               "slug": "trees-and-binary-search-trees",
               "title": "Trees and binary search trees",
               "summary": "Learn the vocabulary of trees, see why a binary search tree's shape decides its speed, and meet the B-trees behind database indexes.",
@@ -398,6 +440,7 @@
               "file": "cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees.mdx"
             },
             {
+              "id": "graphs-and-how-to-represent-them",
               "slug": "graphs-and-how-to-represent-them",
               "title": "Graphs and how to represent them",
               "summary": "Learn directed, weighted and acyclic graphs, see why dependencies form DAGs, and choose between adjacency lists and matrices.",
@@ -405,6 +448,7 @@
               "file": "cs-for-working-devs/trees-and-graphs/graphs-and-how-to-represent-them.mdx"
             },
             {
+              "id": "breadth-first-and-depth-first-search",
               "slug": "breadth-first-and-depth-first-search",
               "title": "Breadth-first and depth-first search",
               "summary": "Explore graphs with a queue or a stack, find shortest paths with BFS, and put dependencies in build order with a topological sort.",
@@ -419,6 +463,7 @@
           "description": "Solve problems by solving smaller copies of them, and know when the call stack can't keep up.",
           "lessons": [
             {
+              "id": "thinking-recursively",
               "slug": "thinking-recursively",
               "title": "Thinking recursively",
               "summary": "Write recursive functions with a base case and a recursive case, trust the recursive call, and see how the call stack runs them and overflows.",
@@ -426,6 +471,7 @@
               "file": "cs-for-working-devs/recursion/thinking-recursively.mdx"
             },
             {
+              "id": "memoization-and-recursion-vs-loops",
               "slug": "memoization-and-recursion-vs-loops",
               "title": "Memoization, and recursion vs. loops",
               "summary": "Cache overlapping subproblems to take naive Fibonacci from O(2ⁿ) to O(n), rewrite recursion as loops, and choose the clearer style.",
@@ -440,6 +486,7 @@
           "description": "Learn where a running program keeps its data, how long it lives, and what that means for speed and errors.",
           "lessons": [
             {
+              "id": "the-stack-and-the-heap",
               "slug": "the-stack-and-the-heap",
               "title": "The stack and the heap",
               "summary": "See what the call stack and the heap each hold, why the stack is fast but small, and how Python and JavaScript decide where values live.",
@@ -447,6 +494,7 @@
               "file": "cs-for-working-devs/memory/the-stack-and-the-heap.mdx"
             },
             {
+              "id": "references-copies-and-garbage-collection",
               "slug": "references-copies-and-garbage-collection",
               "title": "References, copies, and garbage collection",
               "summary": "See how references cause shared changes, make shallow and deep copies, and learn how garbage collectors work and why memory still leaks.",
@@ -461,6 +509,7 @@
           "description": "Look under git's commands at the objects and pointers they work on, so merges, rebases and recoveries stop being magic.",
           "lessons": [
             {
+              "id": "gits-object-model",
               "slug": "gits-object-model",
               "title": "Git's object model (blobs, trees, and commits)",
               "summary": "Look inside .git to see how content-addressed blobs, trees and commits make every commit a cheap snapshot of the whole project.",
@@ -468,6 +517,7 @@
               "file": "cs-for-working-devs/git-internals/gits-object-model.mdx"
             },
             {
+              "id": "branches-head-and-refs",
               "slug": "branches-head-and-refs",
               "title": "Branches, HEAD, and refs",
               "summary": "See that branches, HEAD, tags and origin/main are just names for commits, and use the reflog to get back commits that seem lost.",
@@ -475,6 +525,7 @@
               "file": "cs-for-working-devs/git-internals/branches-head-and-refs.mdx"
             },
             {
+              "id": "merging-and-rebasing-under-the-hood",
               "slug": "merging-and-rebasing-under-the-hood",
               "title": "Merging and rebasing under the hood",
               "summary": "Find the merge base, see when git fast-forwards or does a three-way merge, and see why a rebase makes new commits that shouldn't be shared.",
@@ -497,6 +548,7 @@
           "description": "What a container really is, and how to package your own programs so they run the same way everywhere.",
           "lessons": [
             {
+              "id": "docker-images-and-containers",
               "slug": "docker-images-and-containers",
               "title": "Docker: images and containers",
               "summary": "Run programs in containers, package your own app with a Dockerfile, publish ports, speed up builds with the layer cache, and keep data in volumes.",
@@ -511,6 +563,7 @@
           "description": "How databases store, find and protect your data, and how to work with them directly.",
           "lessons": [
             {
+              "id": "exploring-postgres-with-psql",
               "slug": "exploring-postgres-with-psql",
               "title": "psql: exploring a Postgres database",
               "summary": "Connect to Postgres from the command line, find your way around an unfamiliar database, run queries, and change data safely with transactions.",

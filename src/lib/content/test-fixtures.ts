@@ -36,6 +36,7 @@ export const lesson = (
   file: string,
   overrides: Overrides = {},
 ) => ({
+  id: slug,
   slug,
   title: `Lesson ${slug}`,
   summary: "A lesson.",
@@ -69,6 +70,17 @@ export const track = (
   ...overrides,
 });
 
+type LessonIds = { modules?: { lessons?: { id?: unknown }[] }[] };
+
+/**
+ * curriculum.json with these tracks, and lesson-ids.json listing their
+ * lesson ids as published.
+ */
 export const curriculum = (...tracks: object[]) => ({
   "curriculum.json": { tracks },
+  "lesson-ids.json": (tracks as LessonIds[]).flatMap((track) =>
+    (track.modules ?? []).flatMap((mod) =>
+      (mod.lessons ?? []).map((lesson) => lesson.id),
+    ),
+  ),
 });

@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   curriculumSchema,
+  publishedLessonIdsSchema,
   type LessonConfig,
   type ModuleConfig,
   type TrackConfig,
@@ -14,10 +15,15 @@ import {
 // The first call validates the whole curriculum, so one bad entry fails the
 // build instead of a single page. Results are cached per root, except in
 // development, where content edits should show up without a restart.
+//
+// A lesson's slug is its URL segment; its id is what saved data refers to,
+// and never changes. content/lesson-ids.json lists every published id, so
+// one that changes or disappears fails the build.
 
 export const CONTENT_ROOT = path.join(process.cwd(), "content");
 
 const CURRICULUM_FILE = "curriculum.json";
+const LESSON_IDS_FILE = "lesson-ids.json";
 
 const cache = new Map<string, Track[]>();
 
@@ -64,6 +70,7 @@ function loadTracks(root: string): Track[] {
   const file = path.join(root, CURRICULUM_FILE);
   const curriculum = parseJsonFile(file, curriculumSchema);
   checkUniqueSlugs(file, curriculum.tracks);
+  checkLessonIds(root, file, curriculum.tracks);
   checkLessonFiles(root, file, curriculum.tracks);
 
   return curriculum.tracks.map((track) => ({
@@ -180,6 +187,66 @@ export function assertUnique(
       );
     }
     seen.add(slug);
+  }
+}
+
+/**
+ * Lesson ids are unique across the curriculum, and content/lesson-ids.json
+ * lists exactly the ids in use: a published id can't change or disappear,
+ * and a new lesson's id must be added to the list.
+ */
+function checkLessonIds(root: string, file: string, tracks: TrackConfig[]) {
+  const names = new Map<string, string>();
+  for (const track of tracks) {
+    for (const mod of track.modules) {
+      for (const lesson of mod.lessons) {
+        const name = `${track.slug}/${mod.slug}/${lesson.slug}`;
+        const other = names.get(lesson.id);
+        if (other) {
+          throw new ContentError(
+            file,
+            `lessons "${other}" and "${name}" both have the id "${lesson.id}"`,
+          );
+        }
+        names.set(lesson.id, name);
+        // Until MAT-280 drops the old progress tables, which key lessons by
+        // slug, a lesson's id is its slug, so the new tables' backfill can
+        // map old rows to ids without a lookup table. With the checks
+        // above, that keeps lesson slugs unique and unchanged too.
+        if (lesson.id !== lesson.slug) {
+          throw new ContentError(
+            file,
+            `lesson "${name}" must use its slug as its id until MAT-280 ` +
+              `(it has the id "${lesson.id}")`,
+          );
+        }
+      }
+    }
+  }
+
+  const idsFile = path.join(root, LESSON_IDS_FILE);
+  const published = parseJsonFile(idsFile, publishedLessonIdsSchema);
+  const seen = new Set<string>();
+  for (const id of published) {
+    if (seen.has(id)) {
+      throw new ContentError(idsFile, `"${id}" is listed twice`);
+    }
+    seen.add(id);
+    if (!names.has(id)) {
+      throw new ContentError(
+        idsFile,
+        `no lesson has the published id "${id}"; saved data refers to ` +
+          `lessons by id, so a published id must never change or be removed`,
+      );
+    }
+  }
+  for (const [id, name] of names) {
+    if (!seen.has(id)) {
+      throw new ContentError(
+        idsFile,
+        `add the id "${id}" of lesson "${name}" to this list`,
+      );
+    }
   }
 }
 

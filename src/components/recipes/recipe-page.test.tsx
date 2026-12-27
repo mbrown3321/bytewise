@@ -19,6 +19,7 @@ const recipeNamed = (
 });
 
 const lesson: LessonSummary = {
+  id: "commits",
   slug: "commits",
   trackSlug: "foundations",
   moduleSlug: "git",

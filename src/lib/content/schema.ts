@@ -37,6 +37,12 @@ export const mdxFileSchema = (folder: string, owners: string) =>
     );
 
 export const lessonSchema = z.strictObject({
+  /**
+   * Permanent and unique across the curriculum: saved data refers to the
+   * lesson by it, so it never changes when the lesson moves or is renamed.
+   */
+  id: slugSchema,
+  /** The lesson's URL segment, unique within its module. */
   slug: slugSchema,
   title: text,
   summary: text,
@@ -64,6 +70,13 @@ export const trackSchema = z.strictObject({
 export const curriculumSchema = z.strictObject({
   tracks: z.array(trackSchema),
 });
+
+/**
+ * content/lesson-ids.json: every published lesson id. Each must still belong
+ * to a lesson, so changing or removing an id fails until the list is edited
+ * too, which makes it a deliberate, reviewed change.
+ */
+export const publishedLessonIdsSchema = z.array(slugSchema);
 
 export type LessonConfig = z.infer<typeof lessonSchema>;
 export type ModuleConfig = z.infer<typeof moduleSchema>;

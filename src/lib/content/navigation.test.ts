@@ -4,6 +4,7 @@ import { adjacentLessons } from "./navigation";
 
 function lessonIn(moduleSlug: string, slug: string): LessonSummary {
   return {
+    id: slug,
     slug,
     trackSlug: "t",
     moduleSlug,
