@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AuthForm, AuthFormWithNext, type AuthMode } from "./auth-form";
+import { AuthFormWithNext, type AuthMode } from "./auth-form";
 
 // The narrow, centered column every auth page uses.
 export function AuthShell({
@@ -35,7 +35,10 @@ export function AuthPage({
 }) {
   return (
     <AuthShell title={title} intro={intro}>
-      <Suspense fallback={<AuthForm mode={mode} />}>
+      {/* The fallback only holds the space. A form there would be swapped for
+          the real one just after the page loads, wiping what had been typed or
+          autofilled. */}
+      <Suspense fallback={<div className="h-64" />}>
         <AuthFormWithNext mode={mode} />
       </Suspense>
     </AuthShell>

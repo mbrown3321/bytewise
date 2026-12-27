@@ -93,8 +93,8 @@ const COPY: Record<AuthMode, Copy> = {
 const inputClass =
   "w-full rounded-md border border-border bg-background px-3 py-2 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-[invalid=true]:border-danger";
 
-// Reads `?next=` so the user returns to where they started. Rendered inside
-// Suspense; the fallback is the same form without it.
+// Reads `?next=` so the user returns to where they started. Render it inside
+// Suspense, as useSearchParams needs.
 export function AuthFormWithNext({ mode }: { mode: AuthMode }) {
   const next = useSearchParams().get("next") ?? undefined;
   return <AuthForm mode={mode} next={next} />;
