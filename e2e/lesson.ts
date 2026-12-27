@@ -23,6 +23,7 @@ const href = (lesson: (typeof lessons)[number]) =>
   lessonHref({ trackSlug: TRACK, ...lesson });
 
 export const lesson = {
+  file: lessons[index].file,
   href: href(lessons[index]),
   title: lessons[index].title,
   breadcrumbs: ["Tracks", track.title, mod.title],
@@ -40,4 +41,21 @@ export async function openLesson(page: Page) {
   await expect(
     page.getByRole("group", { name: /editor$/ }).first(),
   ).toBeVisible();
+}
+
+/**
+ * Replaces the code in the lesson's exercise, in JavaScript. Returns the
+ * exercise, ready to run or check.
+ */
+export async function writeExercise(page: Page, code: string) {
+  // The lesson ends with one exercise.
+  const exercise = page.getByRole("region", { name: /^Exercise / });
+  await exercise
+    .getByRole("group", { name: "Exercise language" })
+    .getByRole("button", { name: "JavaScript" })
+    .click();
+  await exercise.getByRole("textbox", { name: "JavaScript code" }).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.insertText(code);
+  return exercise;
 }

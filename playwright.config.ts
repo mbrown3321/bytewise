@@ -1,16 +1,17 @@
-import { loadEnvConfig } from "@next/env";
 import { defineConfig, devices } from "@playwright/test";
+import { localSupabase } from "./e2e/supabase";
 
-// Read .env.local as Next.js does. Without it (a fresh checkout, CI), the
-// app still needs Supabase settings, since the proxy reads them on every
-// request. Signed-out pages never call Supabase, so placeholders that point
-// nowhere are enough for the tests so far.
-loadEnvConfig(process.cwd());
+// Signed-in tests save to this checkout's local Supabase stack. Signed-out
+// pages never call Supabase, but the proxy reads its settings on every
+// request, so without a stack they get placeholders that point nowhere. Set
+// here either way, so the app never uses .env.local's.
+const supabase = localSupabase();
+if (process.env.CI && !supabase)
+  throw new Error("The local Supabase stack isn't running.");
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL:
-    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321",
+  NEXT_PUBLIC_SUPABASE_URL: supabase?.url ?? "http://127.0.0.1:9",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_e2e",
+    supabase?.publishableKey ?? "sb_publishable_e2e",
 };
 
 // End-to-end tests run against a production build, so they see what readers
@@ -25,14 +26,20 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
+    ...devices["Desktop Chrome"],
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", testIgnore: "signed-in/**" },
+    { name: "signed-in", testMatch: "signed-in/**/*.spec.ts" },
+  ],
   webServer: {
     command: `npm run build && npm run start -- --port ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    // A server that's already running may be another checkout's, or built with
+    // .env.local's settings, so a busy port is an error.
+    reuseExistingServer: false,
     timeout: 300_000,
     env,
   },

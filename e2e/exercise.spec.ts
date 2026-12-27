@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { openLesson } from "./lesson";
+import { openLesson, writeExercise } from "./lesson";
 
 /** Whether a log is scrolled to its last line. */
 const atBottom = (log: Locator) =>
@@ -12,17 +12,8 @@ test("an exercise's console shows the end of output printed while it was hidden"
   page,
 }) => {
   await openLesson(page);
-  // The lesson ends with one exercise.
-  const exercise = page.getByRole("region", { name: /^Exercise / });
-  await exercise
-    .getByRole("group", { name: "Exercise language" })
-    .getByRole("button", { name: "JavaScript" })
-    .click();
-
-  const editor = exercise.getByRole("textbox", { name: "JavaScript code" });
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.insertText(
+  const exercise = await writeExercise(
+    page,
     "for (let i = 1; i <= 100; i++) {\n" +
       "  console.log(i);\n" +
       "  await new Promise((resolve) => setTimeout(resolve, 10));\n" +
