@@ -266,11 +266,28 @@ describe("submitAttempt", () => {
 });
 
 describe("setLessonCompleted", () => {
-  const form = (fields: Record<string, string>) => {
+  const formOf = (fields: Record<string, string>) => {
     const data = new FormData();
     for (const [name, value] of Object.entries(fields)) data.set(name, value);
     return data;
   };
+  const form = (fields: Record<string, string>) =>
+    formOf({ readerId: "user-1", ...fields });
+
+  it.each([
+    ["another reader's page", { readerId: "user-2" }],
+    ["a page that didn't say whose it was", {}],
+  ])("saves nothing from %s", async (_name, reader) => {
+    await expect(
+      setLessonCompleted(
+        {},
+        formOf({ lessonId: "l", completed: "true", ...reader }),
+      ),
+    ).resolves.toEqual({ error: "Not saved: refresh the page to continue." });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(awardBadges).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
 
   it.each([true, false])("saves completed: %s", async (completed) => {
     await expect(

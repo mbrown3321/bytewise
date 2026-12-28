@@ -11,6 +11,7 @@ import {
   isCodeLanguage,
 } from "@/lib/content/code-languages";
 import { checkUsername, updateProfile } from "@/lib/profile/actions";
+import { checkReader } from "@/lib/profile/reader";
 import {
   DISPLAY_NAME_MAX,
   type ProfileFields,
@@ -19,6 +20,7 @@ import {
   type UsernameStatus,
   usernameSchema,
 } from "@/lib/profile/validation";
+import { ReaderField } from "./reader-field";
 
 const inputClass =
   "w-full rounded-md border border-border bg-background px-3 py-2 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-[invalid=true]:border-danger";
@@ -35,9 +37,11 @@ const USERNAME_STATUS: Record<UsernameStatus | "checking", string> = {
 };
 
 export function SettingsForm({
+  readerId,
   initial,
   timezones,
 }: {
+  readerId: string;
   initial: Record<ProfileFields, string>;
   timezones: string[];
 }) {
@@ -47,6 +51,8 @@ export function SettingsForm({
   >(
     async (prev, formData) => {
       const next = await updateProfile(prev, formData);
+      // It may have been refused because someone else signed in, so reload if so.
+      if (!next.saved) await checkReader();
       // Remember the saved username across later failed submits.
       return {
         ...next,
@@ -116,6 +122,7 @@ export function SettingsForm({
 
   return (
     <form action={formAction} className="space-y-5">
+      <ReaderField readerId={readerId} />
       {state.error && (
         <p
           role="alert"

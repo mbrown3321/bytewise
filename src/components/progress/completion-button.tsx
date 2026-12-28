@@ -1,21 +1,30 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { ReaderField } from "@/components/profile/reader-field";
+import { checkReader } from "@/lib/profile/reader";
 import { setLessonCompleted } from "@/lib/progress/actions";
 import { CompletedMark } from "./progress-display";
 
 // "Mark complete", or "Completed" with an undo, for a signed-in user.
 export function CompletionButton({
+  readerId,
   lessonId,
   completed,
 }: {
+  readerId: string;
   lessonId: string;
   completed: boolean;
 }) {
   const [state, action, pending] = useActionState(setLessonCompleted, {});
+  // It may have been refused because someone else signed in, so reload if so.
+  useEffect(() => {
+    if (state.error) void checkReader();
+  }, [state]);
   const label = completed ? "Mark as not complete" : "Mark complete";
   return (
     <form action={action} className="flex flex-wrap items-center gap-4">
+      <ReaderField readerId={readerId} />
       <input type="hidden" name="lessonId" value={lessonId} />
       <input type="hidden" name="completed" value={String(!completed)} />
       {completed && <CompletedMark />}

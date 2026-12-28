@@ -29,5 +29,13 @@ async function Settings() {
   const timezones = [
     ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
   ];
-  return <SettingsForm initial={toFormValues(profile)} timezones={timezones} />;
+  return (
+    <SettingsForm
+      // A rerender for another reader mustn't keep what the last one typed.
+      key={profile.id}
+      readerId={profile.id}
+      initial={toFormValues(profile)}
+      timezones={timezones}
+    />
+  );
 }

@@ -14,7 +14,7 @@ export const getCurrentProfile = cache(async () => {
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "username, display_name, preferred_language, timezone, leaderboard_opt_in",
+      "id, username, display_name, preferred_language, timezone, leaderboard_opt_in",
     )
     .eq("id", userId)
     .maybeSingle();

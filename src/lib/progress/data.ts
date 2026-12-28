@@ -11,6 +11,9 @@ export async function getUserId(
   return data?.claims.sub;
 }
 
+/** getUserId for rendering: `cache` shares one lookup across the page. */
+export const getReaderId = cache(async () => getUserId(await createClient()));
+
 /**
  * The signed-in user's completed lessons, null when signed out, or undefined
  * when the query failed. Reads the
@@ -19,10 +22,10 @@ export async function getUserId(
  */
 export const getCompletedLessons = cache(
   async (): Promise<CompletedLessons | null | undefined> => {
-    const supabase = await createClient();
-    const userId = await getUserId(supabase);
+    const userId = await getReaderId();
     if (!userId) return null;
 
+    const supabase = await createClient();
     const { data, error } = await supabase
       .from("completions")
       .select("lesson_id")

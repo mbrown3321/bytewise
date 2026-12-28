@@ -1,8 +1,8 @@
 import { getSessionUserId } from "./client";
 
 // Who this page belongs to: who was signed in when it loaded or, if nobody
-// was, whoever first saves from it, so a draft written before logging in is
-// kept. Module state, so it lasts as long as the document.
+// was, whoever first saves from it or gets a form rendered for them, so a
+// draft written before logging in is kept. Module state, so it lasts as long as the document.
 let reader: string | undefined;
 // The first session lookup, which records who the page loaded for. Cleared
 // if it fails (offline), so the next check records them instead.
@@ -18,6 +18,11 @@ function load(): Promise<void> {
     },
   );
   return loading;
+}
+
+/** Records that the server rendered this page for `readerId`, if it's unknown. */
+export function recordReader(readerId: string) {
+  reader ??= readerId;
 }
 
 /**

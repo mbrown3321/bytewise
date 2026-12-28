@@ -1,12 +1,18 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkUsername, updateProfile } from "@/lib/profile/actions";
+import { checkReader } from "@/lib/profile/reader";
 import { CHECK_DELAY_MS, SettingsForm } from "./settings-form";
 
 vi.mock("@/lib/profile/actions", () => ({
   checkUsername: vi.fn(),
   updateProfile: vi.fn(),
   savePreferredLanguage: vi.fn(),
+}));
+
+vi.mock("@/lib/profile/reader", () => ({
+  checkReader: vi.fn(),
+  recordReader: vi.fn(),
 }));
 
 const initial = {
@@ -36,7 +42,7 @@ async function typeUsername(value: string) {
 }
 
 it("fills in the current settings", () => {
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   expect(usernameInput()).toHaveValue("ada-1815");
   expect(screen.getByRole("textbox", { name: "Display name" })).toHaveValue(
     "Ada",
@@ -54,7 +60,7 @@ const leaderboardCheckbox = () =>
   screen.getByRole("checkbox", { name: "Show me on the weekly leaderboard" });
 
 it("leaves the leaderboard off until the reader opts in", () => {
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   expect(leaderboardCheckbox()).not.toBeChecked();
   expect(leaderboardCheckbox()).toHaveAttribute("name", "leaderboard_opt_in");
   // Says what everyone will see.
@@ -66,6 +72,7 @@ it("leaves the leaderboard off until the reader opts in", () => {
 it("shows the leaderboard opt-in once saved", () => {
   render(
     <SettingsForm
+      readerId="a"
       initial={{ ...initial, leaderboard_opt_in: "on" }}
       timezones={timezones}
     />,
@@ -74,13 +81,13 @@ it("shows the leaderboard opt-in once saved", () => {
 });
 
 it("doesn't check the current username", async () => {
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("ada-1815");
   expect(checkUsername).not.toHaveBeenCalled();
 });
 
 it("checks a new username after typing pauses", async () => {
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   fireEvent.change(usernameInput(), { target: { value: "ad" } });
   fireEvent.change(usernameInput(), { target: { value: "Ada-L" } });
   expect(screen.getByText("Checking…")).toBeInTheDocument();
@@ -92,14 +99,14 @@ it("checks a new username after typing pauses", async () => {
 
 it("says when a username is taken", async () => {
   vi.mocked(checkUsername).mockResolvedValue("taken");
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("grace");
   expect(screen.getByText("That username is taken.")).toBeInTheDocument();
   expect(usernameInput()).toHaveAttribute("aria-invalid", "true");
 });
 
 it("explains the format without asking the server", async () => {
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("bad name");
   expect(checkUsername).not.toHaveBeenCalled();
   expect(
@@ -107,17 +114,18 @@ it("explains the format without asking the server", async () => {
   ).toBeInTheDocument();
 });
 
-it("shows errors from saving", async () => {
+it("shows errors from saving, and checks who's signed in", async () => {
   vi.mocked(updateProfile).mockResolvedValue({
     values: { ...initial, username: "grace" },
     fieldErrors: { username: "That username is taken." },
   });
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("grace");
   await act(async () => {
     fireEvent.submit(usernameInput().closest("form")!);
   });
   expect(screen.getByText("That username is taken.")).toBeInTheDocument();
+  expect(checkReader).toHaveBeenCalledOnce();
 });
 
 it("confirms a save and links to the profile", async () => {
@@ -125,11 +133,14 @@ it("confirms a save and links to the profile", async () => {
     values: { ...initial, username: "grace" },
     saved: true,
   });
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("grace");
   await act(async () => {
     fireEvent.submit(usernameInput().closest("form")!);
   });
+  const sent = vi.mocked(updateProfile).mock.calls[0][1];
+  expect(sent.get("readerId")).toBe("a");
+  expect(checkReader).not.toHaveBeenCalled();
   expect(screen.getByRole("status")).toHaveTextContent("Settings saved.");
   expect(
     screen.getByRole("link", { name: "View your profile" }),
@@ -140,7 +151,7 @@ it("confirms a save and links to the profile", async () => {
 
 it("says when the check fails", async () => {
   vi.mocked(checkUsername).mockRejectedValue(new Error("offline"));
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("grace");
   expect(screen.getByText(/Couldn't check this username/)).toBeInTheDocument();
 });
@@ -155,7 +166,7 @@ it("remembers the saved username after a later failed submit", async () => {
       values: { ...initial, username: "grace", display_name: "x".repeat(51) },
       fieldErrors: { display_name: "Use at most 50 characters." },
     });
-  render(<SettingsForm initial={initial} timezones={timezones} />);
+  render(<SettingsForm readerId="a" initial={initial} timezones={timezones} />);
   await typeUsername("grace");
   const form = usernameInput().closest("form")!;
   await act(async () => fireEvent.submit(form));

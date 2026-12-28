@@ -84,4 +84,7 @@ export function toFormValues(profile: {
   };
 }
 
+/** Why an action refused a save from a page that isn't the signed-in reader's. */
+export const OTHER_READER_ERROR = "Not saved: refresh the page to continue.";
+
 export type UsernameStatus = "available" | "taken" | "invalid" | "error";

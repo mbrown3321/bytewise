@@ -1,6 +1,6 @@
 import type { LessonSummary } from "@/lib/content/loader";
 import { lessonHref } from "@/lib/content/urls";
-import { getCompletedLessons } from "@/lib/progress/data";
+import { getCompletedLessons, getReaderId } from "@/lib/progress/data";
 import {
   isCompleted,
   type LessonRef,
@@ -49,15 +49,17 @@ export async function LessonCheck({ lesson }: { lesson: LessonRef }) {
 
 /** Mark complete (or undo) when signed in; a sign-in prompt otherwise. */
 export async function LessonCompletion({ lesson }: { lesson: LessonSummary }) {
+  const readerId = await getReaderId();
+  if (!readerId) return <SignInToSaveProgress from={lessonHref(lesson)} />;
   const completed = await getCompletedLessons();
-  if (completed === undefined) {
+  if (!completed) {
     return (
       <p className="text-sm text-muted">Your progress couldn&apos;t load.</p>
     );
   }
-  if (!completed) return <SignInToSaveProgress from={lessonHref(lesson)} />;
   return (
     <CompletionButton
+      readerId={readerId}
       lessonId={lesson.id}
       completed={isCompleted(lesson, completed)}
     />

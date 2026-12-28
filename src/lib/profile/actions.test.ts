@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let userId: string | undefined;
 const { update, eq } = vi.hoisted(() => {
@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { savePreferredLanguage } = await import("./actions");
+const { savePreferredLanguage, updateProfile } = await import("./actions");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -36,4 +36,53 @@ it.each([
     saved: false,
   });
   expect(update).not.toHaveBeenCalled();
+});
+
+describe("updateProfile", () => {
+  const values = {
+    username: "ada",
+    display_name: "Ada",
+    preferred_language: "python",
+    timezone: "UTC",
+    leaderboard_opt_in: "on",
+  };
+  const form = (readerId?: string) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(values)) data.set(name, value);
+    if (readerId) data.set("readerId", readerId);
+    return data;
+  };
+
+  it("saves the signed-in reader's form", async () => {
+    userId = "a";
+    await expect(updateProfile({}, form("a"))).resolves.toEqual({
+      values,
+      saved: true,
+    });
+    expect(update).toHaveBeenCalledWith({
+      ...values,
+      leaderboard_opt_in: true,
+    });
+    expect(eq).toHaveBeenCalledWith("id", "a");
+  });
+
+  const refused = "Not saved: refresh the page to continue.";
+  it.each([
+    ["another reader's form", "b", "a", refused],
+    ["a form that didn't say whose it was", "b", undefined, refused],
+    [
+      "a signed-out reader",
+      undefined,
+      "a",
+      "Your session expired. Log in again.",
+    ],
+  ])("saves nothing from %s", async (_name, signedIn, readerId, error) => {
+    userId = signedIn;
+    // What was typed comes back, so it stays on the page.
+    await expect(updateProfile({}, form(readerId))).resolves.toEqual({
+      values,
+      error,
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
 });

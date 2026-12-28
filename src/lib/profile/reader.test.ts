@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkReader, resetReader, saveAsPageReader } from "./reader";
+import {
+  checkReader,
+  recordReader,
+  resetReader,
+  saveAsPageReader,
+} from "./reader";
 
 // The signed-in reader's id; undefined when signed out, an Error when the
 // session can't be checked (offline).
@@ -102,6 +107,38 @@ describe("saveAsPageReader", () => {
     sessionUserId = new Error("offline");
     await expect(saveAsPageReader(save)).rejects.toThrow("offline");
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordReader", () => {
+  it("gives a page that loaded signed out to the reader it renders for", async () => {
+    sessionUserId = undefined;
+    await checkReader();
+    recordReader("a");
+    sessionUserId = "a";
+    await checkReader();
+    expect(reload).not.toHaveBeenCalled();
+    sessionUserId = "b";
+    await checkReader();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("wins when the first lookup failed and someone else signed in", async () => {
+    sessionUserId = new Error("offline");
+    await checkReader();
+    recordReader("a");
+    sessionUserId = "b";
+    await checkReader();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't change whose page it is", async () => {
+    sessionUserId = "a";
+    await checkReader();
+    recordReader("b");
+    sessionUserId = "b";
+    await checkReader();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

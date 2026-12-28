@@ -9,6 +9,7 @@ import type { LessonItems } from "@/lib/content/lesson-plugins";
 import { isCorrect } from "@/lib/content/quizzes";
 import { lessonHref } from "@/lib/content/urls";
 import { getLessonById, getLessonItems } from "@/lib/manifest";
+import { OTHER_READER_ERROR } from "@/lib/profile/validation";
 import {
   callSetLessonCompleted,
   callSubmitAttempt,
@@ -49,7 +50,7 @@ export async function submitAttempt(
   if (!userId) return { saved: false };
   // Someone else signed in after the page loaded.
   if (userId !== readerId) {
-    return { saved: false, error: "Not saved: refresh the page to continue." };
+    return { saved: false, error: OTHER_READER_ERROR };
   }
 
   const { error } = await callSubmitAttempt({
@@ -160,7 +161,11 @@ const lessonItemRows = ({ exercises, questions }: LessonItems) => [
 
 export type CompletionState = { error?: string };
 
-/** Marks a lesson complete, or undoes that (`completed` is "false"). */
+/**
+ * Marks a lesson complete, or undoes that (`completed` is "false"). It's
+ * refused unless the form's `readerId`, the reader it was rendered for, is
+ * still the one signed in.
+ */
 export async function setLessonCompleted(
   _prev: CompletionState,
   formData: FormData,
@@ -175,6 +180,8 @@ export async function setLessonCompleted(
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect(authHref("/login", lessonHref(lesson)));
+  // Someone else signed in after the page loaded.
+  if (userId !== formData.get("readerId")) return { error: OTHER_READER_ERROR };
 
   const { error } = await callSetLessonCompleted({
     p_user_id: userId,

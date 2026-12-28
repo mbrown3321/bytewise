@@ -8,6 +8,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import {
   isTimezone,
+  OTHER_READER_ERROR,
   type ProfileFields,
   type ProfileFormState,
   profileSchema,
@@ -19,6 +20,10 @@ import {
 // Postgres unique_violation.
 const UNIQUE_VIOLATION = "23505";
 
+/**
+ * Saves the settings form. It's refused unless its `readerId`, the reader it
+ * was rendered for, is still the one signed in.
+ */
 export async function updateProfile(
   _prev: ProfileFormState,
   formData: FormData,
@@ -44,6 +49,10 @@ export async function updateProfile(
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims.sub;
   if (!userId) return { values, error: "Your session expired. Log in again." };
+  // Someone else signed in after the page loaded.
+  if (userId !== formData.get("readerId")) {
+    return { values, error: OTHER_READER_ERROR };
+  }
 
   const { error } = await supabase
     .from("profiles")
