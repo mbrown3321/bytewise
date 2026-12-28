@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { checkReader } from "@/lib/profile/reader";
 import { CompletionButton } from "./completion-button";
@@ -46,6 +46,7 @@ describe("CompletionButton", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't save.",
     );
-    expect(checkReader).toHaveBeenCalledOnce();
+    // An effect, so it can run just after the error appears.
+    await waitFor(() => expect(checkReader).toHaveBeenCalledOnce());
   });
 });
