@@ -18,11 +18,15 @@ const session: { userId?: string } = {};
 vi.mock("@/lib/profile/client", () => ({
   getSessionUserId: vi.fn(async () => session.userId),
 }));
-const submitAttempt = vi.fn<(input: AttemptInput) => Promise<AttemptResult>>(
-  async () => ({ saved: true }),
+// Like the server, saves only for the signed-in reader's own page.
+const submitAttempt = vi.fn(
+  async (_input: AttemptInput, readerId: string): Promise<AttemptResult> => ({
+    saved: readerId === session.userId,
+  }),
 );
 vi.mock("@/lib/progress/actions", () => ({
-  submitAttempt: (input: AttemptInput) => submitAttempt(input),
+  submitAttempt: (input: AttemptInput, readerId: string) =>
+    submitAttempt(input, readerId),
 }));
 const fetchLatestAnswer = vi.fn<
   (...args: unknown[]) => Promise<number[] | undefined>
@@ -412,13 +416,16 @@ describe("saving answers", () => {
     render(inLesson(singleChoiceQuiz()));
     answer("let");
     await waitFor(() =>
-      expect(submitAttempt).toHaveBeenCalledWith({
-        kind: "question",
-        lessonId: LESSON_ID,
-        itemId: "q",
-        contentHash: KEY_HASH,
-        selected: [0],
-      }),
+      expect(submitAttempt).toHaveBeenCalledWith(
+        {
+          kind: "question",
+          lessonId: LESSON_ID,
+          itemId: "q",
+          contentHash: KEY_HASH,
+          selected: [0],
+        },
+        "a",
+      ),
     );
   });
 
@@ -438,7 +445,7 @@ describe("saving answers", () => {
     expect(submitAttempt).not.toHaveBeenCalled();
   });
 
-  it("reloads instead of saving when another reader has signed in since the page loaded", async () => {
+  it("reloads when the server refuses because another reader has signed in", async () => {
     render(inLesson(singleChoiceQuiz()));
     await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
     session.userId = "b";
@@ -446,7 +453,10 @@ describe("saving answers", () => {
     vi.stubGlobal("location", { reload });
     answer("let");
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(submitAttempt).not.toHaveBeenCalled();
+    expect(submitAttempt).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      "a",
+    );
   });
 
   it("says when an answer couldn't be saved", async () => {
@@ -481,6 +491,7 @@ describe("saving answers", () => {
     await waitFor(() =>
       expect(submitAttempt).toHaveBeenCalledWith(
         expect.objectContaining({ selected: [1] }),
+        "a",
       ),
     );
   });

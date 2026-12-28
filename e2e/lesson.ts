@@ -59,3 +59,10 @@ export async function writeExercise(page: Page, code: string) {
   await page.keyboard.insertText(code);
   return exercise;
 }
+
+/** The lesson's nth quiz question. */
+export const question = (page: Page, index: number) =>
+  page
+    .locator("form")
+    .filter({ has: page.getByRole("radio").or(page.getByRole("checkbox")) })
+    .nth(index);

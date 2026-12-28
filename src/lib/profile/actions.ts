@@ -63,18 +63,25 @@ export async function updateProfile(
   return { values: toFormValues(parsed.data), saved: true };
 }
 
-/** Saves a code-tab choice. Does nothing when signed out. */
-export async function savePreferredLanguage(language: CodeLanguage) {
-  if (!isCodeLanguage(language)) return;
+/**
+ * Saves a code-tab choice made on `readerId`'s page. Saves
+ * nothing when signed out, or when someone else is signed in now.
+ */
+export async function savePreferredLanguage(
+  language: CodeLanguage,
+  readerId: string,
+): Promise<{ saved: boolean }> {
+  if (!isCodeLanguage(language)) return { saved: false };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims.sub;
-  if (!userId) return;
+  if (!userId || userId !== readerId) return { saved: false };
   const { error } = await supabase
     .from("profiles")
     .update({ preferred_language: language })
     .eq("id", userId);
   if (error) throw error;
+  return { saved: true };
 }
 
 /**

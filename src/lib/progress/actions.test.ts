@@ -59,7 +59,9 @@ vi.mock("@/lib/supabase/admin", () => ({
   callSetLessonCompleted: (args: object) => rpc("set_lesson_completed", args),
 }));
 
-const { setLessonCompleted, submitAttempt } = await import("./actions");
+const { setLessonCompleted, submitAttempt: submitAs } =
+  await import("./actions");
+const submitAttempt = (input: AttemptInput) => submitAs(input, "user-1");
 
 type Input<Kind> = Extract<AttemptInput, { kind: Kind }>;
 const check = (overrides: Partial<Input<"exercise">> = {}): AttemptInput => ({
@@ -87,6 +89,18 @@ beforeEach(() => {
 });
 
 describe("submitAttempt", () => {
+  it.each([
+    ["another reader's page", "user-2"],
+    ["a page that didn't say whose it was", undefined as unknown as string],
+  ])("saves nothing from %s", async (_name, readerId) => {
+    await expect(submitAs(check(), readerId)).resolves.toEqual({
+      saved: false,
+      error: "Not saved: refresh the page to continue.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(awardBadges).not.toHaveBeenCalled();
+  });
+
   it("saves a passing Check, then badges, then refreshes", async () => {
     await expect(submitAttempt(check())).resolves.toEqual({ saved: true });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("submit_attempt", {

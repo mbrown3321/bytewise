@@ -23,7 +23,9 @@ import { getUserId } from "./data";
 
 /**
  * Saves one Check of an exercise, or answer to a quiz question, for the
- * signed-in reader. Signed out, nothing is saved. The first pass earns XP,
+ * signed-in reader. Signed out, nothing is saved, nor if they aren't
+ * `readerId`, the reader the work's page belongs to. That's only compared:
+ * the id saved is always the session's. The first pass earns XP,
  * and the one that finishes the lesson's exercises and questions completes
  * it, all in one database transaction (submit_attempt).
  *
@@ -34,6 +36,7 @@ import { getUserId } from "./data";
  */
 export async function submitAttempt(
   input: AttemptInput,
+  readerId: string,
 ): Promise<AttemptResult> {
   const lesson = getLessonById(input.lessonId);
   if (!lesson) return { saved: false, error: "This lesson no longer exists." };
@@ -44,6 +47,10 @@ export async function submitAttempt(
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { saved: false };
+  // Someone else signed in after the page loaded.
+  if (userId !== readerId) {
+    return { saved: false, error: "Not saved: refresh the page to continue." };
+  }
 
   const { error } = await callSubmitAttempt({
     p_user_id: userId,

@@ -1,19 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkReader, confirmReader, resetReader } from "./reader";
+import { checkReader, resetReader, saveAsPageReader } from "./reader";
 
 // The signed-in reader's id; undefined when signed out, an Error when the
 // session can't be checked (offline).
 let sessionUserId: string | Error | undefined;
+// Answers for the next lookups, before falling back to sessionUserId.
+const lookups: (string | Error)[] = [];
 vi.mock("./client", () => ({
   getSessionUserId: async () => {
-    if (sessionUserId instanceof Error) throw sessionUserId;
-    return sessionUserId;
+    const id = lookups.shift() ?? sessionUserId;
+    if (id instanceof Error) throw id;
+    return id;
   },
 }));
 
 const reload = vi.fn();
 beforeEach(() => {
   resetReader();
+  lookups.length = 0;
   vi.stubGlobal("location", { reload });
 });
 afterEach(() => {
@@ -21,43 +25,83 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("confirmReader", () => {
-  it("allows the reader the page loaded for", async () => {
+describe("saveAsPageReader", () => {
+  // Like a server action, saves only for the signed-in reader.
+  const save = vi.fn(async (readerId: string) => ({
+    saved: readerId === sessionUserId,
+  }));
+
+  it("saves for the reader the page loaded for", async () => {
     sessionUserId = "a";
     await checkReader();
-    expect(await confirmReader()).toBe(true);
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: true });
+    expect(save).toHaveBeenCalledExactlyOnceWith("a");
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("returns false when signed out, without reloading", async () => {
-    sessionUserId = "a";
-    await checkReader();
-    sessionUserId = undefined;
-    expect(await confirmReader()).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("reloads for another reader", async () => {
+  it("reloads when it's refused because another reader signed in", async () => {
     sessionUserId = "a";
     await checkReader();
     sessionUserId = "b";
-    expect(await confirmReader()).toBe(false);
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: false });
+    expect(save).toHaveBeenCalledExactlyOnceWith("a");
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("claims a page that loaded signed out", async () => {
+  it("doesn't reload when it's refused for another reason", async () => {
+    sessionUserId = "a";
+    save.mockResolvedValueOnce({ saved: false });
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: false });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page when the reader's session has ended", async () => {
+    sessionUserId = "a";
+    await checkReader();
+    sessionUserId = undefined;
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: false });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("claims a page that loaded signed out for the first reader", async () => {
     sessionUserId = undefined;
     await checkReader();
+    await expect(saveAsPageReader(save)).resolves.toBeUndefined();
+    expect(save).not.toHaveBeenCalled();
     sessionUserId = "b";
-    expect(await confirmReader()).toBe(true);
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: true });
     sessionUserId = "c";
-    expect(await confirmReader()).toBe(false);
+    await saveAsPageReader(save);
+    expect(save).toHaveBeenLastCalledWith("b");
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("claims a page once when two saves start together", async () => {
+    sessionUserId = undefined;
+    await checkReader();
+    sessionUserId = "a";
+    const first = saveAsPageReader(save);
+    const second = saveAsPageReader(save);
+    // Both are looking up the session; the second finds another reader.
+    lookups.push("a", "b");
+    sessionUserId = "b";
+    await Promise.all([first, second]);
+    expect(save.mock.calls).toEqual([["a"], ["a"]]);
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("reloads after a refusal when the first session lookup failed", async () => {
+    lookups.push(new Error("offline"), "a");
+    sessionUserId = "b";
+    await expect(saveAsPageReader(save)).resolves.toEqual({ saved: false });
+    expect(save).toHaveBeenCalledExactlyOnceWith("a");
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("throws when the session can't be checked", async () => {
     sessionUserId = new Error("offline");
-    await expect(confirmReader()).rejects.toThrow("offline");
+    await expect(saveAsPageReader(save)).rejects.toThrow("offline");
+    expect(save).not.toHaveBeenCalled();
   });
 });
 

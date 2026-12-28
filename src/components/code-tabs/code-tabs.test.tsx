@@ -9,16 +9,15 @@ import {
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePreferredLanguage } from "@/lib/profile/actions";
-import { fetchPreferredLanguage } from "@/lib/profile/client";
-import { confirmReader } from "@/lib/profile/reader";
+import { fetchPreferredLanguage, getSessionUserId } from "@/lib/profile/client";
+import { resetReader } from "@/lib/profile/reader";
 import { STORAGE_KEY } from "./code-language";
 import { CodePanel, CodeTabs } from "./code-tabs";
 
-// Signed out unless a test says otherwise.
 vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(),
+  getSessionUserId: vi.fn(),
 }));
-vi.mock("@/lib/profile/reader", () => ({ confirmReader: vi.fn() }));
 vi.mock("@/lib/profile/actions", () => ({ savePreferredLanguage: vi.fn() }));
 
 function example(name: string) {
@@ -43,8 +42,9 @@ const visiblePanel = (container: HTMLElement = document.body) =>
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(fetchPreferredLanguage).mockResolvedValue(null);
-  vi.mocked(savePreferredLanguage).mockResolvedValue();
-  vi.mocked(confirmReader).mockResolvedValue(true);
+  vi.mocked(savePreferredLanguage).mockResolvedValue({ saved: true });
+  vi.mocked(getSessionUserId).mockResolvedValue("a");
+  resetReader();
   // jsdom doesn't implement scrolling.
   vi.spyOn(window, "scrollBy").mockImplementation(() => {});
 });
@@ -217,15 +217,15 @@ describe("CodeTabs for signed-in readers", () => {
     render(example("a"));
     fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
     await waitFor(() =>
-      expect(savePreferredLanguage).toHaveBeenCalledWith("javascript"),
+      expect(savePreferredLanguage).toHaveBeenCalledWith("javascript", "a"),
     );
   });
 
-  it("doesn't save unless the reader is confirmed", async () => {
-    vi.mocked(confirmReader).mockResolvedValue(false);
+  it("doesn't save when signed out", async () => {
+    vi.mocked(getSessionUserId).mockResolvedValue(undefined);
     render(example("a"));
     fireEvent.click(screen.getByRole("tab", { name: "JavaScript" }));
-    await waitFor(() => expect(confirmReader).toHaveBeenCalled());
+    await waitFor(() => expect(getSessionUserId).toHaveBeenCalled());
     expect(savePreferredLanguage).not.toHaveBeenCalled();
   });
 
@@ -244,7 +244,7 @@ describe("CodeTabs for signed-in readers", () => {
     // The next page with code tabs.
     render(example("b"));
     await waitFor(() => expect(savePreferredLanguage).toHaveBeenCalledTimes(2));
-    expect(savePreferredLanguage).toHaveBeenLastCalledWith("javascript");
+    expect(savePreferredLanguage).toHaveBeenLastCalledWith("javascript", "a");
     expect(fetchPreferredLanguage).not.toHaveBeenCalled();
     expect(visiblePanel()[0]).toHaveTextContent('console.log("b");');
   });

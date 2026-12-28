@@ -20,11 +20,6 @@ function load(): Promise<void> {
   return loading;
 }
 
-/** A new document drops everything the last reader left on the page. */
-function reload() {
-  location.reload();
-}
-
 /**
  * The first call records who the page loaded for. Later calls reload the page
  * if another reader is signed in now. Being signed out only reloads with
@@ -33,29 +28,37 @@ function reload() {
  * and the next person to sign in still gets a reload.
  */
 export async function checkReader(reloadIfSignedOut = false): Promise<void> {
-  if (!loading) return load();
+  // A save may have recorded them after the first lookup failed.
+  if (!loading && reader === undefined) return load();
   await loading;
   if (reader === undefined) return;
   // Offline with an expired session: keep the page, and any draft on it.
   const id = await getSessionUserId().catch(() => reader);
-  if (id !== reader && (id !== undefined || reloadIfSignedOut)) reload();
+  if (id !== reader && (id !== undefined || reloadIfSignedOut)) {
+    // A new document drops everything the last reader left on the page.
+    location.reload();
+  }
 }
 
 /**
- * Call before saving anything from the page for the signed-in reader. False
- * when signed out, or when another reader has taken over the page, which then
- * reloads. Throws if the session can't be checked (offline).
+ * Saves something from the page for the reader it belongs to. A page that
+ * loaded signed out becomes the signed-in reader's; undefined, with nothing
+ * saved, if there isn't one. `save` sends `readerId` to a server action, which
+ * saves nothing if someone else is signed in by then; the page then reloads.
+ * Throws if the session can't be checked (offline), or `save` does.
  */
-export async function confirmReader(): Promise<boolean> {
+export async function saveAsPageReader<T extends { saved: boolean }>(
+  save: (readerId: string) => Promise<T>,
+): Promise<T | undefined> {
   await load();
-  const id = await getSessionUserId();
-  if (id === undefined) return false;
-  if (reader !== undefined && id !== reader) {
-    reload();
-    return false;
-  }
-  reader = id;
-  return true;
+  const id = reader ?? (await getSessionUserId());
+  // Another save may have claimed the page during the lookup.
+  reader ??= id;
+  if (!reader) return undefined;
+  const result = await save(reader);
+  // It may have been refused for another reason, so check.
+  if (!result.saved) await checkReader();
+  return result;
 }
 
 /** For tests: start over, as if the page had just loaded. */

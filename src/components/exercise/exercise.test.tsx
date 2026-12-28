@@ -32,11 +32,15 @@ vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(async () => undefined),
   getSessionUserId: vi.fn(async () => session.userId),
 }));
-const submitAttempt = vi.fn<(input: unknown) => Promise<AttemptResult>>(
-  async () => ({ saved: true }),
+// Like the server, saves only for the signed-in reader's own page.
+const submitAttempt = vi.fn(
+  async (_input: unknown, readerId: string): Promise<AttemptResult> => ({
+    saved: readerId === session.userId,
+  }),
 );
 vi.mock("@/lib/progress/actions", () => ({
-  submitAttempt: (input: unknown) => submitAttempt(input),
+  submitAttempt: (input: unknown, readerId: string) =>
+    submitAttempt(input, readerId),
 }));
 const fetchLatestCode = vi.fn(
   async (): Promise<Partial<Record<CodeLanguage, string>>> => ({}),
@@ -438,21 +442,25 @@ describe("ExerciseClient attempts", () => {
     await setupInLesson(passing);
     await click("Check");
     await waitFor(() =>
-      expect(submitAttempt).toHaveBeenCalledWith({
-        kind: "exercise",
-        lessonId: "l",
-        itemId: "ex",
-        contentHash: "py-hash",
-        language: "python",
-        code: "def f(): pass",
-        passed: true,
-      }),
+      expect(submitAttempt).toHaveBeenCalledWith(
+        {
+          kind: "exercise",
+          lessonId: "l",
+          itemId: "ex",
+          contentHash: "py-hash",
+          language: "python",
+          code: "def f(): pass",
+          passed: true,
+        },
+        "a",
+      ),
     );
     script = () => ({ status: "error", error: "Boom" });
     await click("Check");
     await waitFor(() =>
       expect(submitAttempt).toHaveBeenLastCalledWith(
         expect.objectContaining({ passed: false }),
+        "a",
       ),
     );
   });
@@ -528,14 +536,17 @@ describe("ExerciseClient attempts", () => {
     const reload = vi.fn();
     beforeEach(() => vi.stubGlobal("location", { reload }));
 
-    it("reloads instead of saving", async () => {
+    it("sends whose page it was, and reloads when the server refuses", async () => {
       session.userId = "a";
       await setupInLesson(passing);
       // Reader a logs out in another tab, and reader b logs in.
       session.userId = "b";
       await click("Check");
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-      expect(submitAttempt).not.toHaveBeenCalled();
+      expect(submitAttempt).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        "a",
+      );
     });
 
     it("keeps a signed-out draft for them, then treats the page as theirs", async () => {
@@ -548,7 +559,8 @@ describe("ExerciseClient attempts", () => {
       session.userId = "c";
       await click("Check");
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-      expect(submitAttempt).toHaveBeenCalledTimes(1);
+      expect(submitAttempt).toHaveBeenCalledTimes(2);
+      expect(submitAttempt).toHaveBeenLastCalledWith(expect.anything(), "b");
     });
   });
 

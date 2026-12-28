@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useLessonId } from "@/components/lesson-id";
-import { confirmReader } from "@/lib/profile/reader";
+import { saveAsPageReader } from "@/lib/profile/reader";
 import { submitAttempt } from "@/lib/progress/actions";
 import type { AttemptInput } from "@/lib/progress/attempts";
 
@@ -31,9 +31,10 @@ export function useSaveAttempt(failedMessage: string) {
     const current = latest.current;
     let error: string | undefined;
     try {
-      if (!(await confirmReader())) return;
-      const result = await submitAttempt({ ...attempt, lessonId });
-      if (!result.saved) error = result.error;
+      const result = await saveAsPageReader((readerId) =>
+        submitAttempt({ ...attempt, lessonId }, readerId),
+      );
+      if (result && !result.saved) error = result.error;
     } catch {
       // Offline, or a deploy retired the server action this tab calls.
       error = failedMessage;

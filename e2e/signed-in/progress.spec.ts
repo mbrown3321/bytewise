@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { readLessonItems } from "../../src/lib/content/lesson-plugins";
 import { readLessonSource } from "../../src/lib/content/loader";
-import { lesson, openLesson, writeExercise } from "../lesson";
+import { lesson, openLesson, question, writeExercise } from "../lesson";
 import { expect, test } from "./reader";
 
 // The answers and the exercise come from the lesson itself.
@@ -14,13 +14,6 @@ const [exerciseId] = exercises.keys();
 const answers = [...questions.values()].map((question) => question.correct);
 
 const XP = { question: 10, exercise: 20, lesson: 50 };
-
-/** The lesson's nth quiz question. */
-const question = (page: Page, index: number) =>
-  page
-    .locator("form")
-    .filter({ has: page.getByRole("radio").or(page.getByRole("checkbox")) })
-    .nth(index);
 
 async function answerCorrectly(page: Page, index: number) {
   const form = question(page, index);

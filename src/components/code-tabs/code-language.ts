@@ -6,7 +6,7 @@ import {
 } from "@/lib/content/code-languages";
 import { savePreferredLanguage } from "@/lib/profile/actions";
 import { fetchPreferredLanguage } from "@/lib/profile/client";
-import { confirmReader } from "@/lib/profile/reader";
+import { saveAsPageReader } from "@/lib/profile/reader";
 
 // The reader's code language, shared by every <CodeTabs> on the page.
 //
@@ -67,7 +67,9 @@ function saveToProfile(language: CodeLanguage) {
   const id = ++saveCount;
   pendingSave = (async () => {
     try {
-      if (await confirmReader()) await savePreferredLanguage(language);
+      await saveAsPageReader((readerId) =>
+        savePreferredLanguage(language, readerId),
+      );
     } catch (error) {
       if (id === saveCount) failedSave = language;
       console.error("Couldn't save the preferred code language", error);
