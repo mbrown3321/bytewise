@@ -3,6 +3,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(28);
 
+-- Readers lost these rights in MAT-279. The old write path is still tested,
+-- as it was, until MAT-280 drops it.
+grant insert, update, delete on public.lesson_progress to authenticated;
+grant execute on function public.record_exercise_attempt(text, text, text, text, text, text, text, int, int) to authenticated;
+
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@example.com'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'b@example.com');

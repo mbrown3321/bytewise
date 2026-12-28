@@ -3,6 +3,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(25);
 
+-- Readers lost these rights in MAT-279. The old write path is still tested,
+-- as it was, until MAT-280 drops it.
+grant insert, update, delete on public.lesson_progress to authenticated;
+
 -- Four users, created the way GoTrue does: an insert into auth.users.
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'Matthew.B+test@example.com'),
