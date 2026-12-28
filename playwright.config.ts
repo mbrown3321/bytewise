@@ -12,6 +12,7 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: supabase?.url ?? "http://127.0.0.1:9",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
     supabase?.publishableKey ?? "sb_publishable_e2e",
+  SUPABASE_SECRET_KEY: supabase?.secretKey ?? "sb_secret_e2e",
 };
 
 // End-to-end tests run against a production build, so they see what readers

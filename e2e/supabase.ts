@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 export type LocalSupabase = {
   url: string;
   publishableKey: string;
-  /** Skips row level security. Only for creating and deleting test users. */
+  /** Skips row level security. For the app's server, and creating test users. */
   secretKey: string;
 };
 

@@ -7,10 +7,10 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ExerciseLessonProvider } from "@/components/exercise/exercise-lesson";
+import { LessonIdProvider } from "@/components/lesson-id";
 import { resetReader } from "@/lib/profile/reader";
 import { ReaderGuard } from "@/components/auth/reader-guard";
-import type { AnswerInput, AnswerResult } from "@/lib/quiz/actions";
+import type { AttemptInput, AttemptResult } from "@/lib/progress/attempts";
 import { Explanation, Option, Question, Quiz } from "./quiz";
 
 // The signed-in reader's id; undefined when signed out.
@@ -18,11 +18,11 @@ const session: { userId?: string } = {};
 vi.mock("@/lib/profile/client", () => ({
   getSessionUserId: vi.fn(async () => session.userId),
 }));
-const recordQuizAnswer = vi.fn<(input: AnswerInput) => Promise<AnswerResult>>(
-  async () => ({ saved: true, correct: true, lessonCompleted: false }),
+const submitAttempt = vi.fn<(input: AttemptInput) => Promise<AttemptResult>>(
+  async () => ({ saved: true }),
 );
-vi.mock("@/lib/quiz/actions", () => ({
-  recordQuizAnswer: (input: AnswerInput) => recordQuizAnswer(input),
+vi.mock("@/lib/progress/actions", () => ({
+  submitAttempt: (input: AttemptInput) => submitAttempt(input),
 }));
 const fetchLatestAnswer = vi.fn<
   (...args: unknown[]) => Promise<number[] | undefined>
@@ -395,12 +395,12 @@ describe("authoring", () => {
 });
 
 describe("saving answers", () => {
-  const LESSON = { id: "l", track: "t", module: "m", lesson: "l" };
+  const LESSON_ID = "l";
   const KEY_HASH = "k";
   const inLesson = (node: ReactNode) => (
     <>
       <ReaderGuard />
-      <ExerciseLessonProvider lesson={LESSON}>{node}</ExerciseLessonProvider>
+      <LessonIdProvider lessonId={LESSON_ID}>{node}</LessonIdProvider>
     </>
   );
   const answer = (option: string) => {
@@ -412,11 +412,12 @@ describe("saving answers", () => {
     render(inLesson(singleChoiceQuiz()));
     answer("let");
     await waitFor(() =>
-      expect(recordQuizAnswer).toHaveBeenCalledWith({
-        ...LESSON,
-        questionId: "q",
+      expect(submitAttempt).toHaveBeenCalledWith({
+        kind: "question",
+        lessonId: LESSON_ID,
+        itemId: "q",
+        contentHash: KEY_HASH,
         selected: [0],
-        keyHash: KEY_HASH,
       }),
     );
   });
@@ -426,7 +427,7 @@ describe("saving answers", () => {
     answer("const");
     expect(await screen.findByText("Correct!")).toBeInTheDocument();
     expect(fetchLatestAnswer).not.toHaveBeenCalled();
-    expect(recordQuizAnswer).not.toHaveBeenCalled();
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 
   it("saves nothing for a signed-out reader", async () => {
@@ -434,7 +435,7 @@ describe("saving answers", () => {
     render(inLesson(singleChoiceQuiz()));
     answer("const");
     await waitFor(() => expect(fetchLatestAnswer).toHaveBeenCalled());
-    expect(recordQuizAnswer).not.toHaveBeenCalled();
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 
   it("reloads instead of saving when another reader has signed in since the page loaded", async () => {
@@ -445,11 +446,11 @@ describe("saving answers", () => {
     vi.stubGlobal("location", { reload });
     answer("let");
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(recordQuizAnswer).not.toHaveBeenCalled();
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 
   it("says when an answer couldn't be saved", async () => {
-    recordQuizAnswer.mockResolvedValueOnce({
+    submitAttempt.mockResolvedValueOnce({
       saved: false,
       error: "Too many answers. Wait a minute and try again.",
     });
@@ -466,8 +467,8 @@ describe("saving answers", () => {
     expect(await screen.findByText("Not quite.")).toBeInTheDocument();
     // Checked options' names include their mark, such as "Incorrect answer".
     expect(screen.getByRole("radio", { name: /^let/ })).toBeChecked();
-    expect(fetchLatestAnswer).toHaveBeenCalledWith(LESSON.id, "q", KEY_HASH);
-    expect(recordQuizAnswer).not.toHaveBeenCalled();
+    expect(fetchLatestAnswer).toHaveBeenCalledWith(LESSON_ID, "q", KEY_HASH);
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 
   it("lets the reader correct a restored answer", async () => {
@@ -478,7 +479,7 @@ describe("saving answers", () => {
     answer("const");
     expect(await screen.findByText("Correct!")).toBeInTheDocument();
     await waitFor(() =>
-      expect(recordQuizAnswer).toHaveBeenCalledWith(
+      expect(submitAttempt).toHaveBeenCalledWith(
         expect.objectContaining({ selected: [1] }),
       ),
     );

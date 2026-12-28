@@ -16,6 +16,7 @@ import {
   recipeLinks,
 } from "@/lib/recipes/loader";
 import {
+  allLessons,
   deepFreeze,
   fromJson,
   type Manifest,
@@ -54,6 +55,10 @@ export const getLesson = (
   moduleSlug: string,
   lessonSlug: string,
 ) => findLesson(getTracks(), trackSlug, moduleSlug, lessonSlug);
+
+/** A lesson by its permanent id. */
+export const getLessonById = (id: string): LessonSummary | undefined =>
+  allLessons(getTracks()).find((lesson) => lesson.id === id);
 
 /** A lesson's exercises and quiz questions: what the server checks work against. */
 export function getLessonItems(lesson: LessonSummary): LessonItems {

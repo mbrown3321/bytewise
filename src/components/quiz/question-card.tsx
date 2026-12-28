@@ -2,10 +2,9 @@
 
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useExerciseLesson } from "@/components/exercise/exercise-lesson";
-import { recordQuizAnswer } from "@/lib/quiz/actions";
+import { useLessonId } from "@/components/lesson-id";
+import { useSaveAttempt } from "@/components/progress/use-save-attempt";
 import { fetchLatestAnswer } from "@/lib/quiz/client";
-import { confirmReader } from "@/lib/profile/reader";
 
 export type QuestionCardProps = {
   /** The question's id in its lesson; answers are saved under it. */
@@ -49,15 +48,15 @@ export function QuestionCard({
     () => new Set(),
   );
   const [checked, setChecked] = useState(false);
-  const [saveError, setSaveError] = useState<string>();
+  const { save, saveError, clearSaveError } = useSaveAttempt(
+    "Couldn't save this answer. If it keeps happening, refresh the page.",
+  );
   const canCheck = selected.size > 0;
-  const lesson = useExerciseLesson();
+  const lessonId = useLessonId();
   // Once the reader picks an option, a saved answer arriving late is ignored.
   const touched = useRef(false);
-  const saves = useRef(0);
 
   // Show a signed-in reader their latest answer, checked, as they left it.
-  const lessonId = lesson?.id;
   useEffect(() => {
     if (!lessonId) return;
     let current = true;
@@ -73,31 +72,6 @@ export function QuestionCard({
       current = false;
     };
   }, [lessonId, questionId, keyHash]);
-
-  /** Saves a checked answer for a signed-in reader; signed out, does nothing. */
-  async function save(answer: number[]) {
-    if (!lesson) return;
-    const save = ++saves.current;
-    const setError = (error?: string) => {
-      if (save === saves.current) setSaveError(error);
-    };
-    setError();
-    try {
-      if (!(await confirmReader())) return;
-      const result = await recordQuizAnswer({
-        ...lesson,
-        questionId,
-        selected: answer,
-        keyHash,
-      });
-      setError(result.saved ? undefined : result.error);
-    } catch {
-      // Offline, or a deploy retired the server action this tab calls.
-      setError(
-        "Couldn't save this answer. If it keeps happening, refresh the page.",
-      );
-    }
-  }
 
   function toggle(index: number) {
     // Once checked, the answer is locked until "Reset". The inputs stay
@@ -119,12 +93,15 @@ export function QuestionCard({
     if (checked) {
       setChecked(false);
       setSelected(new Set());
-      // A save still in flight no longer shows its outcome.
-      saves.current++;
-      setSaveError(undefined);
+      clearSaveError();
     } else if (canCheck) {
       setChecked(true);
-      void save([...selected].sort((a, b) => a - b));
+      void save({
+        kind: "question",
+        itemId: questionId,
+        contentHash: keyHash,
+        selected: [...selected],
+      });
     }
   }
 

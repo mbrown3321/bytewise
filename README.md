@@ -22,7 +22,7 @@ Learn computer science and software development fundamentals through short lesso
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in your Supabase URL and anon key
+cp .env.example .env.local   # fill in your Supabase URL and keys
 npm run dev
 ```
 

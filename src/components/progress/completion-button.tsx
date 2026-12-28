@@ -2,24 +2,21 @@
 
 import { useActionState } from "react";
 import { setLessonCompleted } from "@/lib/progress/actions";
-import type { LessonSummary } from "@/lib/content/loader";
 import { CompletedMark } from "./progress-display";
 
 // "Mark complete", or "Completed" with an undo, for a signed-in user.
 export function CompletionButton({
-  lesson,
+  lessonId,
   completed,
 }: {
-  lesson: Pick<LessonSummary, "trackSlug" | "moduleSlug" | "slug">;
+  lessonId: string;
   completed: boolean;
 }) {
   const [state, action, pending] = useActionState(setLessonCompleted, {});
   const label = completed ? "Mark as not complete" : "Mark complete";
   return (
     <form action={action} className="flex flex-wrap items-center gap-4">
-      <input type="hidden" name="track" value={lesson.trackSlug} />
-      <input type="hidden" name="module" value={lesson.moduleSlug} />
-      <input type="hidden" name="lesson" value={lesson.slug} />
+      <input type="hidden" name="lessonId" value={lessonId} />
       <input type="hidden" name="completed" value={String(!completed)} />
       {completed && <CompletedMark />}
       <button

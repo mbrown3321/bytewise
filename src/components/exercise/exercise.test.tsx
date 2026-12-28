@@ -15,10 +15,10 @@ import { resetReader } from "@/lib/profile/reader";
 import { ReaderGuard } from "@/components/auth/reader-guard";
 import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
 import type { CodeLanguage } from "@/lib/content/code-languages";
-import type { AttemptResult } from "@/lib/exercise/actions";
+import type { AttemptResult } from "@/lib/progress/attempts";
 import { CHECK_VERSION_EVENT } from "@/lib/version";
 import { Exercise, ExerciseCode, Hint } from "./exercise";
-import { ExerciseLessonProvider } from "./exercise-lesson";
+import { LessonIdProvider } from "@/components/lesson-id";
 import { ExerciseClient } from "./exercise-client";
 import {
   EXERCISE_PASSED_EVENT,
@@ -32,11 +32,11 @@ vi.mock("@/lib/profile/client", () => ({
   fetchPreferredLanguage: vi.fn(async () => undefined),
   getSessionUserId: vi.fn(async () => session.userId),
 }));
-const recordExerciseAttempt = vi.fn<(input: unknown) => Promise<AttemptResult>>(
-  async () => ({ saved: true, lessonCompleted: false }),
+const submitAttempt = vi.fn<(input: unknown) => Promise<AttemptResult>>(
+  async () => ({ saved: true }),
 );
-vi.mock("@/lib/exercise/actions", () => ({
-  recordExerciseAttempt: (input: unknown) => recordExerciseAttempt(input),
+vi.mock("@/lib/progress/actions", () => ({
+  submitAttempt: (input: unknown) => submitAttempt(input),
 }));
 const fetchLatestCode = vi.fn(
   async (): Promise<Partial<Record<CodeLanguage, string>>> => ({}),
@@ -169,11 +169,9 @@ describe("ExerciseClient", () => {
       script = () => ({ status: "ok" });
       const page = (mode: "visible" | "hidden") => (
         <Activity mode={mode}>
-          <ExerciseLessonProvider
-            lesson={{ id: "l", track: "t", module: "m", lesson: "l" }}
-          >
+          <LessonIdProvider lessonId="l">
             <ExerciseClient id="ex" code={CODE} hints={[]} />
-          </ExerciseLessonProvider>
+          </LessonIdProvider>
         </Activity>
       );
       const { rerender } = render(page("visible"));
@@ -414,7 +412,6 @@ describe("ExerciseClient", () => {
 });
 
 describe("ExerciseClient attempts", () => {
-  const LESSON = { id: "l", track: "t", module: "m", lesson: "l" };
   const passing: Script = (_, { onOutput }) => {
     onOutput({
       stream: "stdout",
@@ -428,9 +425,9 @@ describe("ExerciseClient attempts", () => {
     render(
       <>
         <ReaderGuard />
-        <ExerciseLessonProvider lesson={LESSON}>
+        <LessonIdProvider lessonId="l">
           <ExerciseClient id="ex" code={CODE} hints={[]} />
-        </ExerciseLessonProvider>
+        </LessonIdProvider>
       </>,
     );
     return screen.findByRole("textbox", { name: "Python code" });
@@ -441,20 +438,21 @@ describe("ExerciseClient attempts", () => {
     await setupInLesson(passing);
     await click("Check");
     await waitFor(() =>
-      expect(recordExerciseAttempt).toHaveBeenCalledWith({
-        ...LESSON,
-        exerciseId: "ex",
+      expect(submitAttempt).toHaveBeenCalledWith({
+        kind: "exercise",
+        lessonId: "l",
+        itemId: "ex",
+        contentHash: "py-hash",
         language: "python",
         code: "def f(): pass",
-        testsHash: "py-hash",
-        passed: 1,
+        passed: true,
       }),
     );
     script = () => ({ status: "error", error: "Boom" });
     await click("Check");
     await waitFor(() =>
-      expect(recordExerciseAttempt).toHaveBeenLastCalledWith(
-        expect.objectContaining({ passed: 0 }),
+      expect(submitAttempt).toHaveBeenLastCalledWith(
+        expect.objectContaining({ passed: false }),
       ),
     );
   });
@@ -463,12 +461,12 @@ describe("ExerciseClient attempts", () => {
     await setupInLesson(passing);
     await click("Check");
     expect(screen.getByText("All tests passed!")).toBeInTheDocument();
-    expect(recordExerciseAttempt).not.toHaveBeenCalled();
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 
   it("shows why an attempt wasn't saved", async () => {
     session.userId = "a";
-    recordExerciseAttempt.mockResolvedValueOnce({
+    submitAttempt.mockResolvedValueOnce({
       saved: false,
       error: "Too many attempts. Wait a minute and try again.",
     });
@@ -537,22 +535,20 @@ describe("ExerciseClient attempts", () => {
       session.userId = "b";
       await click("Check");
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-      expect(recordExerciseAttempt).not.toHaveBeenCalled();
+      expect(submitAttempt).not.toHaveBeenCalled();
     });
 
     it("keeps a signed-out draft for them, then treats the page as theirs", async () => {
       await setupInLesson(passing);
       session.userId = "b";
       await click("Check");
-      await waitFor(() =>
-        expect(recordExerciseAttempt).toHaveBeenCalledTimes(1),
-      );
+      await waitFor(() => expect(submitAttempt).toHaveBeenCalledTimes(1));
       expect(reload).not.toHaveBeenCalled();
       // From then on the page belongs to b, so another reader gets a reload.
       session.userId = "c";
       await click("Check");
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-      expect(recordExerciseAttempt).toHaveBeenCalledTimes(1);
+      expect(submitAttempt).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -561,7 +557,7 @@ describe("ExerciseClient attempts", () => {
     await setup(passing);
     await click("Check");
     expect(fetchLatestCode).not.toHaveBeenCalled();
-    expect(recordExerciseAttempt).not.toHaveBeenCalled();
+    expect(submitAttempt).not.toHaveBeenCalled();
   });
 });
 

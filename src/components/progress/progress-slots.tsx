@@ -58,11 +58,7 @@ export async function LessonCompletion({ lesson }: { lesson: LessonSummary }) {
   if (!completed) return <SignInToSaveProgress from={lessonHref(lesson)} />;
   return (
     <CompletionButton
-      lesson={{
-        trackSlug: lesson.trackSlug,
-        moduleSlug: lesson.moduleSlug,
-        slug: lesson.slug,
-      }}
+      lessonId={lesson.id}
       completed={isCompleted(lesson, completed)}
     />
   );

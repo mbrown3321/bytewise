@@ -13,7 +13,7 @@ import {
 } from "@/lib/content/code-languages";
 import { fetchLatestCode } from "@/lib/exercise/client";
 import { ExercisePanel } from "./exercise-panel";
-import { useExerciseLesson } from "./exercise-lesson";
+import { useLessonId } from "@/components/lesson-id";
 import type { ExerciseCode, ExercisePassedDetail } from "./use-exercise";
 
 type ExerciseClientProps = {
@@ -31,7 +31,7 @@ type ExerciseClientProps = {
  * they navigate back to the page.
  */
 function useSavedCode(id: string) {
-  const lessonId = useExerciseLesson()?.id;
+  const lessonId = useLessonId();
   const [saved, setSaved] = useState<Partial<Record<CodeLanguage, string>>>({});
   useEffect(() => {
     if (!lessonId) return;

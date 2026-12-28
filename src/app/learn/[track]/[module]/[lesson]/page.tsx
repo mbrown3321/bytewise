@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ExerciseLessonProvider } from "@/components/exercise/exercise-lesson";
+import { LessonIdProvider } from "@/components/lesson-id";
 import { LessonBody } from "@/components/lesson-body";
 import { LessonPage } from "@/components/lesson-page";
 import { LessonCompletion } from "@/components/progress/progress-slots";
@@ -38,19 +38,12 @@ export default async function Page({
       {...adjacentLessons(track, lesson)}
       progress={<LessonCompletion lesson={lesson} />}
     >
-      <ExerciseLessonProvider
-        lesson={{
-          id: lesson.id,
-          track: track.slug,
-          module: mod.slug,
-          lesson: lesson.slug,
-        }}
-      >
+      <LessonIdProvider lessonId={lesson.id}>
         <LessonBody
           source={readLessonSource(lesson)}
           path={`content/${lesson.file}`}
         />
-      </ExerciseLessonProvider>
+      </LessonIdProvider>
     </LessonPage>
   );
 }

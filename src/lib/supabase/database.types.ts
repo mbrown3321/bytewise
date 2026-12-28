@@ -183,6 +183,9 @@ export type Database = {
 "is_timezone":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"item_xp":
+{ Args: { "p_kind": string }; Returns: number
+                           },
 "legacy_lesson_completed":
 { Args: { "p_lesson_slug": string,"p_user_id": string }; Returns: boolean
                            },
@@ -196,6 +199,12 @@ export type Database = {
                            },
 "record_quiz_answer":
 { Args: { "p_correct": boolean,"p_key_hash": string,"p_lesson_slug": string,"p_module_slug": string,"p_option_count": number,"p_question_id": string,"p_selected": (number)[],"p_track_slug": string }; Returns: boolean
+                           },
+"set_lesson_completed":
+{ Args: { "p_completed": boolean,"p_lesson_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"submit_attempt":
+{ Args: { "p_code"?: string,"p_content_hash": string,"p_item_id": string,"p_kind": string,"p_language"?: string,"p_lesson_id": string,"p_lesson_items": Json,"p_passed": boolean,"p_selected"?: (number)[],"p_user_id": string }; Returns: undefined
                            },
 "sync_lesson_undone":
 { Args: { "p_lesson_slug": string,"p_user_id": string }; Returns: undefined

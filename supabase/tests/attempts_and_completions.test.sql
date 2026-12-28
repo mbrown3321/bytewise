@@ -1,7 +1,7 @@
 -- Run with: npm run test:db (needs `supabase start`).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@example.com'),
@@ -224,8 +224,9 @@ insert into public.quiz_answers (user_id, track_slug, module_slug, lesson_slug, 
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 't', 'm', 'done', 'q', array[1], 2, repeat('cd', 32), true, '2026-03-01T08:00:00Z');
 
 select set_eq(
-  $$select measure from public.progress_differences() where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
-  $$values ('total xp'), ('xp on 2026-03-01'), ('xp on 2026-03-02'), ('completed lessons'), ('attempts')$$,
+  $$select measure, new_value from public.progress_differences() where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
+  $$values ('attempts copied', '0'), ('lesson done/done', null), ('lesson undone/undone', null),
+    ('exercise done/ex', null), ('question done/q', null)$$,
   'progress_differences reports history that was never copied'
 );
 
@@ -268,14 +269,15 @@ select set_eq(
   'running the backfill again changes nothing'
 );
 
--- If the sync missed an undo, running it again fixes it.
-update public.lesson_progress set status = 'in_progress', completed_at = null
-where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and lesson_slug = 'done';
+-- A lesson completed only in the new tables (as every one is since MAT-279).
+insert into public.completions (user_id, lesson_id, kind, item_id, xp) values
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'new', 'lesson', 'new', 50);
 select public.backfill_progress();
 select is(
-  (select undone from public.completions where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and lesson_id = 'done' and kind = 'lesson'),
-  true, 'running the backfill again recalculates undone'
+  (select undone from public.completions where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and lesson_id = 'new'),
+  false, 'running the backfill again leaves new work alone'
 );
+select is_empty($$select * from public.progress_differences()$$, 'new work is not a difference');
 
 -- One lesson id with XP under two paths (from before a module move): the
 -- earliest event wins, and the comparison reports the user.
@@ -286,11 +288,9 @@ select is(
   (select earned_at from public.completions where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and lesson_id = 'done' and kind = 'lesson'),
   '2026-03-01T10:00:00Z'::timestamptz, 'an item already completed keeps its completion'
 );
-select results_eq(
-  $$select measure, old_value, new_value from public.progress_differences()
-    where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' order by measure$$,
-  $$values ('total xp', '180', '130'), ('xp on 2026-02-01', '50', null)$$,
-  'progress_differences reports XP that earned twice under two paths'
+select set_eq(
+  $$select measure from public.progress_differences()$$, $$values ('lesson done/done')$$,
+  'progress_differences reports an item the old tables earned earlier'
 );
 
 alter table public.exercise_attempts enable trigger exercise_attempts_sync;

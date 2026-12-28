@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+// Without it the site works but can't save progress, so fail the deploy
+// instead (src/lib/supabase/admin.ts). Previews still build without it.
+if (
+  process.env.VERCEL_ENV === "production" &&
+  !process.env.SUPABASE_SECRET_KEY
+) {
+  throw new Error("Set SUPABASE_SECRET_KEY in Vercel. See .env.example.");
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,

@@ -40,6 +40,8 @@ describe("lookups", () => {
       "big-o-in-everyday-code",
     )!;
     expect(lesson.id).toBe("big-o-in-everyday-code");
+    expect(manifest.getLessonById("big-o-in-everyday-code")).toBe(lesson);
+    expect(manifest.getLessonById("nope")).toBeUndefined();
     expect(manifest.getTrack("cs-for-working-devs")?.slug).toBe(
       "cs-for-working-devs",
     );

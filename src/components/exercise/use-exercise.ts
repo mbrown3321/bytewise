@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useCodeRun } from "@/components/code-editor/use-code-run";
+import { useSaveAttempt } from "@/components/progress/use-save-attempt";
 import type { CodeLanguage } from "@/lib/content/code-languages";
-import { recordExerciseAttempt } from "@/lib/exercise/actions";
 import {
   buildTestProgram,
   isCompleteReport,
@@ -11,12 +11,10 @@ import {
   type TestCase,
   type TestResult,
 } from "@/lib/exercise/harness";
-import { confirmReader } from "@/lib/profile/reader";
 import { compiles } from "@/lib/runner/execute";
 import { CANCELLED } from "@/lib/runner/protocol";
 import type { RunResult } from "@/lib/runner/types";
 import { CHECK_VERSION_EVENT } from "@/lib/version";
-import { useExerciseLesson } from "./exercise-lesson";
 
 export type ExerciseCode = {
   starter: string;
@@ -75,7 +73,6 @@ export function useExercise({
   onBusyChange,
   onAllPassed,
 }: UseExerciseOptions) {
-  const lesson = useExerciseLesson();
   // Shared with every runnable block on the page, so Python loads once.
   const runner = useCodeRun(language);
   const [status, setStatusState] = useState<ExerciseStatus>("idle");
@@ -84,8 +81,9 @@ export function useExercise({
   // through refs updated in an effect) is ignored.
   const statusRef = useRef<ExerciseStatus>("idle");
   const [outcome, setOutcome] = useState<Outcome>();
-  const [saveError, setSaveError] = useState<string>();
-  const saves = useRef(0);
+  const { save, saveError } = useSaveAttempt(
+    "Couldn't save this attempt. If it keeps happening, copy your code and refresh the page.",
+  );
 
   function setStatus(next: ExerciseStatus) {
     statusRef.current = next;
@@ -93,33 +91,15 @@ export function useExercise({
     onBusyChange?.(next !== "idle");
   }
 
-  /** Saves a Check for a signed-in reader; signed out, does nothing. */
-  async function save(source: string, passed: number) {
-    const save = ++saves.current;
-    // Only the latest save's error shows.
-    const setError = (error?: string) => {
-      if (save === saves.current) setSaveError(error);
-    };
-    setError();
-    if (!lesson) return;
-    try {
-      if (!(await confirmReader())) return;
-      const result = await recordExerciseAttempt({
-        ...lesson,
-        exerciseId: id,
-        language,
-        code: source,
-        testsHash: code.testsHash,
-        passed,
-      });
-      setError(result.saved ? undefined : result.error);
-    } catch {
-      // Offline, or a deploy retired the server action this tab calls.
-      setError(
-        "Couldn't save this attempt. If it keeps happening, copy your code and refresh the page.",
-      );
-    }
-  }
+  const saveCheck = (source: string, passed: boolean) =>
+    save({
+      kind: "exercise",
+      itemId: id,
+      contentHash: code.testsHash,
+      language,
+      code: source,
+      passed,
+    });
 
   async function start(next: ExerciseStatus, work: () => Promise<unknown>) {
     if (statusRef.current !== "idle") return;
@@ -160,12 +140,13 @@ export function useExercise({
 
     if (!isCompleteReport(code.tests, results)) {
       setOutcome({ kind: "error", message: noResults(result) });
-      void save(source, 0);
+      void saveCheck(source, false);
       return;
     }
     setOutcome({ kind: "results", results });
-    void save(source, results.filter((r) => r.passed).length);
-    if (results.every((r) => r.passed)) {
+    const allPassed = results.every((r) => r.passed);
+    void saveCheck(source, allPassed);
+    if (allPassed) {
       const detail = { id, language };
       onAllPassed?.(detail);
       window.dispatchEvent(new CustomEvent(EXERCISE_PASSED_EVENT, { detail }));
