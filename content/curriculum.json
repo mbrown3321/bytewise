@@ -196,7 +196,7 @@
         {
           "slug": "working-with-data",
           "title": "Working with data",
-          "description": "Combine lists and dictionaries to describe real things, and share data with other programs as JSON.",
+          "description": "Combine lists and dictionaries to describe real things, share data with other programs as JSON, and turn one list into another.",
           "lessons": [
             {
               "id": "nested-data",
@@ -205,6 +205,14 @@
               "summary": "Put lists and dictionaries inside each other, read and change the values inside, handle gaps, and turn data into JSON and back.",
               "minutes": 18,
               "file": "foundations/working-with-data/nested-data.mdx"
+            },
+            {
+              "id": "transforming-lists",
+              "slug": "transforming-lists",
+              "title": "Transforming lists",
+              "summary": "Change every item in a list or keep only some, with Python comprehensions or JavaScript's map and filter, and pass functions as values.",
+              "minutes": 14,
+              "file": "foundations/working-with-data/transforming-lists.mdx"
             }
           ]
         },

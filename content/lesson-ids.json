@@ -20,6 +20,7 @@
     "dictionaries",
     "choosing-a-collection",
     "nested-data",
+    "transforming-lists",
     "reading-tracebacks",
     "debugging-with-print",
     "checking-with-assert",

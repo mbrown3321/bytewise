@@ -1,0 +1,384 @@
+Making a new list from an old one is one of the most common jobs in programming: prices with tax added, the names from a list of students, only the orders that haven't shipped. You can already do it with a loop. In this lesson you'll learn a shorter way to write it, and when the loop is still the better choice.
+
+## The same loop again and again
+
+Here are two loops that each build a new list. You've seen the first one before: it adds 20% tax to some prices. The second makes some words uppercase:
+
+<CodeTabs>
+```python
+prices = [10, 25, 4]
+with_tax = []
+for price in prices:
+    with_tax.append(price * 1.2)
+print(with_tax)
+
+words = ["stop", "look", "listen"]
+loud = []
+for word in words:
+    loud.append(word.upper())
+print(loud)
+```
+```text python
+[12.0, 30.0, 4.8]
+['STOP', 'LOOK', 'LISTEN']
+```
+```js
+let prices = [10, 25, 4];
+let withTax = [];
+for (const price of prices) {
+  withTax.push(price * 1.2);
+}
+console.log(withTax);
+
+let words = ["stop", "look", "listen"];
+let loud = [];
+for (const word of words) {
+  loud.push(word.toUpperCase());
+}
+console.log(loud);
+```
+```text js
+[12, 30, 4.8]
+["STOP", "LOOK", "LISTEN"]
+```
+</CodeTabs>
+
+Apart from the names, only one thing is different: what happens to each item. The empty list, the loop and the adding are the same every time. This is called **transforming** a list: every item goes in, and a changed version of it comes out, in the same order.
+
+## Passing a function as a value
+
+If only one step is different, you can write the rest once, in a function, and pass that step in. The step is something to *do*, so you pass a function. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def add_tax(price):
+    return price * 1.2
+
+def transform(items, change):
+    result = []
+    for item in items:
+        result.append(change(item))
+    return result
+
+print(transform([10, 25, 4], add_tax))
+```
+```text python
+[12.0, 30.0, 4.8]
+```
+```js
+function addTax(price) {
+  return price * 1.2;
+}
+
+function transform(items, change) {
+  let result = [];
+  for (const item of items) {
+    result.push(change(item));
+  }
+  return result;
+}
+
+console.log(transform([10, 25, 4], addTax));
+```
+```text js
+[12, 30, 4.8]
+```
+</CodeTabs>
+
+A function is a value, just like a number or a list, so you can pass it to another function. Inside `transform`, the parameter `change` holds the tax function, so `change(item)` calls it with one item from the list.
+
+Look closely at the last line: there are no parentheses after the tax function's name. You've seen that a function's name on its own doesn't call it, and here that's just what you want. With parentheses, you'd be calling it straight away, and passing its result instead.
+
+## The short way
+
+Transforming a list is so common that both languages have a short way to write it, but they look quite different:
+
+<CodeTabs>
+```python
+prices = [10, 25, 4]
+with_tax = [price * 1.2 for price in prices]
+print(with_tax)
+```
+```text python
+[12.0, 30.0, 4.8]
+```
+```js
+let prices = [10, 25, 4];
+let withTax = prices.map((price) => price * 1.2);
+console.log(withTax);
+```
+```text js
+[12, 30, 4.8]
+```
+</CodeTabs>
+
+**Python** calls this a **list comprehension**. It's the loop from the start of the lesson, folded into one line inside square brackets. What to put in the new list comes first, `price * 1.2`, then where each item comes from, `for price in prices`.
+
+**JavaScript** lists have a method called `map`, which does the same job as `transform`: you pass it a function, and it calls that function with each item, and gives you a new list of the results. You could write `prices.map(addTax)`, using the function you had before. But for a small step that's only used once, you can write the function right there, as an **arrow function**:
+
+- `(price)` is the parameter. The parentheses work as they do in any function: `(a, b)` for two parameters, or `()` for none.
+- `=>` is the arrow, which takes the place of the word `function`.
+- `price * 1.2` is what it returns. There's no need to write `return`.
+
+If you put curly brackets after the arrow, you get a block, as in any other function, and you do need `return`. Without it, `prices.map((price) => { price * 1.2; })` gives a list of `undefined`.
+
+`map` also passes each item's index, as a second value. A function with one parameter ignores it, so you only need to think about it if you pass `map` a function that takes more.
+
+Either way, the new list has exactly as many items as the old one, and the old one isn't changed.
+
+## Keeping only some items
+
+Choosing which items to keep is called **filtering**. The items don't change, but some are left out. Python adds an `if` to the end of the comprehension, and JavaScript has a `filter` method:
+
+<CodeTabs>
+```python
+scores = [72, 45, 88, 91, 50, 38]
+passed = [score for score in scores if score >= 50]
+print(passed)
+```
+```js
+let scores = [72, 45, 88, 91, 50, 38];
+let passed = scores.filter((score) => score >= 50);
+console.log(passed);
+```
+</CodeTabs>
+
+```text
+[72, 88, 91, 50]
+```
+
+- **Python**: an item goes into the new list only if the condition is true. The `score` before `for` means each item is kept as it is.
+- **JavaScript**: the function you pass to `filter` answers a yes-or-no question about one item. If it returns `true`, the item is kept.
+
+## Both at once
+
+Often you want to do both: pick out some items, then take something from each one. That's especially useful with a list of records. This gets the names of the students in Leeds:
+
+<CodeTabs>
+```python
+students = [
+    {"name": "Ada", "city": "Leeds"},
+    {"name": "Alan", "city": "York"},
+    {"name": "Grace", "city": "Leeds"},
+]
+names = [student["name"] for student in students if student["city"] == "Leeds"]
+print(names)
+```
+```text python
+['Ada', 'Grace']
+```
+```js
+let students = [
+  { name: "Ada", city: "Leeds" },
+  { name: "Alan", city: "York" },
+  { name: "Grace", city: "Leeds" },
+];
+let names = students
+  .filter((student) => student["city"] === "Leeds")
+  .map((student) => student["name"]);
+console.log(names);
+```
+```text js
+["Ada", "Grace"]
+```
+</CodeTabs>
+
+**Python** does it in one comprehension. It's easiest to read starting from `for`: for each student in the list, if their city is Leeds, take their name.
+
+**JavaScript** does it in two steps. `filter` gives a new list of the students in Leeds, and `.map` is called on that new list to get the names. It's all one statement, so there's only one semicolon, at the end. Starting each step on its own line just makes it easier to follow. The order matters: if `map` came first, `filter` would get a list of names, with no cities left to check.
+
+Python can build other collections this way too, if you use curly brackets. `{student["city"] for student in students}` makes a set of the cities. With a key and a colon, `{student["name"]: student for student in students}` makes a dictionary, where you can look each student up by name.
+
+## When a loop is clearer
+
+The short way does one job: make one new list from another. Use a plain loop when you want to do something else:
+
+- **Do something with each item**, like printing it, without needing a new list.
+- **Work out a single value**, like a total. (JavaScript has a method for this called `reduce`, but a loop is usually easier to read.)
+- **Stop early**, for example when you've found the item you want.
+- **Do several things** with each item, like the next example.
+
+This loop makes a list and a total at the same time, so it wouldn't fit in a comprehension or a `map`:
+
+<CodeTabs>
+```python
+orders = [
+    {"customer": "Ada", "cost": 12, "paid": True},
+    {"customer": "Alan", "cost": 30, "paid": False},
+    {"customer": "Grace", "cost": 8, "paid": False},
+]
+to_remind = []
+owed = 0
+for order in orders:
+    if not order["paid"]:
+        to_remind.append(order["customer"])
+        owed += order["cost"]
+print(to_remind)
+print(owed)
+```
+```text python
+['Alan', 'Grace']
+38
+```
+```js
+let orders = [
+  { customer: "Ada", cost: 12, paid: true },
+  { customer: "Alan", cost: 30, paid: false },
+  { customer: "Grace", cost: 8, paid: false },
+];
+let toRemind = [];
+let owed = 0;
+for (const order of orders) {
+  if (!order["paid"]) {
+    toRemind.push(order["customer"]);
+    owed += order["cost"];
+  }
+}
+console.log(toRemind);
+console.log(owed);
+```
+```text js
+["Alan", "Grace"]
+38
+```
+</CodeTabs>
+
+Shorter isn't always better. If you have to read a line three times to see what it does, write it as a loop.
+
+## Check your understanding
+
+<Quiz title="Transforming lists">
+  <Question id="map-or-filter">
+    You have a list of 10 file names, and want a list of just the ones that end in `.txt`. What kind of job is that?
+    <Option>Transforming: every item becomes something new</Option>
+    <Option correct>Filtering: some items are kept, unchanged</Option>
+    <Option>Both: some items are kept, and each one changes</Option>
+    <Explanation>The names you keep stay exactly as they were, so nothing is transformed. You're only choosing which ones to keep.</Explanation>
+  </Question>
+
+  <Question id="pass-not-call">
+    `transform` takes a list and a function, and `double` is a function with one parameter. Which call is right?
+    <Option>`transform(numbers, double())`</Option>
+    <Option correct>`transform(numbers, double)`</Option>
+    <Option>`transform(numbers, double(numbers))`</Option>
+    <Explanation>The name on its own passes the function, so `transform` can call it with each item. Parentheses would call `double` before `transform` even starts.</Explanation>
+  </Question>
+
+  <Question id="pick-the-loop">
+    Which of these is best written as a plain loop?
+    <Option>Making a list of every user's email address</Option>
+    <Option>Making a list of the words longer than five letters</Option>
+    <Option correct>Printing each task, and stopping at the first one that isn't done</Option>
+    <Explanation>Printing doesn't make a new list, and neither a comprehension nor `map` is meant to stop partway. The other two each make one new list from another.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="list-transforms">
+
+A shop keeps its products as a list of dictionaries, like `{"name": "tea", "price": 3, "stock": 12}`. Write three functions:
+
+- `price_labels(products)` in Python, or `priceLabels(products)` in JavaScript, returns a list with a label for each product: its name, a colon, a space and its price, like `"tea: 3"`.
+- `names_in_stock(products)` in Python, or `namesInStock(products)` in JavaScript, returns a list of the names of the products with a `stock` above 0.
+- `keep(items, test)` returns a new list of the items for which the function `test` returns true. For example, if `test` checks whether a number is even, then `keep([1, 2, 4], test)` returns `[2, 4]`. Use a loop or the short way.
+
+None of them should change the list they're given.
+
+```python starter
+def price_labels(products):
+    pass
+
+def names_in_stock(products):
+    pass
+
+def keep(items, test):
+    pass
+```
+```python test price_labels makes a label for each product
+products = [{"name": "tea", "price": 3, "stock": 12}, {"name": "cake", "price": 5, "stock": 0}]
+assert_equal(price_labels(products), ["tea: 3", "cake: 5"])
+assert_equal(price_labels([]), [])
+```
+```python test names_in_stock leaves out products with no stock
+products = [{"name": "tea", "price": 3, "stock": 12}, {"name": "cake", "price": 5, "stock": 0}, {"name": "jam", "price": 4, "stock": 1}]
+assert_equal(names_in_stock(products), ["tea", "jam"])
+assert_equal(names_in_stock([{"name": "cake", "price": 5, "stock": 0}]), [])
+```
+```python test keep uses the function it's given
+def is_even(number):
+    return number % 2 == 0
+
+def is_long(word):
+    return len(word) > 5
+
+assert_equal(keep([5, 2, 8, 3, 4], is_even), [2, 8, 4])
+assert_equal(keep(["elephant", "cat", "giraffe"], is_long), ["elephant", "giraffe"])
+assert_equal(keep([1, 3], is_even), [])
+```
+```python test the original lists aren't changed
+def is_even(number):
+    return number % 2 == 0
+
+numbers = [5, 2, 8]
+keep(numbers, is_even)
+assert_equal(numbers, [5, 2, 8])
+products = [{"name": "tea", "price": 3, "stock": 12}, {"name": "cake", "price": 5, "stock": 0}]
+price_labels(products)
+names_in_stock(products)
+assert_equal(products, [{"name": "tea", "price": 3, "stock": 12}, {"name": "cake", "price": 5, "stock": 0}])
+```
+```js starter
+function priceLabels(products) {
+}
+
+function namesInStock(products) {
+}
+
+function keep(items, test) {
+}
+```
+```js test priceLabels makes a label for each product
+const products = [{ name: "tea", price: 3, stock: 12 }, { name: "cake", price: 5, stock: 0 }];
+assertEqual(priceLabels(products), ["tea: 3", "cake: 5"]);
+assertEqual(priceLabels([]), []);
+```
+```js test namesInStock leaves out products with no stock
+const products = [{ name: "tea", price: 3, stock: 12 }, { name: "cake", price: 5, stock: 0 }, { name: "jam", price: 4, stock: 1 }];
+assertEqual(namesInStock(products), ["tea", "jam"]);
+assertEqual(namesInStock([{ name: "cake", price: 5, stock: 0 }]), []);
+```
+```js test keep uses the function it's given
+const isEven = (number) => number % 2 === 0;
+const isLong = (word) => word.length > 5;
+assertEqual(keep([5, 2, 8, 3, 4], isEven), [2, 8, 4]);
+assertEqual(keep(["elephant", "cat", "giraffe"], isLong), ["elephant", "giraffe"]);
+assertEqual(keep([1, 3], isEven), []);
+```
+```js test the original lists aren't changed
+const numbers = [5, 2, 8];
+keep(numbers, (number) => number % 2 === 0);
+assertEqual(numbers, [5, 2, 8]);
+const products = [{ name: "tea", price: 3, stock: 12 }, { name: "cake", price: 5, stock: 0 }];
+priceLabels(products);
+namesInStock(products);
+assertEqual(products, [{ name: "tea", price: 3, stock: 12 }, { name: "cake", price: 5, stock: 0 }]);
+```
+
+<Hint>For the labels, build each string from a product's name and price, with an f-string in Python, or a template literal in JavaScript. Every product gets one, so this is a transformation.</Hint>
+
+<Hint>`names_in_stock` has the same shape as the students in Leeds: choose which records to keep, then take the name from each.</Hint>
+
+<Hint>`keep` is like `transform` from the lesson, but the function you're given decides whether to add the item. Call it with one item at a time: `test(item)`.</Hint>
+
+</Exercise>
+
+## Recap
+
+- **Transforming** a list makes a new list with a changed version of every item. **Filtering** makes a new list with only some of the items. Neither changes the original.
+- In Python, use a **list comprehension**: `[price * 1.2 for price in prices]`. Add an `if` at the end to filter.
+- In JavaScript, use `map` to transform and `filter` to keep some items, passing each one a function: `prices.map((price) => price * 1.2)`.
+- A function is a value. Pass it by its name, without parentheses, and the function you give it to can call it.
+- Use a plain loop to print, add up, stop early, or do several things at once.
+
+Next, you'll learn to read error messages and track down bugs.
