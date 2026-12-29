@@ -12,20 +12,39 @@ type Fixtures = {
   reader: Reader;
 };
 
+/** The local stack's admin API, for what readers can't do themselves. */
+function adminAuth() {
+  const supabase = localSupabase();
+  if (!supabase)
+    throw new Error(
+      "Signed-in tests need the local Supabase stack. Start it with `npm run supabase -- start`, or run only the signed-out tests with `npm run test:e2e -- --project chromium`.",
+    );
+  return createClient(supabase.url, supabase.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).auth;
+}
+
+/** The link in a password reset email, without sending one. */
+export async function resetLink({ email }: Reader) {
+  const { data, error } = await adminAuth().admin.generateLink({
+    type: "recovery",
+    email,
+  });
+  if (error) throw error;
+  const query = new URLSearchParams({
+    token_hash: data.properties.hashed_token,
+    type: "recovery",
+  });
+  return `/auth/confirm?${query}`;
+}
+
 /**
  * Tests that need a signed-in reader. Each gets its own, because XP and badges
  * are earned once per reader.
  */
 export const test = base.extend<Fixtures>({
   createReader: async ({}, provide) => {
-    const supabase = localSupabase();
-    if (!supabase)
-      throw new Error(
-        "Signed-in tests need the local Supabase stack. Start it with `npm run supabase -- start`, or run only the signed-out tests with `npm run test:e2e -- --project chromium`.",
-      );
-    const { auth } = createClient(supabase.url, supabase.secretKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const auth = adminAuth();
     const ids: string[] = [];
 
     await provide(async () => {
@@ -77,4 +96,20 @@ export async function fillLogIn(page: Page, { email, password }: Reader) {
 export async function logOut(page: Page) {
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+}
+
+/**
+ * Returns a function giving the replies so far to server actions on `path`.
+ * They're read on the way through, since a reload discards the response. All
+ * are kept, since the reloaded page can send actions of its own.
+ */
+export async function readReplies(page: Page, path: string) {
+  let replies = "";
+  await page.route(path, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    replies += await response.text();
+    await route.fulfill({ response });
+  });
+  return () => replies;
 }

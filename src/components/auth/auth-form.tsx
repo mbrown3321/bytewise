@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { Button } from "@/components/button";
+import { ReaderField } from "@/components/profile/reader-field";
 import {
   logIn,
   requestPasswordReset,
@@ -11,6 +12,7 @@ import {
   updatePassword,
 } from "@/lib/auth/actions";
 import { authHref } from "@/lib/auth/redirect";
+import { checkReader } from "@/lib/profile/reader";
 import { linkClass } from "@/lib/site";
 import { type AuthFormState, MIN_PASSWORD_LENGTH } from "@/lib/auth/validation";
 
@@ -95,17 +97,30 @@ const inputClass =
 
 // Reads `?next=` so the user returns to where they started. Render it inside
 // Suspense, as useSearchParams needs.
-export function AuthFormWithNext({ mode }: { mode: AuthMode }) {
+export function AuthFormWithNext(props: Omit<AuthFormProps, "next">) {
   const next = useSearchParams().get("next") ?? undefined;
-  return <AuthForm mode={mode} next={next} />;
+  return <AuthForm {...props} next={next} />;
 }
 
-export function AuthForm({ mode, next }: { mode: AuthMode; next?: string }) {
+type AuthFormProps = {
+  mode: AuthMode;
+  next?: string;
+  /** Whose password a "reset" form sets: the reader it was rendered for. */
+  reader?: { id: string; email?: string };
+};
+
+export function AuthForm({ mode, next, reader }: AuthFormProps) {
   const copy = COPY[mode];
   const [state, formAction, pending] = useActionState<AuthFormState, FormData>(
     copy.action,
     {},
   );
+
+  // It may have been refused because someone else signed in, so reload if so.
+  const readerId = reader?.id;
+  useEffect(() => {
+    if (readerId && state.error) void checkReader();
+  }, [readerId, state]);
 
   if (state.checkEmail && copy.checkEmail) {
     return (
@@ -125,6 +140,12 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next?: string }) {
   return (
     <form action={formAction} noValidate className="space-y-5">
       {next && <input type="hidden" name="next" value={next} />}
+      {reader && <ReaderField readerId={reader.id} />}
+      {reader?.email && (
+        <p className="text-muted">
+          For <strong className="break-words">{reader.email}</strong>
+        </p>
+      )}
       {state.error && (
         <p
           role="alert"

@@ -24,6 +24,14 @@ export function AuthShell({
   );
 }
 
+/**
+ * Holds the form's space while it loads. A form here would be swapped for the
+ * real one just after the page loads, wiping what had been typed or autofilled.
+ */
+export function AuthFormFallback() {
+  return <div className="h-64" />;
+}
+
 export function AuthPage({
   mode,
   title,
@@ -35,10 +43,7 @@ export function AuthPage({
 }) {
   return (
     <AuthShell title={title} intro={intro}>
-      {/* The fallback only holds the space. A form there would be swapped for
-          the real one just after the page loads, wiping what had been typed or
-          autofilled. */}
-      <Suspense fallback={<div className="h-64" />}>
+      <Suspense fallback={<AuthFormFallback />}>
         <AuthFormWithNext mode={mode} />
       </Suspense>
     </AuthShell>

@@ -3,6 +3,7 @@
 import type { AMREntry } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { OTHER_READER_ERROR } from "@/lib/profile/validation";
 import { createClient } from "@/lib/supabase/server";
 import { safeRedirectPath } from "./redirect";
 import {
@@ -140,7 +141,9 @@ function signedInByEmailLink(amr: (AMREntry | string)[] = []) {
   );
 }
 
-// Sets a new password for the user signed in by a reset link.
+// Sets a new password for the user signed in by a reset link. Refused unless
+// the form's `readerId`, the user it was rendered for, is still that user:
+// opening someone else's link in another tab signs them in instead.
 export async function updatePassword(
   _prev: AuthFormState,
   formData: FormData,
@@ -154,6 +157,9 @@ export async function updatePassword(
     return {
       error: "Your reset link has expired. Request a new one to continue.",
     };
+  }
+  if (data?.claims.sub !== formData.get("readerId")) {
+    return { error: OTHER_READER_ERROR };
   }
   const { error } = await supabase.auth.updateUser(parsed.data);
   if (error) {

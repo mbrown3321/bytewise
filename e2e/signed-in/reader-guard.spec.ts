@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { lesson, openLesson, question } from "../lesson";
-import { expect, fillLogIn, logIn, logOut, test } from "./reader";
+import { expect, fillLogIn, logIn, logOut, readReplies, test } from "./reader";
 
 /** Comes back to a page. Playwright's pages never lose focus on their own. */
 const focus = (page: Page) =>
@@ -17,21 +17,6 @@ async function logOutElsewhere(page: Page) {
   return other;
 }
 
-/**
- * Returns a function giving the last reply to a server action on `path`. It's
- * read on the way through, since a reload discards the response.
- */
-async function readReply(page: Page, path: string) {
-  let reply = "";
-  await page.route(path, async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    const response = await route.fetch();
-    reply = await response.text();
-    await route.fulfill({ response });
-  });
-  return () => reply;
-}
-
 test("an answer from the last reader's page isn't saved for the next one", async ({
   page,
   createReader,
@@ -44,10 +29,10 @@ test("an answer from the last reader's page isn't saved for the next one", async
   // The first page hasn't noticed, so it's up to the server.
   await expect(profile(page)).not.toHaveText(secondName);
   const form = question(page, 0);
-  const reply = await readReply(page, lesson.href);
+  const replies = await readReplies(page, lesson.href);
   await form.getByRole("radio").first().check();
   await form.getByRole("button", { name: "Check answer" }).click();
-  await expect.poll(reply).toContain("Not saved");
+  await expect.poll(replies).toContain("Not saved");
 
   // It reloads as the second reader's page, without the answer.
   await expect(profile(page)).toHaveText(secondName);
@@ -77,10 +62,10 @@ test("the last reader's settings aren't saved for the next one", async ({
 
   // The first page hasn't noticed, so it's up to the server.
   await expect(username).toHaveValue(firstUsername);
-  const reply = await readReply(page, "/settings");
+  const replies = await readReplies(page, "/settings");
   await displayName.fill("The first reader");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect.poll(reply).toContain("Not saved");
+  await expect.poll(replies).toContain("Not saved");
 
   // It reloads as the second reader's page, with their settings unchanged.
   await expect(username).toHaveValue(secondUsername);
@@ -99,9 +84,9 @@ test("the last reader's page can't complete a lesson for the next one", async ({
   const secondName = await profile(other).innerText();
 
   await expect(profile(page)).not.toHaveText(secondName);
-  const reply = await readReply(page, lesson.href);
+  const replies = await readReplies(page, lesson.href);
   await complete.click();
-  await expect.poll(reply).toContain("Not saved");
+  await expect.poll(replies).toContain("Not saved");
 
   await expect(profile(page)).toHaveText(secondName);
   await expect(complete).toBeVisible();
