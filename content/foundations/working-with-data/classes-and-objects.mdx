@@ -1,0 +1,506 @@
+Dictionaries hold data, and functions do things with it. In bigger programs, you often have a set of functions that only make sense with one kind of data. In this lesson you'll use a **class** to keep the two together.
+
+## Data and the functions that use it
+
+Here's a bank account as a dictionary, with two functions that work on it:
+
+<CodeTabs>
+```python
+def deposit(account, amount):
+    account["balance"] += amount
+
+def describe(account):
+    return f"{account['owner']} has {account['balance']}"
+
+ada = {"owner": "Ada", "balance": 100}
+deposit(ada, 50)
+print(describe(ada))
+```
+```js
+function deposit(account, amount) {
+  account["balance"] += amount;
+}
+
+function describe(account) {
+  return `${account["owner"]} has ${account["balance"]}`;
+}
+
+let ada = { owner: "Ada", balance: 100 };
+deposit(ada, 50);
+console.log(describe(ada));
+```
+</CodeTabs>
+
+```text
+Ada has 150
+```
+
+The first function doesn't return anything. It's given Ada's dictionary itself, not a copy, so it can change it directly.
+
+This works, but nothing ties the pieces together. Every function needs to be given an account, and every account has to be made with exactly the right keys. If one is made with `"name"` instead of `"owner"`, you won't find out until later, when something fails or shows `undefined`.
+
+## Defining a class
+
+A **class** describes a kind of thing: what data each one has, and what it can do. From one class, you can make as many of that thing as you like, and each one is called an **object**. (JavaScript calls its dictionaries objects too. They also hold data under names, but they aren't made from a class of yours.)
+
+Here's the bank account as a class. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+class Account:
+    def __init__(self, owner, balance):
+        self.owner = owner
+        self.balance = balance
+
+    def deposit(self, amount):
+        self.balance += amount
+
+    def describe(self):
+        return f"{self.owner} has {self.balance}"
+
+ada = Account("Ada", 100)
+ada.deposit(50)
+print(ada.describe())
+```
+```js
+class Account {
+  constructor(owner, balance) {
+    this.owner = owner;
+    this.balance = balance;
+  }
+
+  deposit(amount) {
+    this.balance += amount;
+  }
+
+  describe() {
+    return `${this.owner} has ${this.balance}`;
+  }
+}
+
+let ada = new Account("Ada", 100);
+ada.deposit(50);
+console.log(ada.describe());
+```
+</CodeTabs>
+
+```text
+Ada has 150
+```
+
+There's a lot here, so take it one piece at a time.
+
+**The class** starts with `class` and a name. Class names start with a capital letter, so they're easy to tell apart from functions and variables.
+
+**The constructor** is a special function that sets up each new object. Python names it `__init__`, with two underscores on each side, and JavaScript names it `constructor`. This one takes an owner and a balance, and stores them on the new object.
+
+**Methods** are functions that belong to the class. You've been calling methods since you first made a string uppercase, and now you're writing your own. In JavaScript, you leave out the word `function`.
+
+**Making an object** looks like calling the class: `Account("Ada", 100)`. JavaScript needs the word `new` in front. This creates the object, runs the constructor with those arguments, and gives you the finished object.
+
+## What self and this mean
+
+A class is written once, but used for many objects. So inside a method, you need a way to say "the object this was called on". That's `self` in Python, and `this` in JavaScript.
+
+In `ada.deposit(50)`, the object before the dot is `ada`. While the method runs, `self` or `this` is that same object, so `self.balance += amount` changes Ada's balance.
+
+- In **Python**, `self` is the first parameter of every method. Python fills it in for you, so you write `def deposit(self, amount)`, but call it with only the amount.
+- In **JavaScript**, `this` is always there. You don't list it as a parameter.
+
+You can't leave it out. Inside a method, `balance` on its own is an ordinary variable, and `self.balance` or `this.balance` is the one that belongs to the object. The same goes for methods: to call one from inside another, write `self.describe()` or `this.describe()`.
+
+## Every object has its own data
+
+Objects made from the same class have the same methods, but separate data. Changing one doesn't affect the others:
+
+<CodeTabs>
+```python
+class Account:
+    def __init__(self, owner, balance):
+        self.owner = owner
+        self.balance = balance
+
+    def deposit(self, amount):
+        self.balance += amount
+
+ada = Account("Ada", 100)
+alan = Account("Alan", 20)
+ada.deposit(50)
+
+for account in [ada, alan]:
+    print(f"{account.owner}: {account.balance}")
+```
+```js
+class Account {
+  constructor(owner, balance) {
+    this.owner = owner;
+    this.balance = balance;
+  }
+
+  deposit(amount) {
+    this.balance += amount;
+  }
+}
+
+let ada = new Account("Ada", 100);
+let alan = new Account("Alan", 20);
+ada.deposit(50);
+
+for (const account of [ada, alan]) {
+  console.log(`${account.owner}: ${account.balance}`);
+}
+```
+</CodeTabs>
+
+```text
+Ada: 150
+Alan: 20
+```
+
+Each object made from a class is also called an **instance** of it: `ada` and `alan` are two instances of `Account`. The values stored on an object are its **attributes** in Python, or **properties** in JavaScript.
+
+You read an attribute with a dot and its name, without parentheses: `account.owner`. Parentheses are for methods, because they call something. You can also assign to an attribute from outside the class: `ada.owner = "Ada L."` changes the owner.
+
+## Dots and square brackets
+
+So when do you use a dot, and when do you use the square brackets you know from dictionaries?
+
+- In **Python**, use a dot for an object's attributes, and square brackets for a dictionary's keys. You can't swap them.
+- In **JavaScript**, either works for both: `student.name` is the same as `student["name"]`. Most JavaScript code uses the dot. You still need square brackets when the key is in a variable, as in `student[key]`, or isn't a simple name, as in `menu["ice cream"]`.
+
+The Foundations lessons keep using square brackets for dictionaries, so you can tell them apart from objects made from a class.
+
+## Keeping data in good shape
+
+A method can check that a change makes sense before making it. Here's `withdraw` from the last lesson as a method. It doesn't need to be given the balance, or to return the new one, because the object keeps track of it:
+
+<CodeTabs>
+```python
+class Account:
+    def __init__(self, owner, balance):
+        self.owner = owner
+        self.balance = balance
+
+    def withdraw(self, amount):
+        if amount > self.balance:
+            raise ValueError(f"{self.owner} only has {self.balance}")
+        self.balance -= amount
+
+ada = Account("Ada", 100)
+ada.withdraw(30)
+try:
+    ada.withdraw(500)
+except ValueError as error:
+    print(f"Sorry: {error}")
+print(ada.balance)
+```
+```js
+class Account {
+  constructor(owner, balance) {
+    this.owner = owner;
+    this.balance = balance;
+  }
+
+  withdraw(amount) {
+    if (amount > this.balance) {
+      throw new Error(`${this.owner} only has ${this.balance}`);
+    }
+    this.balance -= amount;
+  }
+}
+
+let ada = new Account("Ada", 100);
+ada.withdraw(30);
+try {
+  ada.withdraw(500);
+} catch (error) {
+  console.log(`Sorry: ${error.message}`);
+}
+console.log(ada.balance);
+```
+</CodeTabs>
+
+```text
+Sorry: Ada only has 70
+70
+```
+
+The check comes before the change, so a withdrawal that fails leaves the balance alone. The rule is written in one place, and every withdrawal made with this method follows it.
+
+Neither language makes you use the method, though. `ada.balance = -400` would still work, and skip the check. When a class has a method for a change, use it.
+
+## Objects that hold other objects
+
+An attribute can hold anything: a number, a list, or another object. A playlist starts with an empty list, and fills up with songs:
+
+<CodeTabs>
+```python
+class Song:
+    def __init__(self, title, minutes):
+        self.title = title
+        self.minutes = minutes
+
+class Playlist:
+    def __init__(self):
+        self.songs = []
+
+    def add(self, song):
+        self.songs.append(song)
+
+    def total_minutes(self):
+        total = 0
+        for song in self.songs:
+            total += song.minutes
+        return total
+
+    def describe(self):
+        return f"{len(self.songs)} songs, {self.total_minutes()} minutes"
+
+playlist = Playlist()
+playlist.add(Song("Blue Sky", 3))
+playlist.add(Song("Long Road", 5))
+print(playlist.songs[1].title)
+print(playlist.describe())
+```
+```js
+class Song {
+  constructor(title, minutes) {
+    this.title = title;
+    this.minutes = minutes;
+  }
+}
+
+class Playlist {
+  constructor() {
+    this.songs = [];
+  }
+
+  add(song) {
+    this.songs.push(song);
+  }
+
+  totalMinutes() {
+    let total = 0;
+    for (const song of this.songs) {
+      total += song.minutes;
+    }
+    return total;
+  }
+
+  describe() {
+    return `${this.songs.length} songs, ${this.totalMinutes()} minutes`;
+  }
+}
+
+let playlist = new Playlist();
+playlist.add(new Song("Blue Sky", 3));
+playlist.add(new Song("Long Road", 5));
+console.log(playlist.songs[1].title);
+console.log(playlist.describe());
+```
+</CodeTabs>
+
+```text
+Long Road
+2 songs, 8 minutes
+```
+
+Read `playlist.songs[1].title` one step at a time, like any nested data: the playlist, its list of songs, the second song, its title. The playlist's `describe` method calls another of its own methods to get the total.
+
+The playlist's constructor takes no values, because every playlist starts out empty. And `Song` has no methods apart from its constructor. That's fine: a class can be just a tidy way to say what data something has.
+
+## When you don't need a class
+
+Classes are useful, but not everything should be one:
+
+- **Data that you only read or pass along**, like a record from JSON, is fine as a dictionary.
+- **A single job**, like working out a price with tax, is fine as a function.
+- **Several functions that keep taking the same data and changing it** are a sign that a class would help.
+
+You may also see one class built on top of another, taking on its methods and adding more. That's called **inheritance**. You can write plenty of useful programs without it, so leave it until you need it.
+
+## Check your understanding
+
+<Quiz title="Classes and objects">
+  <Question id="class-or-object">
+    `Dog` is a class. A program makes `rex` and `bella` from it. Which is true?
+    <Option>`rex` and `bella` are classes, and `Dog` is an object</Option>
+    <Option correct>`rex` and `bella` are two objects, each with its own data</Option>
+    <Option>`rex` and `bella` share one set of data, because they have the same class</Option>
+    <Explanation>The class describes what every dog has and can do. Each object made from it, also called an instance, keeps its own data.</Explanation>
+  </Question>
+
+  <Question id="which-object">
+    A program calls `bella.rename("Bee")`. Inside the `rename` method, what is `self` (in Python) or `this` (in JavaScript)?
+    <Option>The class `Dog`</Option>
+    <Option>The string `"Bee"`</Option>
+    <Option correct>The object `bella`</Option>
+    <Explanation>It's the object the method was called on, which is the one before the dot. `"Bee"` is the argument.</Explanation>
+  </Question>
+
+  <Question id="when-to-use">
+    Which of these would gain most from being a class?
+    <Option>A function that turns a temperature from Celsius into Fahrenheit</Option>
+    <Option correct>A game's player, with a score, a health level, and functions that change them</Option>
+    <Option>A list of country names</Option>
+    <Explanation>The player has data and several functions that change it, so it helps to keep them together. The conversion is one job for one function, and the names are just a list.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="water-tank">
+
+Write a class called `Tank` for a water tank:
+
+- A tank is made with its capacity in litres: `Tank(200)` in Python, or `new Tank(200)` in JavaScript. It has two attributes, `capacity` and `level`. The level is how much water is in it, and starts at 0.
+- `fill(amount)` adds water to the tank. If it wouldn't all fit, raise a `ValueError` in Python, or throw an `Error` in JavaScript, and leave the level as it was. Filling the tank exactly to the top is fine.
+- `drain(amount)` takes water out, and returns how much came out. If there's less water than the amount, all of it comes out.
+- `percent_full()` in Python, or `percentFull()` in JavaScript, returns how full the tank is, from 0 to 100.
+
+```python starter
+class Tank:
+    def __init__(self, capacity):
+        pass
+
+    def fill(self, amount):
+        pass
+
+    def drain(self, amount):
+        pass
+
+    def percent_full(self):
+        pass
+```
+```python test a new tank is empty
+tank = Tank(200)
+assert_equal(tank.capacity, 200)
+assert_equal(tank.level, 0)
+```
+```python test fill adds water
+tank = Tank(200)
+tank.fill(50)
+assert_equal(tank.level, 50)
+tank.fill(150)
+assert_equal(tank.level, 200)
+```
+```python test fill raises an error if the water won't fit
+tank = Tank(100)
+tank.fill(60)
+raised = False
+try:
+    tank.fill(41)
+except ValueError:
+    raised = True
+assert raised, "Expected a ValueError"
+assert_equal(tank.level, 60)
+```
+```python test drain takes water out and returns the amount
+tank = Tank(100)
+tank.fill(80)
+assert_equal(tank.drain(30), 30)
+assert_equal(tank.level, 50)
+assert_equal(tank.drain(70), 50)
+assert_equal(tank.level, 0)
+assert_equal(tank.drain(10), 0)
+```
+```python test percent_full gives the percentage
+tank = Tank(200)
+assert_equal(tank.percent_full(), 0)
+tank.fill(25)
+assert_equal(tank.percent_full(), 12.5)
+tank.fill(175)
+assert_equal(tank.percent_full(), 100)
+```
+```python test two tanks don't share their water
+first = Tank(100)
+second = Tank(40)
+first.fill(70)
+assert_equal(second.level, 0)
+second.fill(10)
+assert_equal(first.level, 70)
+assert_equal(first.capacity, 100)
+```
+```js starter
+class Tank {
+  constructor(capacity) {
+  }
+
+  fill(amount) {
+  }
+
+  drain(amount) {
+  }
+
+  percentFull() {
+  }
+}
+```
+```js test a new tank is empty
+const tank = new Tank(200);
+assertEqual(tank.capacity, 200);
+assertEqual(tank.level, 0);
+```
+```js test fill adds water
+const tank = new Tank(200);
+tank.fill(50);
+assertEqual(tank.level, 50);
+tank.fill(150);
+assertEqual(tank.level, 200);
+```
+```js test fill throws an error if the water won't fit
+const tank = new Tank(100);
+tank.fill(60);
+let thrown = null;
+try {
+  tank.fill(41);
+} catch (error) {
+  thrown = error;
+}
+assert(thrown instanceof Error, "Expected an Error");
+assertEqual(tank.level, 60);
+```
+```js test drain takes water out and returns the amount
+const tank = new Tank(100);
+tank.fill(80);
+assertEqual(tank.drain(30), 30);
+assertEqual(tank.level, 50);
+assertEqual(tank.drain(70), 50);
+assertEqual(tank.level, 0);
+assertEqual(tank.drain(10), 0);
+```
+```js test percentFull gives the percentage
+const tank = new Tank(200);
+assertEqual(tank.percentFull(), 0);
+tank.fill(25);
+assertEqual(tank.percentFull(), 12.5);
+tank.fill(175);
+assertEqual(tank.percentFull(), 100);
+```
+```js test two tanks don't share their water
+const first = new Tank(100);
+const second = new Tank(40);
+first.fill(70);
+assertEqual(second.level, 0);
+second.fill(10);
+assertEqual(first.level, 70);
+assertEqual(first.capacity, 100);
+```
+
+<Hint>The constructor stores two things on the object. The capacity comes from the parameter, but the level is always 0 to begin with, so it doesn't need one.</Hint>
+
+<Hint>In `fill`, check before you change anything, like `withdraw` in the lesson. The water fits if the level plus the amount is no more than the capacity.</Hint>
+
+<Hint>In `drain`, if the amount is more than the level, change the amount to the level first. Then take it away from the level, and return it.</Hint>
+
+</Exercise>
+
+## Recap
+
+- A **class** describes a kind of thing, and keeps its data together with the functions that use it. Each **object** made from it, also called an **instance**, has its own data.
+- The **constructor** sets up a new object: `__init__` in Python, `constructor` in JavaScript. Make an object with `Account("Ada", 100)`, or `new Account("Ada", 100)` in JavaScript.
+- **Methods** are functions that belong to a class. Inside them, `self` (Python) or `this` (JavaScript) is the object the method was called on.
+- The values stored on an object are its **attributes** (**properties** in JavaScript). Read or change them with a dot: `account.balance`. In JavaScript, the dot works for dictionaries too.
+- Use a class when several functions share and change the same data. Otherwise, a dictionary or a function is often enough.
+
+That's the end of the Working with data module. Next, you'll learn to read error messages and track down bugs.

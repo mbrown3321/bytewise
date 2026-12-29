@@ -22,6 +22,7 @@
     "nested-data",
     "transforming-lists",
     "handling-errors",
+    "classes-and-objects",
     "reading-tracebacks",
     "debugging-with-print",
     "checking-with-assert",

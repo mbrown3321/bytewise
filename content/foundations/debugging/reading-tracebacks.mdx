@@ -228,7 +228,7 @@ Here they are side by side, with the index and key errors from the collections l
 | --- | --- | --- |
 | `SyntaxError` | `SyntaxError` | A missing bracket, quote, colon or comma |
 | `IndentationError` | (none) | A block's lines aren't indented correctly |
-| `AttributeError` | `TypeError` | A misspelled method name |
+| `AttributeError` | `TypeError` | A misspelled method name (or, in Python, a misspelled attribute, where JavaScript gives `undefined`) |
 | `NameError` | `ReferenceError` | A misspelled name, or one used outside where it exists |
 | `TypeError` | `TypeError` | The wrong type of value, calling something that isn't a function, or (in JavaScript) looking something up in `undefined` |
 | `ValueError` | (gives `NaN`) | A value that can't be converted, like `"ten"` to a number |

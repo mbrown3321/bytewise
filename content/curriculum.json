@@ -3,7 +3,7 @@
     {
       "slug": "foundations",
       "title": "Foundations",
-      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, how to debug your code, and how to save and share your work with git.",
+      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, working with data, how to debug your code, and how to save and share your work with git.",
       "audience": "Complete beginners with no programming experience.",
       "modules": [
         {
@@ -196,7 +196,7 @@
         {
           "slug": "working-with-data",
           "title": "Working with data",
-          "description": "Combine lists and dictionaries to describe real things, share data with other programs as JSON, turn one list into another, and handle errors.",
+          "description": "Combine lists and dictionaries to describe real things, share data with other programs as JSON, turn one list into another, handle errors, and write your own classes.",
           "lessons": [
             {
               "id": "nested-data",
@@ -221,6 +221,14 @@
               "summary": "Catch the errors you expect and carry on, raise your own with a clear message, and know when to let an error stop the program.",
               "minutes": 17,
               "file": "foundations/working-with-data/handling-errors.mdx"
+            },
+            {
+              "id": "classes-and-objects",
+              "slug": "classes-and-objects",
+              "title": "Classes and objects",
+              "summary": "Keep data together with the functions that use it: write a class, make objects from it, and know when a dictionary is enough.",
+              "minutes": 17,
+              "file": "foundations/working-with-data/classes-and-objects.mdx"
             }
           ]
         },
