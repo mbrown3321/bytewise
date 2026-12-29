@@ -129,11 +129,11 @@ A few details are worth noticing:
 - **When a node counts as visited.** BFS marks a node when it joins the queue, so it never joins twice. DFS marks it when it comes off the stack, because a node can be pushed again by a later neighbor, and the later push is the one that keeps the search going deep.
 - **The reversal.** A stack pops the last thing pushed, so DFS pushes the neighbors in reverse to visit them in their listed order.
 
-DFS also has a natural recursive form: visit a node, then call the same function on each unvisited neighbor. That's the shape of the DOM walk in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels). It's shorter, but each level of depth is a function call, and call depth is limited: Python stops at about 1,000 by default, and JavaScript engines at a few thousand to tens of thousands, depending on the engine and the function. So a long chain of nodes needs the explicit stack.
+DFS also has a natural recursive form: visit a node, then call the same function on each unvisited neighbor. That's the usual way to walk a tree, such as a folder and everything inside it. The code is shorter, but each level of depth is a function call, and call depth is limited: Python stops at about 1,000 by default, and JavaScript engines at a few thousand to tens of thousands, depending on the engine and the function. So a long chain of nodes needs the explicit stack.
 
 ## Why you need a visited set
 
-The DOM walk didn't track visited nodes, because it only followed edges from parent to child, and a tree has no cycles: every node is reached exactly once, through its one parent. A graph can have cycles, and this one does: A, B, E, F, C and back to A. Without a visited set, the search would go round that loop forever, piling up nodes until it ran out of memory.
+You don't need one to walk down a tree: you only follow edges from parent to child, and a tree has no cycles, so every node is reached exactly once, through its one parent. A graph can have cycles, and this one does: A, B, E, F, C and back to A. Without a visited set, the search would go round that loop forever, piling up nodes until it ran out of memory.
 
 The visited set is a hash set, so checking it is O(1) on average, as in [How hash maps work](/learn/cs-for-working-devs/hash-maps/how-hash-maps-work).
 

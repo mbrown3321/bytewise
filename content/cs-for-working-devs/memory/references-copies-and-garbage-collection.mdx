@@ -87,7 +87,7 @@ console.log(order);
 ```
 </CodeTabs>
 
-Changing the object changes it for the caller, but assigning to the parameter only points the function's own variable somewhere else. Python and JavaScript both work this way, sometimes called **call by sharing**. That's why the frameworks lessons asked you to treat props as read-only, and why sorting a list from the state in place, in [UI as a function of state](/learn/cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state), changed the state.
+Changing the object changes it for the caller, but assigning to the parameter only points the function's own variable somewhere else. Python and JavaScript both work this way, sometimes called **call by sharing**. That's why a function that sorts a list in place changes the caller's list too.
 
 ## Shallow and deep copies
 
@@ -147,7 +147,7 @@ Shallow copies are usually what you want, and they're cheap: O(n) in the size of
 - `structuredClone` can't copy functions, and throws a `DataCloneError` if it meets one. Instances of your own classes come back as plain objects, without their methods. (Built-in types like `Date` and `Map` keep their type.)
 - `copy.deepcopy` handles almost anything, including objects that refer to each other in a loop, but it's slow on large data.
 
-Often the better fix is not to copy at all, but to stop changing things in place: build a new list or object with the change, as React's state updates did in [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity).
+Often the better fix is not to copy at all, but to stop changing things in place: build a new list or object with the change. React relies on this to notice changes, as [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity) explains.
 
 ## Accidental sharing
 
@@ -239,11 +239,11 @@ Either way, collecting takes work, and some of it pauses your program.
 A garbage collector frees what's unreachable. It can't free what's still reachable but that you'll never use again. That's a **memory leak** in a garbage-collected language: something keeps a reference you forgot about, and memory use climbs until the process slows down or crashes. The common causes:
 
 - **Caches that only grow.** `@functools.cache`, or a memo dict like the ones in [Memoization, and recursion vs. loops](/learn/cs-for-working-devs/recursion/memoization-and-recursion-vs-loops) keep every result forever. Keyed by something unbounded, like user ids or request URLs, it grows without limit. Cap its size, for example with Python's `functools.lru_cache(maxsize=1000)`, which drops the least recently used entries.
-- **Forgotten event listeners.** `addEventListener` keeps a reference to your handler, and the handler keeps references to whatever it uses. If a component adds a listener to `window` or `document` when it appears and never removes it, the handler, and everything it uses, stays reachable after the component is gone.
+- **Forgotten event listeners.** In a web page, `addEventListener` asks the browser to call a function of yours, a **handler**, whenever something happens, such as a click ([Events](/learn/cs-for-working-devs/how-the-web-works/events) covers this). The browser keeps a reference to the handler, and the handler keeps references to whatever it uses. If a part of the page, such as a pop-up panel, adds a listener to `window` or `document` when it appears and never removes it, the handler, and everything it uses, stays reachable after the panel is gone.
 - **Timers that never stop.** A `setInterval` callback stays reachable until `clearInterval` is called, along with everything it uses.
 - **Closures holding more than they need.** A closure keeps its captured variables alive, as [The stack and the heap](/learn/cs-for-working-devs/memory/the-stack-and-the-heap) showed. A small callback that captures a variable holding a huge response keeps the whole response alive.
 
-All four come down to something long-lived (a global, a module-level cache, the page's event system, a timer) holding a reference to something short-lived. The fix is to drop the reference when you're done. Frameworks give you a place for this, like the cleanup function returned from a React effect.
+All four come down to something long-lived (a global, a module-level cache, the page's event system, a timer) holding a reference to something short-lived. The fix is to drop the reference when you're done. Front-end frameworks give you a place to do this when a piece of the page is removed.
 
 ## Check your understanding
 

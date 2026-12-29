@@ -24,7 +24,7 @@ Nobody ever sees "Exporting...". The browser can't draw it until the handler ret
 
 ## One task at a time
 
-When a function is called, it goes on top of the **call stack**, and it comes off when it returns. A click that arrives while there's something on the stack can't interrupt it. It waits in a **task queue** instead. A **task** is one piece of work to run, such as a click's handlers or a timer's callback. ([Linked lists, stacks and queues](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues) covers both structures.)
+As you saw in [Thinking recursively](/learn/cs-for-working-devs/recursion/thinking-recursively), a function goes on top of the **call stack** when it's called, and comes off when it returns. A click that arrives while there's something on the stack can't interrupt it. It waits in a **task queue** instead. A **task** is one piece of work to run, such as a click's handlers or a timer's callback. ([Linked lists, stacks and queues](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues) covers both structures.)
 
 The **event loop** connects the two. It takes the oldest task from the queue, runs it until the stack is empty, then takes the next one. At its core, it's a short loop:
 

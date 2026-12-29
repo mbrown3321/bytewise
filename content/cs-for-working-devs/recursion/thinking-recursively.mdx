@@ -1,4 +1,4 @@
-A **recursive** function is one that calls itself. You've already used a few: [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels) walked the DOM by calling the same function on each child, and [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) inserted into a tree the same way. This lesson is about how to write one yourself: how to spot a recursive problem, how to think about the code without tracing every call in your head, and what actually happens when a function calls itself.
+A **recursive** function is one that calls itself. You've already used one: [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) inserted a value by calling the same function on a smaller subtree. This lesson is about how to write one yourself: how to spot a recursive problem, how to think about the code without tracing every call in your head, and what actually happens when a function calls itself.
 
 ## Base case and recursive case
 
@@ -234,7 +234,7 @@ That's what `du` on the command line does, and what a disk-usage viewer does to 
 
 ## The call stack
 
-Recursion works because every call to a function gets its own **stack frame**: a record of that call's arguments, its local variables, and where to return to when it's done. [Async and the event loop](/learn/cs-for-working-devs/how-the-web-works/async-and-the-event-loop) introduced the call stack: a call pushes a frame, and returning pops it. When `count_comments` calls itself, the new frame has its own `comment` and its own `total`, so the inner call can't disturb the outer one's.
+Recursion works because every call to a function gets its own **stack frame**: a record of that call's arguments, its local variables, and where to return to when it's done. The frames are kept on the **call stack**, a [stack](/learn/cs-for-working-devs/arrays-and-linked-lists/linked-lists-stacks-and-queues) like any other: a call pushes a frame, and returning pops it. When `count_comments` calls itself, the new frame has its own `comment` and its own `total`, so the inner call can't disturb the outer one's.
 
 You can watch the frames pile up and come off by printing on the way in and on the way out:
 

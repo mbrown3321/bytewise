@@ -10,7 +10,7 @@ Knowing the stages explains things that otherwise look random: why a script can 
 
 ## HTML becomes a tree
 
-The browser reads the HTML and builds the **Document Object Model** (DOM), its own model of the page in memory. The DOM is a **tree**: every element is a node with one parent, and any number of children nested inside it. Take this page:
+The browser reads the HTML and builds the **Document Object Model** (DOM), its own model of the page in memory. The DOM is a [tree](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees): every element is a node with one parent, and any number of children nested inside it. Take this page:
 
 ```html
 <body>
@@ -24,7 +24,7 @@ The browser reads the HTML and builds the **Document Object Model** (DOM), its o
 
 `body` has two children, `h1` and `ul`. The `ul` has two `li` children, and each `li` holds a piece of text, which is a node too.
 
-You can model that with ordinary data: an element has a tag and a list of children, and text is a string. To visit the whole tree, use a **recursive** function, which is one that calls itself. It handles one node, then calls itself for each child. That suits trees because every child is the root of a smaller tree:
+You can model that with ordinary data: an element has a tag and a list of children, and text is a string. To visit the whole tree, use a [recursive](/learn/cs-for-working-devs/recursion/thinking-recursively) function: it handles one node, then calls itself for each child. That suits trees because every child is the root of a smaller tree:
 
 <CodeTabs>
 ```python

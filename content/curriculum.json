@@ -341,92 +341,6 @@
           ]
         },
         {
-          "slug": "how-the-web-works",
-          "title": "How the web works",
-          "description": "Follow a page from the URL to the screen, and see how the browser responds to clicks and slow work without freezing.",
-          "lessons": [
-            {
-              "id": "what-happens-when-you-load-a-page",
-              "slug": "what-happens-when-you-load-a-page",
-              "title": "What happens when you load a page",
-              "summary": "Follow one page load through the URL, DNS, the connection, HTTP requests and responses, and caching, so you know where to look when a page is slow or broken.",
-              "minutes": 16,
-              "file": "cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page.mdx"
-            },
-            {
-              "id": "from-html-to-pixels",
-              "slug": "from-html-to-pixels",
-              "title": "From HTML to pixels",
-              "summary": "See how the browser turns HTML and CSS into a page through the DOM, styles, layout and paint, and why some scripts and style changes slow it down.",
-              "minutes": 15,
-              "file": "cs-for-working-devs/how-the-web-works/from-html-to-pixels.mdx"
-            },
-            {
-              "id": "events",
-              "slug": "events",
-              "title": "Events",
-              "summary": "Follow a click through the page as it bubbles, handle many elements with one handler, and avoid the bugs that come from stopping events or never removing handlers.",
-              "minutes": 15,
-              "file": "cs-for-working-devs/how-the-web-works/events.mdx"
-            },
-            {
-              "id": "async-and-the-event-loop",
-              "slug": "async-and-the-event-loop",
-              "title": "Async and the event loop",
-              "summary": "See why slow code freezes a page, how the event loop runs one task at a time, and how to use async and await to wait for several things at once.",
-              "minutes": 17,
-              "file": "cs-for-working-devs/how-the-web-works/async-and-the-event-loop.mdx"
-            }
-          ]
-        },
-        {
-          "slug": "front-end-frameworks",
-          "title": "How front-end frameworks work",
-          "description": "Learn the ideas React, Vue and Angular share, so you know what a framework does for you and can pick up any of them faster.",
-          "lessons": [
-            {
-              "id": "why-frameworks-exist",
-              "slug": "why-frameworks-exist",
-              "title": "Why frameworks exist",
-              "summary": "See how keeping a page in step with its data by hand goes wrong as an app grows, what a framework takes over, and when you can do without one.",
-              "minutes": 14,
-              "file": "cs-for-working-devs/front-end-frameworks/why-frameworks-exist.mdx"
-            },
-            {
-              "id": "ui-as-a-function-of-state",
-              "slug": "ui-as-a-function-of-state",
-              "title": "UI as a function of state",
-              "summary": "Describe what the page looks like instead of the steps to change it, keep side effects out of your views, and decide what belongs in the state.",
-              "minutes": 15,
-              "file": "cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state.mdx"
-            },
-            {
-              "id": "components-and-one-way-data-flow",
-              "slug": "components-and-one-way-data-flow",
-              "title": "Components and one-way data flow",
-              "summary": "Split a page into components, pass data down and changes up, choose which component owns the state, and see the same component in React, Vue and Angular.",
-              "minutes": 16,
-              "file": "cs-for-working-devs/front-end-frameworks/components-and-one-way-data-flow.mdx"
-            },
-            {
-              "id": "reactivity",
-              "slug": "reactivity",
-              "title": "Reactivity",
-              "summary": "See how frameworks know that something changed, by running components again or by tracking what they read, and why some changes never reach the page.",
-              "minutes": 16,
-              "file": "cs-for-working-devs/front-end-frameworks/reactivity.mdx"
-            },
-            {
-              "id": "diffing-and-list-keys",
-              "slug": "diffing-and-list-keys",
-              "title": "Diffing and list keys",
-              "summary": "See how frameworks compare the old page with the new one, why they match by position, and how the right key keeps ticks and typed text on the right row.",
-              "minutes": 15,
-              "file": "cs-for-working-devs/front-end-frameworks/diffing-and-list-keys.mdx"
-            }
-          ]
-        },
-        {
           "slug": "trees-and-graphs",
           "title": "Trees and graphs",
           "description": "See the shapes behind file systems, dependency graphs and database indexes, and how to search them.",
@@ -531,6 +445,92 @@
               "summary": "Find the merge base, see when git fast-forwards or does a three-way merge, and see why a rebase makes new commits that shouldn't be shared.",
               "minutes": 15,
               "file": "cs-for-working-devs/git-internals/merging-and-rebasing-under-the-hood.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "how-the-web-works",
+          "title": "How the web works",
+          "description": "Follow a page from the URL to the screen, and see how the browser responds to clicks and slow work without freezing.",
+          "lessons": [
+            {
+              "id": "what-happens-when-you-load-a-page",
+              "slug": "what-happens-when-you-load-a-page",
+              "title": "What happens when you load a page",
+              "summary": "Follow one page load through the URL, DNS, the connection, HTTP requests and responses, and caching, so you know where to look when a page is slow or broken.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page.mdx"
+            },
+            {
+              "id": "from-html-to-pixels",
+              "slug": "from-html-to-pixels",
+              "title": "From HTML to pixels",
+              "summary": "See how the browser turns HTML and CSS into a page through the DOM, styles, layout and paint, and why some scripts and style changes slow it down.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/how-the-web-works/from-html-to-pixels.mdx"
+            },
+            {
+              "id": "events",
+              "slug": "events",
+              "title": "Events",
+              "summary": "Follow a click through the page as it bubbles, handle many elements with one handler, and avoid the bugs that come from stopping events or never removing handlers.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/how-the-web-works/events.mdx"
+            },
+            {
+              "id": "async-and-the-event-loop",
+              "slug": "async-and-the-event-loop",
+              "title": "Async and the event loop",
+              "summary": "See why slow code freezes a page, how the event loop runs one task at a time, and how to use async and await to wait for several things at once.",
+              "minutes": 17,
+              "file": "cs-for-working-devs/how-the-web-works/async-and-the-event-loop.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "front-end-frameworks",
+          "title": "How front-end frameworks work",
+          "description": "Learn the ideas React, Vue and Angular share, so you know what a framework does for you and can pick up any of them faster.",
+          "lessons": [
+            {
+              "id": "why-frameworks-exist",
+              "slug": "why-frameworks-exist",
+              "title": "Why frameworks exist",
+              "summary": "See how keeping a page in step with its data by hand goes wrong as an app grows, what a framework takes over, and when you can do without one.",
+              "minutes": 14,
+              "file": "cs-for-working-devs/front-end-frameworks/why-frameworks-exist.mdx"
+            },
+            {
+              "id": "ui-as-a-function-of-state",
+              "slug": "ui-as-a-function-of-state",
+              "title": "UI as a function of state",
+              "summary": "Describe what the page looks like instead of the steps to change it, keep side effects out of your views, and decide what belongs in the state.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/front-end-frameworks/ui-as-a-function-of-state.mdx"
+            },
+            {
+              "id": "components-and-one-way-data-flow",
+              "slug": "components-and-one-way-data-flow",
+              "title": "Components and one-way data flow",
+              "summary": "Split a page into components, pass data down and changes up, choose which component owns the state, and see the same component in React, Vue and Angular.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/front-end-frameworks/components-and-one-way-data-flow.mdx"
+            },
+            {
+              "id": "reactivity",
+              "slug": "reactivity",
+              "title": "Reactivity",
+              "summary": "See how frameworks know that something changed, by running components again or by tracking what they read, and why some changes never reach the page.",
+              "minutes": 16,
+              "file": "cs-for-working-devs/front-end-frameworks/reactivity.mdx"
+            },
+            {
+              "id": "diffing-and-list-keys",
+              "slug": "diffing-and-list-keys",
+              "title": "Diffing and list keys",
+              "summary": "See how frameworks compare the old page with the new one, why they match by position, and how the right key keeps ticks and typed text on the right row.",
+              "minutes": 15,
+              "file": "cs-for-working-devs/front-end-frameworks/diffing-and-list-keys.mdx"
             }
           ]
         }

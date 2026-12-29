@@ -169,7 +169,7 @@ console.log(other());
 1
 ```
 
-`make_counter` has returned, but `count` keeps counting, because `increment` still uses it. A frame can't outlive its call, so the runtime keeps a captured variable on the heap instead, for as long as the function that uses it exists. (`create_state` in [Reactivity](/learn/cs-for-working-devs/front-end-frameworks/reactivity) worked the same way.) Each call to `make_counter` makes a fresh `count`, which is why `other` starts again from 1.
+`make_counter` has returned, but `count` keeps counting, because `increment` still uses it. A frame can't outlive its call, so the runtime keeps a captured variable on the heap instead, for as long as the function that uses it exists. Each call to `make_counter` makes a fresh `count`, which is why `other` starts again from 1.
 
 ## How Python and JavaScript decide
 

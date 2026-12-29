@@ -14,7 +14,7 @@ A tree is made of **nodes**, connected so that every node except one has exactly
 
 A node's **depth** is how many steps it is from the root. The tree's **height** is the depth of its deepest node, so this tree has height 2.
 
-That's a project folder, and folders are a natural tree: every file and folder is inside exactly one folder, except the top one. JSON is the same: each object or array is inside exactly one parent. So is the DOM, which you modeled and walked recursively in [From HTML to pixels](/learn/cs-for-working-devs/how-the-web-works/from-html-to-pixels).
+That's a project folder, and folders are a natural tree: every file and folder is inside exactly one folder, except the top one. JSON is the same: each object or array is inside exactly one parent. So is the DOM, the browser's model of a web page, where elements sit inside other elements.
 
 ## Binary search trees
 
@@ -23,7 +23,7 @@ A **binary tree** is one where each node has at most two children, called **left
 - Every value in a node's **left** subtree is smaller than the node's value.
 - Every value in its **right** subtree is larger.
 
-That rule turns the tree into something you can search like a sorted list. To find a value, start at the root and compare: if it's smaller than the node, go left; if it's larger, go right; if it's equal, you've found it. If you run out of tree, it isn't there. Inserting works the same way: walk down as if searching, and put the new node where the search fell off the tree.
+That rule turns the tree into something you can search like a sorted list. To find a value, start at the root and compare: if it's smaller than the node, go left; if it's larger, go right; if it's equal, you've found it. If you run out of tree, it isn't there. Inserting works the same way: walk down as if searching, and put the new node where the search fell off the tree. In the code, `insert` does that by calling itself on the left or right subtree, which is a smaller tree of the same kind, until it reaches an empty spot. It returns the subtree's root so the parent can link to it. A function that calls itself is **recursive**, and [Thinking recursively](/learn/cs-for-working-devs/recursion/thinking-recursively) covers how to write one.
 
 <CodeTabs>
 ```python

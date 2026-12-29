@@ -145,7 +145,7 @@ Guests: Ana, Ben, Mia
 Last to arrive: Mia
 ```
 
-Showing the page changed the data. `sort` reorders the list in place, and `names` is the same list that's in the state, not a copy. The fix is to sort a copy: `sorted(names)` in Python, or `names.toSorted()` or `[...names].sort()` in JavaScript.
+Showing the page changed the data. `sort` reorders the list in place, and `names` is the same list that's in the state, not a copy ([References, copies, and garbage collection](/learn/cs-for-working-devs/memory/references-copies-and-garbage-collection) explains why). The fix is to sort a copy: `sorted(names)` in Python, or `names.toSorted()` or `[...names].sort()` in JavaScript.
 
 React's Strict Mode helps you find side effects by calling your components (React's name for views) twice during development. If a view adds an item to a list in the state, you see the item twice. It won't catch everything, though: sorting a list twice looks the same as sorting it once, so the bug above would slip through.
 
