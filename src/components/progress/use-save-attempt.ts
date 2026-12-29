@@ -25,21 +25,25 @@ export function useSaveAttempt(failedMessage: string) {
     setSaveError(undefined);
   }
 
-  async function save(attempt: WithoutLesson<AttemptInput>) {
-    if (!lessonId) return;
+  /** Resolves to whether the attempt was saved. */
+  async function save(attempt: WithoutLesson<AttemptInput>): Promise<boolean> {
+    if (!lessonId) return false;
     clearSaveError();
     const current = latest.current;
+    let saved = false;
     let error: string | undefined;
     try {
       const result = await saveAsPageReader((readerId) =>
         submitAttempt({ ...attempt, lessonId }, readerId),
       );
-      if (result && !result.saved) error = result.error;
+      if (result?.saved) saved = true;
+      else error = result?.error;
     } catch {
       // Offline, or a deploy retired the server action this tab calls.
       error = failedMessage;
     }
     if (current === latest.current) setSaveError(error);
+    return saved;
   }
 
   return { save, saveError, clearSaveError };

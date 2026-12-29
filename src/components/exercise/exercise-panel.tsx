@@ -7,7 +7,9 @@ import {
   ConsolePanel,
   InputPrompt,
 } from "@/components/code-editor";
+import { useLessonId } from "@/components/lesson-id";
 import type { CodeLanguage } from "@/lib/content/code-languages";
+import { keepDraft, removeDraft } from "@/lib/exercise/drafts";
 import {
   useExercise,
   type ExerciseCode,
@@ -19,7 +21,9 @@ type ExercisePanelProps = {
   id: string;
   language: CodeLanguage;
   code: ExerciseCode;
-  /** The reader's latest saved code, shown unless they've started editing. */
+  /** Code they wrote signed out in this tab, shown unless they've started editing. */
+  draft?: string;
+  /** Their latest saved code, shown unless there's a draft or an edit. */
   saved?: string;
   /** Told whenever a Run or Check starts or ends. */
   onBusyChange?: (busy: boolean) => void;
@@ -33,33 +37,73 @@ export function ExercisePanel({
   id,
   language,
   code,
+  draft: storedDraft,
   saved,
   onBusyChange,
   onAllPassed,
   children,
 }: ExercisePanelProps) {
+  const lessonId = useLessonId();
+  const draftItem = lessonId && { lessonId, exerciseId: id, language };
+  // Whether the draft was saved to the account, or dropped for its code.
+  const [draftSettled, setDraftSettled] = useState(false);
   const { runner, status, outcome, saveError, run, check } = useExercise({
     id,
     language,
     code,
     onBusyChange,
     onAllPassed,
+    onSaved(source) {
+      if (draftItem) removeDraft(draftItem, source);
+      setDraftSettled(true);
+    },
   });
-  // What the editor starts from: the starter, or the reader's saved code.
-  const [initial, setInitial] = useState(saved ?? code.starter);
+  // What the editor starts from: the reader's code, or the starter.
+  const [initial, setInitial] = useState(storedDraft ?? saved ?? code.starter);
+  // Changed to rebuild the editor from `initial`, dropping its text.
+  const [editorKey, setEditorKey] = useState(0);
+  const latestEditor = useRef(editorKey);
   const draft = useRef(initial);
   // Whether the editor's text has changed since it mounted: an edit, a Reset,
   // or a restore, which the editor reports as a change too. Saved code
   // arrives again each time the reader navigates back to the page, so it
   // replaces the text at most once and never an edit. Comparing with the
   // starter wouldn't do: the reader may have Reset to it.
-  const touched = useRef(false);
+  const touched = useRef(storedDraft !== undefined);
 
   useEffect(() => {
-    if (saved === undefined || touched.current) return;
+    const restored = storedDraft ?? saved;
+    if (restored === undefined || touched.current) return;
+    // The editor may not have loaded yet, and then it won't report a change.
+    if (storedDraft !== undefined) touched.current = true;
+    draft.current = restored;
+    setInitial(restored);
+  }, [storedDraft, saved]);
+
+  function handleChange(text: string) {
+    // The editor showSaved replaced can still be applying the draft.
+    if (editorKey !== latestEditor.current) return;
+    draft.current = text;
+    touched.current = true;
+    if (draftItem) keepDraft(draftItem, text, code.starter);
+  }
+
+  // The draft is shown, as the only copy; the account keeps the saved code.
+  const hidesSaved =
+    !draftSettled &&
+    storedDraft !== undefined &&
+    saved !== undefined &&
+    storedDraft !== saved;
+
+  function showSaved(saved: string) {
+    if (draftItem) removeDraft(draftItem);
+    setDraftSettled(true);
+    touched.current = true;
     draft.current = saved;
     setInitial(saved);
-  }, [saved]);
+    latestEditor.current = editorKey + 1;
+    setEditorKey(latestEditor.current);
+  }
 
   const busy = status !== "idle";
 
@@ -73,15 +117,13 @@ export function ExercisePanel({
   return (
     <>
       <CodeEditor
+        key={editorKey}
         language={language}
         initialCode={initial}
         resetCode={code.starter}
         running={busy}
         onRun={(text) => void run(text)}
-        onChange={(text) => {
-          draft.current = text;
-          touched.current = true;
-        }}
+        onChange={handleChange}
         actions={
           <>
             <Button onClick={() => void check(draft.current)} disabled={busy}>
@@ -95,6 +137,21 @@ export function ExercisePanel({
           </>
         }
       />
+      {hidesSaved && (
+        <div className="not-prose my-2 text-sm text-muted">
+          <p>
+            This is what you wrote before logging in. Your account has different
+            code saved, which your next Check will replace.
+          </p>
+          <Button
+            variant="quiet"
+            disabled={busy}
+            onClick={() => showSaved(saved)}
+          >
+            Use saved code instead
+          </Button>
+        </div>
+      )}
       {children}
       {runner.status !== "idle" && (
         <ConsolePanel lines={runner.lines} onClear={runner.clear}>

@@ -60,6 +60,8 @@ type UseExerciseOptions = {
   onBusyChange?: (busy: boolean) => void;
   /** Called, besides the window event, when every test passes. */
   onAllPassed?: (detail: ExercisePassedDetail) => void;
+  /** Called with the code of each Check saved to the reader's account. */
+  onSaved?: (source: string) => void;
 };
 
 /**
@@ -72,6 +74,7 @@ export function useExercise({
   code,
   onBusyChange,
   onAllPassed,
+  onSaved,
 }: UseExerciseOptions) {
   // Shared with every runnable block on the page, so Python loads once.
   const runner = useCodeRun(language);
@@ -91,8 +94,8 @@ export function useExercise({
     onBusyChange?.(next !== "idle");
   }
 
-  const saveCheck = (source: string, passed: boolean) =>
-    save({
+  async function saveCheck(source: string, passed: boolean) {
+    const saved = await save({
       kind: "exercise",
       itemId: id,
       contentHash: code.testsHash,
@@ -100,6 +103,8 @@ export function useExercise({
       code: source,
       passed,
     });
+    if (saved) onSaved?.(source);
+  }
 
   async function start(next: ExerciseStatus, work: () => Promise<unknown>) {
     if (statusRef.current !== "idle") return;

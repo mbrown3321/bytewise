@@ -1,3 +1,6 @@
+"use client";
+
+import { clearDrafts } from "@/lib/exercise/drafts";
 import { navLinkClass } from "@/lib/site";
 
 /**
@@ -6,7 +9,7 @@ import { navLinkClass } from "@/lib/site";
  */
 export function LogOutButton() {
   return (
-    <form action="/auth/logout" method="post">
+    <form action="/auth/logout" method="post" onSubmit={clearDrafts}>
       <button type="submit" className={navLinkClass}>
         Log out
       </button>

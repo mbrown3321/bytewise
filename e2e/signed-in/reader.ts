@@ -68,3 +68,8 @@ export async function logIn(page: Page, { email, password }: Reader) {
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 }
+
+export async function logOut(page: Page) {
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+}

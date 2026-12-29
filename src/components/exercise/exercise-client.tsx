@@ -12,6 +12,7 @@ import {
   type CodeLanguage,
 } from "@/lib/content/code-languages";
 import { fetchLatestCode } from "@/lib/exercise/client";
+import { loadDrafts } from "@/lib/exercise/drafts";
 import { ExercisePanel } from "./exercise-panel";
 import { useLessonId } from "@/components/lesson-id";
 import type { ExerciseCode, ExercisePassedDetail } from "./use-exercise";
@@ -26,27 +27,36 @@ type ExerciseClientProps = {
   onAllPassed?: (detail: ExercisePassedDetail) => void;
 };
 
+type CodeByLanguage = Partial<Record<CodeLanguage, string>>;
+
 /**
- * A signed-in reader's latest saved code per language, fetched again when
- * they navigate back to the page.
+ * The reader's code per language: drafts from this tab, and a signed-in
+ * reader's latest saved code. Loaded again when they navigate back to the page.
  */
-function useSavedCode(id: string) {
+function useReaderCode(id: string) {
   const lessonId = useLessonId();
-  const [saved, setSaved] = useState<Partial<Record<CodeLanguage, string>>>({});
+  const [drafts, setDrafts] = useState<CodeByLanguage>({});
+  const [saved, setSaved] = useState<CodeByLanguage>({});
   useEffect(() => {
     if (!lessonId) return;
     let current = true;
-    fetchLatestCode(lessonId, id).then(
-      (latest) => {
-        if (current) setSaved(latest);
-      },
-      (error: unknown) => console.error("Couldn't load saved code:", error),
+    async function load(lessonId: string) {
+      // Drafts are quick to read. Showing them first keeps the reader from
+      // typing over one while the saved code loads.
+      const drafts = await loadDrafts(lessonId, id);
+      if (!current) return;
+      setDrafts(drafts);
+      const latest = await fetchLatestCode(lessonId, id);
+      if (current) setSaved(latest);
+    }
+    load(lessonId).catch((error: unknown) =>
+      console.error("Couldn't load saved code:", error),
     );
     return () => {
       current = false;
     };
   }, [lessonId, id]);
-  return saved;
+  return { drafts, saved };
 }
 
 /**
@@ -61,7 +71,7 @@ export function ExerciseClient({
   onAllPassed,
 }: ExerciseClientProps) {
   const language = useCodeLanguage();
-  const saved = useSavedCode(id);
+  const { drafts, saved } = useReaderCode(id);
   // Languages with a Run or Check under way. A panel keeps running while
   // hidden, so only the shown one's disables the picker.
   const [busy, setBusy] = useState<Partial<Record<CodeLanguage, boolean>>>({});
@@ -128,6 +138,7 @@ export function ExerciseClient({
             id={id}
             language={lang}
             code={code[lang]}
+            draft={drafts[lang]}
             saved={saved[lang]}
             onBusyChange={(isBusy) =>
               setBusy((previous) => ({ ...previous, [lang]: isBusy }))

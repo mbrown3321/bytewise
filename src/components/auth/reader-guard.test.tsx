@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDrafts } from "@/lib/exercise/drafts";
 import { resetReader } from "@/lib/profile/reader";
 import { ReaderGuard } from "./reader-guard";
 
@@ -18,6 +19,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 const reload = vi.fn();
 beforeEach(() => {
   resetReader();
+  sessionStorage.clear();
   pathname = "/learn/a";
   vi.stubGlobal("location", { reload });
 });
@@ -127,6 +129,21 @@ describe("ReaderGuard", () => {
       expect(reload).toHaveBeenCalledTimes(reloads);
     },
   );
+
+  it("gives signed-out drafts to whoever logs in, and nobody else", async () => {
+    sessionStorage.setItem("bytewise:draft:l/ex/python", "x = 1");
+    const { rerender } = await load(undefined, "b");
+    pathname = "/dashboard";
+    rerender(<ReaderGuard />);
+    await act(async () => {});
+    await expect(loadDrafts("l", "ex")).resolves.toEqual({ python: "x = 1" });
+    // Logged out in another tab.
+    sessionUserId = undefined;
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(sessionStorage).toHaveLength(0);
+  });
 
   it("ignores a normal page show", async () => {
     await load("a", "b");

@@ -1,3 +1,4 @@
+import { clearDrafts } from "@/lib/exercise/drafts";
 import { getSessionUserId } from "./client";
 
 // Who this page belongs to: who was signed in when it loaded or, if nobody
@@ -40,7 +41,9 @@ export async function checkReader(reloadIfSignedOut = false): Promise<void> {
   // Offline with an expired session: keep the page, and any draft on it.
   const id = await getSessionUserId().catch(() => reader);
   if (id !== reader && (id !== undefined || reloadIfSignedOut)) {
-    // A new document drops everything the last reader left on the page.
+    // A new document drops everything the last reader left on the page. Signed
+    // out, any drafts in this tab are from someone who came after them.
+    if (id !== undefined) clearDrafts();
     location.reload();
   }
 }

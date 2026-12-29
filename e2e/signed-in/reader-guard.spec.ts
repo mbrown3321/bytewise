@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { lesson, openLesson, question } from "../lesson";
-import { expect, logIn, test } from "./reader";
+import { expect, logIn, logOut, test } from "./reader";
 
 /** Comes back to a page. Playwright's pages never lose focus on their own. */
 const focus = (page: Page) =>
@@ -13,8 +13,7 @@ const profile = (page: Page) =>
 async function logOutElsewhere(page: Page) {
   const other = await page.context().newPage();
   await other.goto("/");
-  await other.getByRole("button", { name: "Log out" }).click();
-  await expect(other.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await logOut(other);
   return other;
 }
 

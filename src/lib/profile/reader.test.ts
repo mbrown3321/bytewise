@@ -6,6 +6,9 @@ import {
   saveAsPageReader,
 } from "./reader";
 
+const clearDrafts = vi.fn();
+vi.mock("@/lib/exercise/drafts", () => ({ clearDrafts: () => clearDrafts() }));
+
 // The signed-in reader's id; undefined when signed out, an Error when the
 // session can't be checked (offline).
 let sessionUserId: string | Error | undefined;
@@ -143,6 +146,15 @@ describe("recordReader", () => {
 });
 
 describe("checkReader", () => {
+  it("deletes the last reader's drafts when it reloads for another", async () => {
+    sessionUserId = "a";
+    await checkReader();
+    expect(clearDrafts).not.toHaveBeenCalled();
+    sessionUserId = "b";
+    await checkReader();
+    expect(clearDrafts).toHaveBeenCalledTimes(1);
+  });
+
   it("records the reader again after a failed first lookup", async () => {
     sessionUserId = new Error("offline");
     await checkReader();
@@ -169,5 +181,6 @@ describe("checkReader", () => {
     expect(reload).not.toHaveBeenCalled();
     await checkReader(true);
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(clearDrafts).not.toHaveBeenCalled();
   });
 });

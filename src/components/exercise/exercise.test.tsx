@@ -7,10 +7,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { setCodeLanguage } from "@/components/code-tabs/code-language";
+import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSharedRunners } from "@/components/code-editor/use-code-run";
 import { RESULT_MARKER } from "@/lib/exercise/harness";
+import { resetDrafts } from "@/lib/exercise/drafts";
 import { resetReader } from "@/lib/profile/reader";
 import { ReaderGuard } from "@/components/auth/reader-guard";
 import type { RunOptions, RunResult, Runner } from "@/lib/runner/types";
@@ -52,6 +54,8 @@ vi.mock("@/lib/exercise/client", () => ({
 beforeEach(() => {
   session.userId = undefined;
   resetReader();
+  resetDrafts();
+  sessionStorage.clear();
   localStorage.clear();
   window.matchMedia = vi.fn(() => ({
     matches: false,
@@ -120,6 +124,16 @@ async function setup(
 const click = (name: string | RegExp) =>
   act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
+/** Replaces the editor's text. */
+function type(box: HTMLElement, text: string) {
+  const view = EditorView.findFromDOM(box)!;
+  act(() =>
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+    }),
+  );
+}
+
 describe("ExerciseClient", () => {
   it("shows the prompt and the starter in the reader's language", async () => {
     await setup(() => ({ status: "ok" }));
@@ -186,12 +200,7 @@ describe("ExerciseClient", () => {
         );
         await click("Reset");
       } else {
-        const view = EditorView.findFromDOM(await box())!;
-        act(() =>
-          view.dispatch({
-            changes: { from: 0, to: view.state.doc.length, insert: "x = 1" },
-          }),
-        );
+        type(await box(), "x = 1");
         if (text !== "x = 1") await click("Reset");
       }
       await act(async () => rerender(page("hidden")));
@@ -513,12 +522,7 @@ describe("ExerciseClient attempts", () => {
       new Promise((resolve) => (restore = resolve)),
     );
     const python = await setupInLesson(passing);
-    const view = EditorView.findFromDOM(python)!;
-    act(() =>
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: "mine = 1" },
-      }),
-    );
+    type(python, "mine = 1");
     await act(async () =>
       restore({ python: "saved py", javascript: "saved js" }),
     );
@@ -530,6 +534,139 @@ describe("ExerciseClient attempts", () => {
     expect(
       await screen.findByRole("textbox", { name: "JavaScript code" }),
     ).toHaveTextContent("saved js");
+  });
+
+  describe("drafts", () => {
+    const KEY = "bytewise:draft:l/ex/python";
+    const stored = () => sessionStorage.getItem(KEY);
+    const notice = () => screen.queryByText(/before logging in/);
+
+    it("keeps a signed-out reader's code as they type, until a Reset", async () => {
+      const box = await setupInLesson(passing);
+      type(box, "mine = 1");
+      expect(stored()).toBe("mine = 1");
+      await click("Check");
+      expect(stored()).toBe("mine = 1");
+      await click("Reset");
+      expect(stored()).toBeNull();
+    });
+
+    it("restores each language's draft", async () => {
+      sessionStorage.setItem(KEY, "mine = 1");
+      sessionStorage.setItem("bytewise:draft:l/ex/javascript", "mine()");
+      const box = await setupInLesson(passing);
+      await waitFor(() => expect(box).toHaveTextContent("mine = 1"));
+      await click("Run");
+      expect(run.mock.calls.at(-1)?.[0]).toBe("mine = 1");
+      await click("JavaScript");
+      expect(
+        await screen.findByRole("textbox", { name: "JavaScript code" }),
+      ).toHaveTextContent("mine()");
+      expect(notice()).not.toBeInTheDocument();
+    });
+
+    it("doesn't keep a signed-in reader's edits or restored code", async () => {
+      session.userId = "a";
+      fetchLatestCode.mockResolvedValueOnce({ python: "saved py" });
+      const box = await setupInLesson(passing);
+      await waitFor(() => expect(box).toHaveTextContent("saved py"));
+      expect(stored()).toBeNull();
+      type(box, "mine = 1");
+      expect(stored()).toBeNull();
+    });
+
+    it("shows a draft over saved code after logging in, until a Check saves it", async () => {
+      session.userId = "a";
+      sessionStorage.setItem(KEY, "mine = 1");
+      fetchLatestCode.mockResolvedValueOnce({ python: "saved py" });
+      const box = await setupInLesson(passing);
+      await waitFor(() => expect(notice()).toBeInTheDocument());
+      await waitFor(() => expect(box).toHaveTextContent("mine = 1"));
+      type(box, "mine = 2");
+      expect(stored()).toBe("mine = 2");
+
+      submitAttempt.mockResolvedValueOnce({ saved: false, error: "Wait." });
+      await click("Check");
+      expect(await screen.findByText("Wait.")).toBeInTheDocument();
+      expect(stored()).toBe("mine = 2");
+      expect(notice()).toBeInTheDocument();
+
+      await click("Check");
+      await waitFor(() => expect(stored()).toBeNull());
+      expect(notice()).not.toBeInTheDocument();
+      expect(submitAttempt).toHaveBeenLastCalledWith(
+        expect.objectContaining({ code: "mine = 2" }),
+        "a",
+      );
+    });
+
+    it.each(["saved py", CODE.python.starter])(
+      "switches from the draft to saved code (%s)",
+      async (saved) => {
+        session.userId = "a";
+        sessionStorage.setItem(KEY, "mine = 1");
+        fetchLatestCode.mockResolvedValueOnce({ python: saved });
+        await setupInLesson(passing);
+        await waitFor(() => expect(notice()).toBeInTheDocument());
+        await click("Use saved code instead");
+        expect(
+          await screen.findByRole("textbox", { name: "Python code" }),
+        ).toHaveTextContent(saved);
+        expect(stored()).toBeNull();
+        expect(notice()).not.toBeInTheDocument();
+        await click("Check");
+        await waitFor(() =>
+          expect(submitAttempt).toHaveBeenCalledWith(
+            expect.objectContaining({ code: saved }),
+            "a",
+          ),
+        );
+      },
+    );
+
+    it("keeps the draft through an undo and redo after logging in", async () => {
+      session.userId = "a";
+      sessionStorage.setItem(KEY, "mine = 1");
+      const box = await setupInLesson(passing);
+      await waitFor(() => expect(box).toHaveTextContent("mine = 1"));
+      const view = EditorView.findFromDOM(box)!;
+      act(() => void undo(view));
+      expect(box).toHaveTextContent(CODE.python.starter);
+      act(() => void redo(view));
+      expect(box).toHaveTextContent("mine = 1");
+      expect(stored()).toBe("mine = 1");
+    });
+
+    it("can't switch to saved code during a Check", async () => {
+      session.userId = "a";
+      sessionStorage.setItem(KEY, "mine = 1");
+      fetchLatestCode.mockResolvedValueOnce({ python: "saved py" });
+      let finish = () => {};
+      await setupInLesson(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ status: "ok" });
+          }),
+      );
+      const useSaved = await screen.findByRole("button", {
+        name: "Use saved code instead",
+      });
+      expect(useSaved).toBeEnabled();
+      await click("Check");
+      expect(useSaved).toBeDisabled();
+      await act(async () => finish());
+    });
+
+    it("shows the draft when the saved code can't be loaded", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      session.userId = "a";
+      sessionStorage.setItem(KEY, "mine = 1");
+      fetchLatestCode.mockRejectedValueOnce(new Error("offline"));
+      const box = await setupInLesson(passing);
+      await waitFor(() => expect(box).toHaveTextContent("mine = 1"));
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
   });
 
   describe("when another reader signs in", () => {
