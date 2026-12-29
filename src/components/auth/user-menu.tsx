@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BadgeToast } from "@/components/badge-toast";
+import { RecordReader } from "@/components/profile/reader-field";
 import { TimezoneSync } from "@/components/profile/timezone-sync";
 import { XpCounter } from "@/components/xp-counter";
 import {
@@ -31,6 +32,7 @@ export async function UserMenu() {
 
   return (
     <div className="flex items-center gap-3">
+      <RecordReader readerId={data.claims.sub} />
       {streak ? (
         <span title={`${streak}-day streak`} className="whitespace-nowrap">
           <span aria-hidden>🔥 {streak}</span>

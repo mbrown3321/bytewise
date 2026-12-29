@@ -61,8 +61,13 @@ export const test = base.extend<Fixtures>({
 export { expect };
 
 /** Logs in through the login page. */
-export async function logIn(page: Page, { email, password }: Reader) {
+export async function logIn(page: Page, reader: Reader) {
   await page.goto("/login");
+  await fillLogIn(page, reader);
+}
+
+/** Logs in from the login page that's already open. */
+export async function fillLogIn(page: Page, { email, password }: Reader) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();

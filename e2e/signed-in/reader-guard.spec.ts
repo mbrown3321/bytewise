@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { lesson, openLesson, question } from "../lesson";
-import { expect, logIn, logOut, test } from "./reader";
+import { expect, fillLogIn, logIn, logOut, test } from "./reader";
 
 /** Comes back to a page. Playwright's pages never lose focus on their own. */
 const focus = (page: Page) =>
@@ -135,4 +135,32 @@ test("a page reloads when someone else has logged in from another tab", async ({
   await expect(profile(page)).toHaveText(secondName);
   await expect(editor).toBeVisible();
   await expect(editor).not.toContainText(draft);
+});
+
+test("Back after Log out doesn't show the last reader's page", async ({
+  page,
+  reader,
+}) => {
+  // The document loads signed out, then its reader logs in from a page with
+  // no form of theirs, so only the header knows who they are. Following links
+  // keeps the same document; page.goto would load one that's signed in.
+  await logOut(page);
+  await openLesson(page);
+  const header = page.getByRole("banner");
+  await header.getByRole("link", { name: "Git recipes" }).click();
+  await expect(page).toHaveURL("/git");
+  await header.getByRole("link", { name: "Sign in" }).click();
+  await fillLogIn(page, reader);
+
+  await logOutElsewhere(page);
+  await expect(profile(page)).toBeVisible();
+  // Playwright turns off the browser's back/forward cache, so stand in for
+  // it: the page comes back as it was, with nobody signed in.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(profile(page)).toBeHidden();
 });
