@@ -19,6 +19,7 @@
     "looping-over-lists",
     "dictionaries",
     "choosing-a-collection",
+    "nested-data",
     "reading-tracebacks",
     "debugging-with-print",
     "checking-with-assert",

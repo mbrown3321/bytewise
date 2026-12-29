@@ -194,6 +194,21 @@
           ]
         },
         {
+          "slug": "working-with-data",
+          "title": "Working with data",
+          "description": "Combine lists and dictionaries to describe real things, and share data with other programs as JSON.",
+          "lessons": [
+            {
+              "id": "nested-data",
+              "slug": "nested-data",
+              "title": "Nested data",
+              "summary": "Put lists and dictionaries inside each other, read and change the values inside, handle gaps, and turn data into JSON and back.",
+              "minutes": 18,
+              "file": "foundations/working-with-data/nested-data.mdx"
+            }
+          ]
+        },
+        {
           "slug": "debugging",
           "title": "Debugging",
           "description": "Read error messages, track down bugs, and check that your code does what you expect.",

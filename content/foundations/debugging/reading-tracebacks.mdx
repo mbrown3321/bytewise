@@ -230,7 +230,7 @@ Here they are side by side, with the index and key errors from the collections l
 | `IndentationError` | (none) | A block's lines aren't indented correctly |
 | `AttributeError` | `TypeError` | A misspelled method name |
 | `NameError` | `ReferenceError` | A misspelled name, or one used outside where it exists |
-| `TypeError` | `TypeError` | The wrong type of value, or calling something that isn't a function |
+| `TypeError` | `TypeError` | The wrong type of value, calling something that isn't a function, or (in JavaScript) looking something up in `undefined` |
 | `ValueError` | (gives `NaN`) | A value that can't be converted, like `"ten"` to a number |
 | `IndexError` | (gives `undefined`) | A list index past the end |
 | `KeyError` | (gives `undefined`) | A missing dictionary key |

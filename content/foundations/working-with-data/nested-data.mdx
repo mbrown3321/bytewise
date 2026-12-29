@@ -1,0 +1,544 @@
+Real things rarely fit in one list or one dictionary. A student has a name and several scores. A shop has many orders, and each order has several items. In this lesson you'll put collections inside other collections to describe things like these, then find your way around the result.
+
+## A list of dictionaries
+
+Each value in a list can be a dictionary. That's how programs usually store many things of the same kind: one dictionary for each thing, all in one list. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+students = [
+    {"name": "Ada", "year": 2},
+    {"name": "Alan", "year": 1},
+]
+print(len(students))
+print(students[0])
+print(students[0]["name"])
+```
+```text python
+2
+{'name': 'Ada', 'year': 2}
+Ada
+```
+```js
+let students = [
+  { name: "Ada", year: 2 },
+  { name: "Alan", year: 1 },
+];
+console.log(students.length);
+console.log(students[0]);
+console.log(students[0]["name"]);
+```
+```text js
+2
+{ name: "Ada", year: 2 }
+Ada
+```
+</CodeTabs>
+
+Inside brackets, you can start a new line after any comma, so each student gets a line of their own. The comma after the last one is optional.
+
+A dictionary that describes one thing, like a student here, is often called a **record**. Data with collections inside collections is called **nested** data.
+
+Read `students[0]["name"]` from left to right, one step at a time:
+
+1. `students` is the whole list.
+2. `students[0]` is the first item in it: Ada's dictionary.
+3. `students[0]["name"]` is the value under `"name"` in that dictionary: `"Ada"`.
+
+Each pair of square brackets goes one level deeper. Use an index when you're looking in a list, and a key when you're looking in a dictionary. If you lose track, store a step in a variable, like `first = students[0]`, or print it to see what you've got.
+
+## Lists inside dictionaries
+
+It works the other way round too: a value in a dictionary can be a list, or another dictionary. This record has both:
+
+<CodeTabs>
+```python
+student = {
+    "name": "Ada",
+    "scores": [90, 85, 97],
+    "address": {"city": "Leeds"},
+}
+print(student["scores"][1])
+print(len(student["scores"]))
+print(student["address"]["city"])
+```
+```js
+let student = {
+  name: "Ada",
+  scores: [90, 85, 97],
+  address: { city: "Leeds" },
+};
+console.log(student["scores"][1]);
+console.log(student["scores"].length);
+console.log(student["address"]["city"]);
+```
+</CodeTabs>
+
+```text
+85
+3
+Leeds
+```
+
+`student["scores"]` is an ordinary list, so everything you know about lists works on it: indexes, counting its items, looping over it. In the same way, `student["address"]` is an ordinary dictionary.
+
+## Changing nested values
+
+To change something inside, take the same steps to reach it, then assign to it or add to it:
+
+<CodeTabs>
+```python
+student = {
+    "name": "Ada",
+    "scores": [90, 85],
+    "address": {"city": "Leeds"},
+}
+student["address"]["city"] = "York"
+student["scores"][0] = 92
+student["scores"].append(97)
+print(student["address"])
+print(student["scores"])
+```
+```text python
+{'city': 'York'}
+[92, 85, 97]
+```
+```js
+let student = {
+  name: "Ada",
+  scores: [90, 85],
+  address: { city: "Leeds" },
+};
+student["address"]["city"] = "York";
+student["scores"][0] = 92;
+student["scores"].push(97);
+console.log(student["address"]);
+console.log(student["scores"]);
+```
+```text js
+{ city: "York" }
+[92, 85, 97]
+```
+</CodeTabs>
+
+Only the last step changes anything. The steps before it just find the list or dictionary to change.
+
+## Looping over records
+
+Looping over a list of dictionaries gives you one record at a time. If a record has a list inside, a second loop inside the first can go through that:
+
+<CodeTabs>
+```python
+students = [
+    {"name": "Ada", "scores": [90, 85, 98]},
+    {"name": "Alan", "scores": [70, 95]},
+]
+for student in students:
+    total = 0
+    for score in student["scores"]:
+        total += score
+    print(f"{student['name']}: {total}")
+```
+```js
+let students = [
+  { name: "Ada", scores: [90, 85, 98] },
+  { name: "Alan", scores: [70, 95] },
+];
+for (const student of students) {
+  let total = 0;
+  for (const score of student["scores"]) {
+    total += score;
+  }
+  console.log(`${student["name"]}: ${total}`);
+}
+```
+</CodeTabs>
+
+```text
+Ada: 273
+Alan: 165
+```
+
+The outer loop runs once for each student, and the inner loop runs once for each of that student's scores. `total` is set to 0 inside the outer loop, so each student's total starts again from 0.
+
+In the Python code, the key is in single quotes, `student['name']`, because the f-string around it uses double quotes. Older versions of Python need the two to be different.
+
+You can change records as you loop. The loop variable is the record that's in the list, not a copy of it, so changing something inside the record changes it in the list too:
+
+<CodeTabs>
+```python
+students = [
+    {"name": "Ada", "year": 2},
+    {"name": "Alan", "year": 1},
+]
+for student in students:
+    student["year"] += 1
+print(students)
+```
+```text python
+[{'name': 'Ada', 'year': 3}, {'name': 'Alan', 'year': 2}]
+```
+```js
+let students = [
+  { name: "Ada", year: 2 },
+  { name: "Alan", year: 1 },
+];
+for (const student of students) {
+  student["year"] += 1;
+}
+console.log(students);
+```
+```text js
+[{ name: "Ada", year: 3 }, { name: "Alan", year: 2 }]
+```
+</CodeTabs>
+
+Giving the loop variable itself a new value is different: that never changes the list. To change a list of numbers, assign to its indexes, or build a new list.
+
+## Grouping into a dictionary of lists
+
+A list of records is good for going through everything. To look up a whole group at once, like everyone in Leeds, a dictionary of lists fits better: each key is a city, and its value is the list of names of the students there. You can build one from the other:
+
+<CodeTabs>
+```python
+students = [
+    {"name": "Ada", "city": "Leeds"},
+    {"name": "Alan", "city": "York"},
+    {"name": "Grace", "city": "Leeds"},
+]
+by_city = {}
+for student in students:
+    city = student["city"]
+    if city not in by_city:
+        by_city[city] = []
+    by_city[city].append(student["name"])
+print(by_city)
+print(by_city["Leeds"])
+```
+```text python
+{'Leeds': ['Ada', 'Grace'], 'York': ['Alan']}
+['Ada', 'Grace']
+```
+```js
+let students = [
+  { name: "Ada", city: "Leeds" },
+  { name: "Alan", city: "York" },
+  { name: "Grace", city: "Leeds" },
+];
+let byCity = {};
+for (const student of students) {
+  let city = student["city"];
+  if (!Object.hasOwn(byCity, city)) {
+    byCity[city] = [];
+  }
+  byCity[city].push(student["name"]);
+}
+console.log(byCity);
+console.log(byCity["Leeds"]);
+```
+```text js
+{ Leeds: ["Ada", "Grace"], York: ["Alan"] }
+["Ada", "Grace"]
+```
+</CodeTabs>
+
+This is like counting with a dictionary, but each key starts with an empty list instead of 0. The first time a city comes up, it gets its empty list. After that, every name is added to the list that's already there.
+
+## When something's missing
+
+Records in real data often have gaps. Here Alan has no address, so the first step finds nothing, and the second step has nothing to look in:
+
+<CodeTabs>
+```python
+student = {"name": "Alan"}
+print(student["address"]["city"])
+```
+```text python
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 2, in <module>
+    print(student["address"]["city"])
+          ~~~~~~~^^^^^^^^^^^
+KeyError: 'address'
+```
+```js
+let student = { name: "Alan" };
+console.log(student["address"]["city"]);
+```
+```text js
+/home/you/hello.js:2
+console.log(student["address"]["city"]);
+                              ^
+
+TypeError: Cannot read properties of undefined (reading 'city')
+    at Object.<anonymous> (/home/you/hello.js:2:31)
+```
+</CodeTabs>
+
+This time both languages stop. In JavaScript, `student["address"]` gives `undefined` without complaint, but looking up a key in `undefined` is an error. The message names the key you were looking for, `city`, but the missing one is the step before it.
+
+To give a default instead, handle each step that might be missing:
+
+<CodeTabs>
+```python
+students = [
+    {"name": "Ada", "address": {"city": "Leeds"}},
+    {"name": "Alan"},
+]
+for student in students:
+    city = student.get("address", {}).get("city", "unknown")
+    print(f"{student['name']}: {city}")
+```
+```js
+let students = [
+  { name: "Ada", address: { city: "Leeds" } },
+  { name: "Alan" },
+];
+for (const student of students) {
+  let city = student["address"]?.["city"] ?? "unknown";
+  console.log(`${student["name"]}: ${city}`);
+}
+```
+</CodeTabs>
+
+```text
+Ada: Leeds
+Alan: unknown
+```
+
+- **Python**: the first `get` gives an empty dictionary if there's no address. The second `get` then looks in that, finds no city, and gives `"unknown"`.
+- **JavaScript**: `?.` before the square brackets means "only look if there's something to look in". If the address is `undefined`, the whole lookup gives `undefined`, and `??` turns that into `"unknown"`.
+
+Only do this for values that are allowed to be missing. If every student should have a name, let `student["name"]` show you when one doesn't.
+
+## The same shapes in JSON
+
+Programs often need to save data in a file, or send it to another program. Text is the easiest thing to save and send, so they turn the data into text first. The most common way to write it is **JSON**, and it will look familiar:
+
+```json
+{
+  "name": "Ada",
+  "scores": [90, 85],
+  "graduated": false,
+  "email": null
+}
+```
+
+JSON has lists, dictionaries (which it calls **arrays** and **objects**), strings, numbers, `true`, `false`, and `null` for "no value". It's stricter than your code: keys and strings always need double quotes, and there's no comma after the last item.
+
+JSON is only text until you **parse** it, which means turning it into real lists and dictionaries. Then you can use it like any other nested data:
+
+<CodeTabs>
+```python
+import json
+
+text = '{"name": "Ada", "scores": [90, 85], "graduated": false}'
+student = json.loads(text)
+print(student["scores"][0])
+print(student)
+```
+```text python
+90
+{'name': 'Ada', 'scores': [90, 85], 'graduated': False}
+```
+```js
+let text = '{"name": "Ada", "scores": [90, 85], "graduated": false}';
+let student = JSON.parse(text);
+console.log(student["scores"][0]);
+console.log(student);
+```
+```text js
+90
+{ name: "Ada", scores: [90, 85], graduated: false }
+```
+</CodeTabs>
+
+The text is in single quotes, so that the double quotes inside are part of it.
+
+- **Python** keeps its JSON tools in a **module**, which in Python means a file of ready-made code. `import json` at the top of your program makes it available, and `json.loads(...)` parses a string (the "s" is for string). JSON's `true`, `false` and `null` become `True`, `False` and `None`.
+- **JavaScript** has `JSON.parse(...)` built in.
+
+Watch out for `null`. A key with the value `null` is there, so it isn't missing. In Python, `get` gives you its value, `None`, and not your default. JavaScript's `?.` and `??` treat `null` just like `undefined`, so there you do get the default.
+
+To go the other way, from data to JSON text, use `json.dumps(...)` in Python, or `JSON.stringify(...)` in JavaScript:
+
+<CodeTabs>
+```python
+import json
+
+student = {"name": "Alan", "scores": [70, 95], "graduated": True}
+text = json.dumps(student)
+print(text)
+print(text[0])
+```
+```text python
+{"name": "Alan", "scores": [70, 95], "graduated": true}
+{
+```
+```js
+let student = { name: "Alan", scores: [70, 95], graduated: true };
+let text = JSON.stringify(student);
+console.log(text);
+console.log(text[0]);
+```
+```text js
+{"name":"Alan","scores":[70,95],"graduated":true}
+{
+```
+</CodeTabs>
+
+The result is a string, so `text[0]` is its first character, `{`, and not part of the student. The two languages space it differently, but it's the same JSON, and either language can parse the other's.
+
+## Check your understanding
+
+<Quiz title="Nested data">
+  <Question id="read-the-steps">
+    `team` is a list of dictionaries, and each one has the keys `"name"` and `"skills"`, where `"skills"` holds a list. What does `team[1]["skills"][0]` give?
+    <Option>The second skill of the first person</Option>
+    <Option correct>The first skill of the second person</Option>
+    <Option>The whole list of skills of the second person</Option>
+    <Explanation>Read it from left to right: `team[1]` is the second person, `["skills"]` is their list of skills, and `[0]` is the first item in that list.</Explanation>
+  </Question>
+
+  <Question id="group-by-genre">
+    You have a list of books, each a dictionary with a title and a genre. You often need all the titles in one genre. Which shape makes that a single lookup?
+    <Option>A list of titles, sorted by genre</Option>
+    <Option>A dictionary with titles as keys and genres as values</Option>
+    <Option correct>A dictionary with genres as keys and lists of titles as values</Option>
+    <Explanation>Look things up by what you know. You know the genre, so that's the key, and its value holds everything in the group: a list of titles.</Explanation>
+  </Question>
+
+  <Question id="json-is-text">
+    A program receives the JSON `[{"name": "Ada"}]` and stores it in `text`, without parsing it. What is `text[0]`?
+    <Option>The dictionary for Ada</Option>
+    <Option>`"Ada"`</Option>
+    <Option correct>The character `[`</Option>
+    <Explanation>Until it's parsed, JSON is a string, so index 0 is its first character. Parse it first, and index 0 is the dictionary for Ada.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="shop-orders">
+
+A shop stores each order as a dictionary like this one:
+
+```json
+{
+  "customer": "Ada",
+  "address": { "street": "12 Mill Lane", "city": "Leeds" },
+  "items": [
+    { "name": "tea", "price": 3, "quantity": 2 },
+    { "name": "cake", "price": 5, "quantity": 1 }
+  ]
+}
+```
+
+Write three functions that work with orders:
+
+- `city_of(order)` in Python, or `cityOf(order)` in JavaScript, returns the city from the order's address. Some orders have no address, and some addresses have no city. For those, return `"unknown"`.
+- `add_to_order(order, name, price)` in Python, or `addToOrder(order, name, price)` in JavaScript, adds one of an item to the order. If the order already has an item with that name, add 1 to its quantity. Otherwise, add a new item to the end with a quantity of 1. It changes the order, and doesn't need to return anything.
+- `total_from_json(text)` in Python, or `totalFromJson(text)` in JavaScript, takes a **list** of orders as JSON text, and returns the total cost of everything in them. Each item costs its price times its quantity.
+
+```python starter
+import json
+
+def city_of(order):
+    pass
+
+def add_to_order(order, name, price):
+    pass
+
+def total_from_json(text):
+    pass
+```
+```python test city_of finds the city
+assert_equal(city_of({"customer": "Ada", "address": {"street": "12 Mill Lane", "city": "Leeds"}, "items": []}), "Leeds")
+assert_equal(city_of({"customer": "Alan", "address": {"city": "York"}, "items": []}), "York")
+```
+```python test city_of handles a missing address or city
+assert_equal(city_of({"customer": "Ada", "items": []}), "unknown")
+assert_equal(city_of({"customer": "Ada", "address": {"street": "12 Mill Lane"}, "items": []}), "unknown")
+```
+```python test add_to_order adds a new item to the end
+order = {"customer": "Ada", "items": [{"name": "tea", "price": 3, "quantity": 2}]}
+add_to_order(order, "cake", 5)
+assert_equal(order, {"customer": "Ada", "items": [{"name": "tea", "price": 3, "quantity": 2}, {"name": "cake", "price": 5, "quantity": 1}]})
+empty = {"customer": "Alan", "items": []}
+add_to_order(empty, "soup", 4)
+assert_equal(empty["items"], [{"name": "soup", "price": 4, "quantity": 1}])
+```
+```python test add_to_order adds 1 to an item that's already there
+order = {"customer": "Ada", "items": [{"name": "tea", "price": 3, "quantity": 2}, {"name": "cake", "price": 5, "quantity": 1}, {"name": "jam", "price": 4, "quantity": 6}]}
+add_to_order(order, "cake", 5)
+assert_equal(order["items"], [{"name": "tea", "price": 3, "quantity": 2}, {"name": "cake", "price": 5, "quantity": 2}, {"name": "jam", "price": 4, "quantity": 6}])
+add_to_order(order, "tea", 3)
+assert_equal(order["items"], [{"name": "tea", "price": 3, "quantity": 3}, {"name": "cake", "price": 5, "quantity": 2}, {"name": "jam", "price": 4, "quantity": 6}])
+```
+```python test total_from_json adds up every order
+assert_equal(total_from_json('[{"customer": "Ada", "items": [{"name": "tea", "price": 3, "quantity": 2}, {"name": "cake", "price": 5, "quantity": 1}]}, {"customer": "Alan", "items": [{"name": "soup", "price": 4, "quantity": 3}]}]'), 23)
+assert_equal(total_from_json('[{"customer": "Ada", "items": [{"name": "jam", "price": 4, "quantity": 5}]}]'), 20)
+```
+```python test total_from_json gives 0 when there's nothing to add
+assert_equal(total_from_json('[]'), 0)
+assert_equal(total_from_json('[{"customer": "Ada", "items": []}]'), 0)
+```
+```js starter
+function cityOf(order) {
+}
+
+function addToOrder(order, name, price) {
+}
+
+function totalFromJson(text) {
+}
+```
+```js test cityOf finds the city
+assertEqual(cityOf({ customer: "Ada", address: { street: "12 Mill Lane", city: "Leeds" }, items: [] }), "Leeds");
+assertEqual(cityOf({ customer: "Alan", address: { city: "York" }, items: [] }), "York");
+```
+```js test cityOf handles a missing address or city
+assertEqual(cityOf({ customer: "Ada", items: [] }), "unknown");
+assertEqual(cityOf({ customer: "Ada", address: { street: "12 Mill Lane" }, items: [] }), "unknown");
+```
+```js test addToOrder adds a new item to the end
+const order = { customer: "Ada", items: [{ name: "tea", price: 3, quantity: 2 }] };
+addToOrder(order, "cake", 5);
+assertEqual(order, { customer: "Ada", items: [{ name: "tea", price: 3, quantity: 2 }, { name: "cake", price: 5, quantity: 1 }] });
+const empty = { customer: "Alan", items: [] };
+addToOrder(empty, "soup", 4);
+assertEqual(empty["items"], [{ name: "soup", price: 4, quantity: 1 }]);
+```
+```js test addToOrder adds 1 to an item that's already there
+const order = { customer: "Ada", items: [{ name: "tea", price: 3, quantity: 2 }, { name: "cake", price: 5, quantity: 1 }, { name: "jam", price: 4, quantity: 6 }] };
+addToOrder(order, "cake", 5);
+assertEqual(order["items"], [{ name: "tea", price: 3, quantity: 2 }, { name: "cake", price: 5, quantity: 2 }, { name: "jam", price: 4, quantity: 6 }]);
+addToOrder(order, "tea", 3);
+assertEqual(order["items"], [{ name: "tea", price: 3, quantity: 3 }, { name: "cake", price: 5, quantity: 2 }, { name: "jam", price: 4, quantity: 6 }]);
+```
+```js test totalFromJson adds up every order
+assertEqual(totalFromJson('[{"customer": "Ada", "items": [{"name": "tea", "price": 3, "quantity": 2}, {"name": "cake", "price": 5, "quantity": 1}]}, {"customer": "Alan", "items": [{"name": "soup", "price": 4, "quantity": 3}]}]'), 23);
+assertEqual(totalFromJson('[{"customer": "Ada", "items": [{"name": "jam", "price": 4, "quantity": 5}]}]'), 20);
+```
+```js test totalFromJson gives 0 when there's nothing to add
+assertEqual(totalFromJson('[]'), 0);
+assertEqual(totalFromJson('[{"customer": "Ada", "items": []}]'), 0);
+```
+
+<Hint>`city_of` takes two steps, and either one can come up empty. Use the pattern from "When something's missing".</Hint>
+
+<Hint>In `add_to_order`, loop over the order's items. If one has the right name, change its quantity, then stop the function with `return`, which works on its own when there's no value to give back. If the loop finishes without returning, the item isn't there yet, so add it.</Hint>
+
+<Hint>For `total_from_json`, parse the text first. Then you need a loop over the orders, a loop inside it over each order's items, and one total that starts before both loops.</Hint>
+
+</Exercise>
+
+## Recap
+
+- Collections can hold other collections. A **list of dictionaries** stores many **records** of the same kind, and a **dictionary of lists** stores a group under each key.
+- Read a nested lookup from left to right, one step per pair of square brackets: `students[0]["name"]`. Use an index for a list, and a key for a dictionary.
+- To change a nested value, take the same steps to reach it, then assign or add to it.
+- Loop over a list of records one record at a time, with a second loop inside for any list the record holds.
+- When a step might be missing, give it a default: `get("address", {}).get("city", "unknown")` in Python, or `["address"]?.["city"] ?? "unknown"` in JavaScript.
+- **JSON** is nested data written as text. Parse it with `json.loads` or `JSON.parse`, and produce it with `json.dumps` or `JSON.stringify`.
+
+Next, you'll learn to read error messages and track down bugs.
