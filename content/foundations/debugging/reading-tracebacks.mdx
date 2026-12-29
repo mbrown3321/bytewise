@@ -66,7 +66,7 @@ ReferenceError: totl is not defined
 
 That's what you'd see running the file on your own computer, minus some extra lines Node adds about its own internals. The console on this site shows a version trimmed to your own code: Python's traceback names the file `main.py`, then repeats the error with its line number, and JavaScript shows just the error and its line, like `ReferenceError: totl is not defined (line 10)`. Read them all the same way.
 
-That's a lot of text for one typo, but each part answers a question. Python calls the whole message a **traceback**, and JavaScript calls the list of `at` lines a **stack trace**. Both show the trail of function calls that led to the error.
+That's a lot of text for one typo, but each part answers a question. Python calls the whole message a **traceback**, and JavaScript calls the list of `at` lines a **stack trace**. Both show the trail of function calls that led to the error: the path it took on its way up, as you saw in Handling errors.
 
 **What went wrong?** Find the line that starts with the error's name. In Python, that's the last line. In JavaScript, it's the line just before the `at` lines. It gives the kind of error, then a description: here, the name `totl` doesn't exist. Python even suggests what you meant.
 
@@ -200,7 +200,7 @@ TypeError: word.toUppercase is not a function
 
 ### Value errors
 
-A **value error** is Python's error for a value of the right type that still makes no sense, like turning `"ten"` into a number. JavaScript gives `NaN`, "not a number", instead:
+You've caught **value errors** already. A value error is Python's error for a value of the right type that still makes no sense, like turning `"ten"` into a number. JavaScript gives `NaN`, "not a number", instead:
 
 <CodeTabs>
 ```python
@@ -340,7 +340,7 @@ assertEqual(ageOf({ Ada: 36 }, "Ada"), 36);
 - An error message answers three questions: what went wrong (the error's name and description), where (the line that failed), and how the program got there (the frames).
 - In Python, read the last line first, then the `File` lines above it. In JavaScript, read the error line and the top `at` line first.
 - The line that fails isn't always where the bug is. If the line looks right, check where its values came from.
-- Syntax and indentation errors stop the program before it runs. Name, type, value, index and key errors happen while it runs.
+- Syntax and indentation errors in your code stop the program before it runs. Name, type, value, index and key errors happen while it runs.
 - JavaScript often carries on with `undefined` or `NaN` where Python stops with an error.
 
 In the next lesson, you'll track down bugs that don't cause any error at all.

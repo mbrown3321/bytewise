@@ -21,6 +21,7 @@
     "choosing-a-collection",
     "nested-data",
     "transforming-lists",
+    "handling-errors",
     "reading-tracebacks",
     "debugging-with-print",
     "checking-with-assert",

@@ -4,7 +4,7 @@ So far you've checked your code by running it and reading the output. That works
 
 Python has a statement for this, `assert`. It takes a condition and a message. If the condition is true, nothing happens. If it's false, the program stops with an error showing your message.
 
-JavaScript has no `assert` built in, but you can write a short function that does the same. `throw` stops the program with an error, like the ones you've seen in earlier lessons, and `new Error(message)` makes that error with your message:
+JavaScript has no `assert` built in, but you can write a short function that does the same. If the condition is false, it throws an error with your message, as you did in Handling errors:
 
 <CodeTabs>
 ```python

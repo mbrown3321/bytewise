@@ -1,0 +1,495 @@
+Some things are out of your program's control. People type words where you asked for a number, and data arrives with pieces missing. So far, problems like these have stopped your program, or quietly given you a wrong value. In this lesson you'll learn to catch errors and carry on, to raise errors of your own, and to know when an error is best left alone.
+
+## Trying something that might fail
+
+Say your program loads its settings from JSON text, and the text is damaged. Parsing it is an error in both languages, and normally the program would stop there. Instead, you can **try** the risky step, and say what to do if it fails. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+import json
+
+def load_settings(text):
+    try:
+        settings = json.loads(text)
+        print("Settings loaded")
+        return settings
+    except json.JSONDecodeError:
+        print("Can't read that, so using the defaults")
+        return {"theme": "light"}
+
+print(load_settings('{"theme": "dark"}')["theme"])
+print(load_settings('{"theme": "da')["theme"])
+```
+```js
+function loadSettings(text) {
+  try {
+    let settings = JSON.parse(text);
+    console.log("Settings loaded");
+    return settings;
+  } catch (error) {
+    console.log("Can't read that, so using the defaults");
+    return { theme: "light" };
+  }
+}
+
+console.log(loadSettings('{"theme": "dark"}')["theme"]);
+console.log(loadSettings('{"theme": "da')["theme"]);
+```
+</CodeTabs>
+
+```text
+Settings loaded
+dark
+Can't read that, so using the defaults
+light
+```
+
+The first call works, so only the `try` block runs. In the second call, the parsing fails. The program leaves the `try` block straight away, without printing "Settings loaded", and runs the second block instead. This is called **catching** the error. After that, the program carries on as normal.
+
+- **Python** uses `except`, followed by the kind of error to catch. Bad JSON gives a `json.JSONDecodeError`.
+- **JavaScript** uses `catch`, which catches any kind of error. The name in parentheses is a variable that holds the error, so you can look at it.
+
+You'll also see errors called **exceptions**, which is where `except` gets its name.
+
+## Asking again
+
+In the while loop lesson, you kept asking until someone picked a number above 0, but typing a word still stopped the Python program. Now you can deal with that too. Text that isn't a number is an error in Python, but gives `NaN` in JavaScript, so each language does it differently:
+
+<CodeTabs>
+```python
+while True:
+    try:
+        age = int(input("How old are you? "))
+        break
+    except ValueError:
+        print("Please type a whole number.")
+print(f"Next year you'll be {age + 1}.")
+```
+```js
+let age;
+while (true) {
+  let text = prompt("How old are you? ") ?? "";
+  age = Number(text);
+  if (text.trim() !== "" && Number.isInteger(age)) {
+    break;
+  }
+  console.log("Please type a whole number.");
+}
+console.log(`Next year you'll be ${age + 1}.`);
+```
+</CodeTabs>
+
+```text
+How old are you? twenty
+Please type a whole number.
+How old are you? 29
+Next year you'll be 30.
+```
+
+- **Python**: if `int` fails, it gives a value error, which `except ValueError` catches. The `break` is skipped, so the loop goes round and asks again.
+- **JavaScript**: `Number` never fails, so there's nothing to catch, and you check the result with an `if`. `Number.isInteger` is true only for whole numbers, so it turns down `NaN` as well as `4.5`. An empty answer would become `0`, so the code checks for that too. (In a web browser, clicking Cancel gives `null`, and `?? ""` treats that as an empty answer.)
+
+This difference matters whenever you handle errors: know whether a step stops with an error when it goes wrong, or quietly gives you a strange value.
+
+## Catching only what you expect
+
+It's tempting to catch everything, so that nothing can go wrong. But that hides your own mistakes. This function should count the scores in some JSON, and there are three:
+
+<CodeTabs>
+```python
+import json
+
+def count_scores(text):
+    try:
+        scores = json.loads(text)
+        return len(scoers)
+    except:
+        return 0
+
+print(count_scores("[72, 88, 91]"))
+```
+```js
+function countScores(text) {
+  try {
+    let scores = JSON.parse(text);
+    return scoers.length;
+  } catch (error) {
+    return 0;
+  }
+}
+
+console.log(countScores("[72, 88, 91]"));
+```
+</CodeTabs>
+
+```text
+0
+```
+
+The JSON is fine. The bug is a typo, `scoers`, which would normally stop the program with an error telling you exactly what's wrong. Here, that error is caught like any other, and you get a wrong answer that looks believable. An `except` with no error named catches everything, just like JavaScript's `catch`.
+
+Two habits prevent this. Keep the `try` block small, with only the step you expect to fail. And in Python, always name the kind of error you expect:
+
+<CodeTabs>
+```python
+import json
+
+def count_scores(text):
+    try:
+        scores = json.loads(text)
+    except json.JSONDecodeError:
+        return 0
+    return len(scores)
+
+print(count_scores("[72, 88, 91]"))
+print(count_scores("[72, 88"))
+```
+```js
+function countScores(text) {
+  let scores;
+  try {
+    scores = JSON.parse(text);
+  } catch (error) {
+    return 0;
+  }
+  return scores.length;
+}
+
+console.log(countScores("[72, 88, 91]"));
+console.log(countScores("[72, 88"));
+```
+</CodeTabs>
+
+```text
+3
+0
+```
+
+With this version, a typo in the last line of the function would stop the program, and you'd find it straight away.
+
+In JavaScript, `scores` is created before the `try`. As with loops, a variable created with `let` inside the block would only exist inside it.
+
+## Raising your own errors
+
+Your own functions can be given values that make no sense. Rather than carry on with a wrong answer, a function can stop with an error of its own. Python calls this **raising** an error, and JavaScript calls it **throwing** one:
+
+<CodeTabs>
+```python
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError(f"can't take {amount} from a balance of {balance}")
+    return balance - amount
+
+print(withdraw(100, 60))
+print(withdraw(40, 50))
+```
+```text python
+40
+Traceback (most recent call last):
+  File "/home/you/hello.py", line 7, in <module>
+    print(withdraw(40, 50))
+          ~~~~~~~~^^^^^^^^
+  File "/home/you/hello.py", line 3, in withdraw
+    raise ValueError(f"can't take {amount} from a balance of {balance}")
+ValueError: can't take 50 from a balance of 40
+```
+```js
+function withdraw(balance, amount) {
+  if (amount > balance) {
+    throw new Error(`can't take ${amount} from a balance of ${balance}`);
+  }
+  return balance - amount;
+}
+
+console.log(withdraw(100, 60));
+console.log(withdraw(40, 50));
+```
+```text js
+40
+/home/you/hello.js:3
+    throw new Error(`can't take ${amount} from a balance of ${balance}`);
+    ^
+
+Error: can't take 50 from a balance of 40
+    at withdraw (/home/you/hello.js:3:11)
+    at Object.<anonymous> (/home/you/hello.js:9:13)
+```
+</CodeTabs>
+
+Raising an error ends the function at once, like `return`, but no value comes back. In Python, pick the kind of error that fits: `ValueError` is for a value that makes no sense. In JavaScript, a plain `Error` is usually enough.
+
+A good message says what was wrong and includes the values, so whoever reads it doesn't have to guess. "Can't take 50 from a balance of 40" is much more use than "Invalid amount".
+
+## How an error travels
+
+An error doesn't have to be caught in the function where it happens. If that function doesn't catch it, the error goes to the function that called it, then to the one that called that, until something catches it. If nothing does, the program stops.
+
+Here, `withdraw` raises the error, and the main part of the program catches it:
+
+<CodeTabs>
+```python
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError(f"can't take {amount} from a balance of {balance}")
+    return balance - amount
+
+def pay_bills(balance):
+    balance = withdraw(balance, 60)
+    print("Paid the rent")
+    balance = withdraw(balance, 50)
+    print("Paid the phone bill")
+
+try:
+    pay_bills(100)
+except ValueError as error:
+    print(f"Stopped: {error}")
+```
+```js
+function withdraw(balance, amount) {
+  if (amount > balance) {
+    throw new Error(`can't take ${amount} from a balance of ${balance}`);
+  }
+  return balance - amount;
+}
+
+function payBills(balance) {
+  balance = withdraw(balance, 60);
+  console.log("Paid the rent");
+  balance = withdraw(balance, 50);
+  console.log("Paid the phone bill");
+}
+
+try {
+  payBills(100);
+} catch (error) {
+  console.log(`Stopped: ${error.message}`);
+}
+```
+</CodeTabs>
+
+```text
+Paid the rent
+Stopped: can't take 50 from a balance of 40
+```
+
+The second withdrawal fails. The function that pays the bills doesn't catch the error, so it ends there too, and the phone bill is never paid. The error then reaches the `try` in the main part of the program, which catches it.
+
+To use the error's message, Python gives the error a name with `as error`, and JavaScript reads `error.message`.
+
+This is useful because the function that finds a problem often can't know what to do about it. `withdraw` can't decide whether to show a message, ask for another amount or give up. The code that called it can.
+
+JavaScript's `catch` can't name the kind of error it wants, but you can check inside it, and send any other kind on its way. Bad JSON gives a syntax error, so `error instanceof SyntaxError` is true for that and false for, say, a misspelled name. If it's false, `throw error` throws the same error again, and it carries on up as if you'd never caught it.
+
+(You met syntax errors as mistakes in your own code, which stop it from starting at all, so your program can't catch those. Here, the mistake is in the JSON text, and your program is already running when it reads it.)
+
+## Whatever happens: finally
+
+Sometimes a step has to happen whether things went well or not, like closing a file or hiding a "Loading" message. Put it in a `finally` block:
+
+<CodeTabs>
+```python
+import json
+
+def read_scores(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    finally:
+        print("Finished")
+
+print(read_scores("[72, 88]"))
+print(read_scores("oops"))
+```
+```js
+function readScores(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return [];
+  } finally {
+    console.log("Finished");
+  }
+}
+
+console.log(readScores("[72, 88]"));
+console.log(readScores("oops"));
+```
+</CodeTabs>
+
+```text
+Finished
+[72, 88]
+Finished
+[]
+```
+
+"Finished" is printed both times, even though the other blocks return first. It would be printed even if the error was a kind you didn't catch.
+
+## When not to catch
+
+An error you catch and ignore is a clue thrown away. Before you catch one, ask what your program will do about it:
+
+- **Catch it** if there's something sensible to do: ask again, use a default, skip one bad record, or show a helpful message.
+- **Let it go** if there isn't. Stopping with a clear error is better than carrying on with wrong data.
+- **Fix it** if it's a bug in your code. A misspelled name needs correcting, not catching.
+
+For things you can easily check first, like whether a key is in a dictionary, an `if` or a default is often simpler than catching an error.
+
+## Check your understanding
+
+<Quiz title="Handling errors">
+  <Question id="after-the-error">
+    A `try` block has three lines, and the second one causes an error, which is caught. What happens to the third line?
+    <Option>It runs after the error has been handled</Option>
+    <Option correct>It never runs</Option>
+    <Option>It runs before the error is handled</Option>
+    <Explanation>The program leaves the `try` block as soon as the error happens. Once the error has been handled, it carries on after the whole `try` statement, not back inside it.</Explanation>
+  </Question>
+
+  <Question id="where-it-goes">
+    `main` calls `load`, and `load` calls `parse`. An error happens in `parse`, and only `main` has a `try`, around its call to `load`. What happens?
+    <Option>The program stops, because `parse` didn't catch the error</Option>
+    <Option correct>`parse` and `load` both end, and `main` catches the error</Option>
+    <Option>`main` catches the error, then `load` carries on where it left off</Option>
+    <Explanation>The error travels up through the functions that are waiting: out of `parse`, out of `load`, and into the `try` in `main`. The functions it passed through have ended, so they don't carry on.</Explanation>
+  </Question>
+
+  <Question id="catch-everything">
+    Why is it risky to put a whole function in a `try` that catches every error and returns 0?
+    <Option>It makes the function run much more slowly</Option>
+    <Option>The function can no longer return anything but 0</Option>
+    <Option correct>A bug in the function gives a wrong answer, with no error to tell you about it</Option>
+    <Explanation>A typo or a wrong name would be caught along with the errors you expected. The function returns 0, and nothing shows that something is broken.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="careful-orders">
+
+A shop gets its orders as text, and some of it is wrong. Write three functions:
+
+- `parse_quantity(text)` in Python, or `parseQuantity(text)` in JavaScript, returns the whole number in the text, so `"3"` gives 3. If the text isn't a whole number, or the number is less than 1, raise a `ValueError` in Python, or throw an `Error` in JavaScript. Include the text in the message.
+- `total_quantity(texts)` in Python, or `totalQuantity(texts)` in JavaScript, takes a list of quantities as text, and returns the total of the good ones. It skips any that `parse_quantity` turns down.
+- `load_items(text)` in Python, or `loadItems(text)` in JavaScript, takes an order as JSON text, like `{"items": ["tea", "cake"]}`, and returns its list of items. If the text isn't valid JSON, return an empty list. If it's valid but has no `"items"` key, something is wrong with the shop's system, so don't hide it: the function should stop with an error.
+
+```python starter
+import json
+
+def parse_quantity(text):
+    pass
+
+def total_quantity(texts):
+    pass
+
+def load_items(text):
+    pass
+```
+```python test parse_quantity reads a whole number
+assert_equal(parse_quantity("3"), 3)
+assert_equal(parse_quantity("1"), 1)
+assert_equal(parse_quantity("12"), 12)
+```
+```python test parse_quantity raises an error for bad quantities
+for text in ["two", "2.5", "", "0", "-4"]:
+    message = None
+    try:
+        parse_quantity(text)
+    except ValueError as error:
+        message = str(error)
+    assert message is not None, f"No ValueError for {text!r}"
+    assert text in message, f"The message for {text!r} should include it"
+```
+```python test total_quantity adds the good ones and skips the rest
+assert_equal(total_quantity(["2", "two", "3"]), 5)
+assert_equal(total_quantity(["-1", "0", "4", ""]), 4)
+assert_equal(total_quantity(["lots"]), 0)
+assert_equal(total_quantity([]), 0)
+```
+```python test load_items returns the items
+assert_equal(load_items('{"items": ["tea", "cake"]}'), ["tea", "cake"])
+assert_equal(load_items('{"customer": "Ada", "items": []}'), [])
+```
+```python test load_items gives an empty list for bad JSON
+assert_equal(load_items('{"items": ["tea", '), [])
+assert_equal(load_items(""), [])
+```
+```python test load_items stops with an error when there's no items key
+stopped = False
+try:
+    load_items('{"customer": "Ada"}')
+except Exception:
+    stopped = True
+assert stopped, "An order with no items key should cause an error"
+```
+```js starter
+function parseQuantity(text) {
+}
+
+function totalQuantity(texts) {
+}
+
+function loadItems(text) {
+}
+```
+```js test parseQuantity reads a whole number
+assertEqual(parseQuantity("3"), 3);
+assertEqual(parseQuantity("1"), 1);
+assertEqual(parseQuantity("12"), 12);
+```
+```js test parseQuantity throws an error for bad quantities
+for (const text of ["two", "2.5", "", "0", "-4"]) {
+  let message = null;
+  try {
+    parseQuantity(text);
+  } catch (error) {
+    message = error.message;
+  }
+  assert(message !== null, `No error for "${text}"`);
+  assert(typeof message === "string", "Throw an Error with a message");
+  assert(message.includes(text), `The message for "${text}" should include it`);
+}
+```
+```js test totalQuantity adds the good ones and skips the rest
+assertEqual(totalQuantity(["2", "two", "3"]), 5);
+assertEqual(totalQuantity(["-1", "0", "4", ""]), 4);
+assertEqual(totalQuantity(["lots"]), 0);
+assertEqual(totalQuantity([]), 0);
+```
+```js test loadItems returns the items
+assertEqual(loadItems('{"items": ["tea", "cake"]}'), ["tea", "cake"]);
+assertEqual(loadItems('{"customer": "Ada", "items": []}'), []);
+```
+```js test loadItems gives an empty list for bad JSON
+assertEqual(loadItems('{"items": ["tea", '), []);
+assertEqual(loadItems(""), []);
+```
+```js test loadItems stops with an error when there's no items key
+let stopped = false;
+try {
+  loadItems('{"customer": "Ada"}');
+} catch (error) {
+  stopped = true;
+}
+assert(stopped, "An order with no items key should cause an error");
+```
+
+<Hint>In Python, `int(text)` already raises a `ValueError` that includes the text, so you only need to raise one yourself for numbers below 1. In JavaScript, one `if` can cover every bad case: check `Number.isInteger`, and check that the number is at least 1.</Hint>
+
+<Hint>In `total_quantity`, put the `try` inside the loop, so that one bad quantity doesn't stop you from adding the rest. In Python, `pass` means "do nothing", if you need a block that skips.</Hint>
+
+<Hint>In `load_items`, put only the parsing in the `try`. In Python, looking up a missing key afterwards is already an error. JavaScript gives `undefined`, so check for the key and throw an error yourself.</Hint>
+
+</Exercise>
+
+## Recap
+
+- Put a step that might fail in a `try` block, and what to do about it in `except` (Python) or `catch` (JavaScript).
+- Keep the `try` block small, and catch only the errors you expect. Catching everything hides bugs.
+- Python and JavaScript fail differently: `int("twenty")` is an error, but `Number("twenty")` gives `NaN`, which you check for with an `if`.
+- Stop with your own error using `raise ValueError("...")` or `throw new Error("...")`, with a message that says what was wrong.
+- An error travels up through the calling functions until something catches it. If nothing does, the program stops.
+- A `finally` block runs whether there was an error or not.
+
+Next, you'll learn to read error messages and track down bugs.

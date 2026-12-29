@@ -196,7 +196,7 @@
         {
           "slug": "working-with-data",
           "title": "Working with data",
-          "description": "Combine lists and dictionaries to describe real things, share data with other programs as JSON, and turn one list into another.",
+          "description": "Combine lists and dictionaries to describe real things, share data with other programs as JSON, turn one list into another, and handle errors.",
           "lessons": [
             {
               "id": "nested-data",
@@ -213,6 +213,14 @@
               "summary": "Change every item in a list or keep only some, with Python comprehensions or JavaScript's map and filter, and pass functions as values.",
               "minutes": 14,
               "file": "foundations/working-with-data/transforming-lists.mdx"
+            },
+            {
+              "id": "handling-errors",
+              "slug": "handling-errors",
+              "title": "Handling errors",
+              "summary": "Catch the errors you expect and carry on, raise your own with a clear message, and know when to let an error stop the program.",
+              "minutes": 17,
+              "file": "foundations/working-with-data/handling-errors.mdx"
             }
           ]
         },
