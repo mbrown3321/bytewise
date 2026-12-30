@@ -37,8 +37,9 @@ import {
  */
 
 /**
- * Fence languages allowed outside <CodeTabs>: not program code, or code that
- * can't have a Python version. A fence with no language counts as text.
+ * Fence languages allowed outside <CodeTabs>: not program code, or code shown
+ * for its own sake, where Python and JavaScript versions would miss the point.
+ * A fence with no language counts as text.
  */
 export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   // Plain text and program output
@@ -73,6 +74,8 @@ export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   "jsx",
   "vue",
   "angular-ts",
+  // C, for lessons on what happens below Python and JavaScript
+  "c",
 ]);
 
 const PROGRAM_LANGUAGES: Record<string, CodeLanguage> = {

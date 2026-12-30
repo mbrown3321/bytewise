@@ -472,6 +472,21 @@
           ]
         },
         {
+          "slug": "c-and-assembly",
+          "title": "Down to the machine: C and assembly",
+          "description": "Go below Python and JavaScript to see memory the way C does, with addresses you can read, and blocks you ask for and give back yourself.",
+          "lessons": [
+            {
+              "id": "pointers-malloc-and-free",
+              "slug": "pointers-malloc-and-free",
+              "title": "Pointers, malloc, and free",
+              "summary": "Read enough C to follow a pointer, manage heap memory by hand with malloc and free, and see the bugs that garbage collectors save you from.",
+              "minutes": 20,
+              "file": "cs-for-working-devs/c-and-assembly/pointers-malloc-and-free.mdx"
+            }
+          ]
+        },
+        {
           "slug": "git-internals",
           "title": "Git internals",
           "description": "Look under git's commands at the objects and pointers they work on, so merges, rebases and recoveries stop being magic.",

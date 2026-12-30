@@ -53,6 +53,7 @@
     "memoization-and-recursion-vs-loops",
     "the-stack-and-the-heap",
     "references-copies-and-garbage-collection",
+    "pointers-malloc-and-free",
     "gits-object-model",
     "branches-head-and-refs",
     "merging-and-rebasing-under-the-hood",

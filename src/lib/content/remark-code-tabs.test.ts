@@ -58,6 +58,7 @@ describe("remarkCodeTabs", () => {
       "jsx",
       "vue",
       "angular-ts",
+      "c",
     ]) {
       await expect(check(fence(lang).join("\n"))).resolves.toBeDefined();
     }

@@ -1,0 +1,508 @@
+[The stack and the heap](/learn/cs-for-working-devs/memory/the-stack-and-the-heap) showed where a running program keeps its data, and that Python and JavaScript decide what goes where for you. In C, you decide. You can ask for the address of any variable, take a block of heap memory, and hand it back when you're done, and nothing stops you getting it wrong.
+
+You don't need to become a C programmer to get something from this. The standard Python interpreter, git, SQLite and the Linux kernel are all written in C, and every reference you use in Python or JavaScript is a tidied-up version of what you're about to see.
+
+## Just enough C
+
+Here's a complete C program:
+
+```c
+#include <stdio.h>
+
+int main(void) {
+    int price = 20;
+    printf("price is %d\n", price);
+    return 0;
+}
+```
+
+- `#include <stdio.h>` makes the standard input and output functions available, a bit like an import.
+- The program starts by running `main`. The `int` before it is the type it returns, and `void` means it takes no arguments. Returning 0 tells the operating system that all went well.
+- Every variable has a type, written before its name. An `int` is a whole number, and takes 4 bytes on nearly every computer today.
+- `printf` prints text, replacing `%d` with a whole number. `\n` is a new line, which `printf` doesn't add for you.
+
+C is **compiled**: a compiler turns the whole file into a program the processor can run directly, and then you run that program. If you have a C compiler (on a Mac, `xcode-select --install` gets you one), you can save the code as `price.c` and try it:
+
+```console
+$ clang price.c -o price
+$ ./price
+price is 20
+```
+
+This site can't run C, so the C examples here are for reading. Their output comes from real runs on a Mac.
+
+## Every variable has an address
+
+[Arrays and dynamic arrays](/learn/cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays) described memory as one long row of numbered boxes, one byte each, where a box's number is its address. C lets you see those numbers. `&price` means "the address of `price`", and a variable that holds an address is called a **pointer**:
+
+```c
+#include <stdio.h>
+
+int main(void) {
+    int price = 20;
+    int *p = &price;
+
+    printf("price is %d\n", price);
+    printf("its address is %p\n", (void *)p);
+    printf("the value at that address is %d\n", *p);
+
+    *p = 25;
+    printf("price is now %d\n", price);
+    return 0;
+}
+```
+
+```text
+price is 20
+its address is 0x16b6aa5d8
+the value at that address is 20
+price is now 25
+```
+
+The star does two different jobs:
+
+- In a declaration, `int *p` says that `p` is a pointer to an `int`.
+- Anywhere else, `*p` means "the value at the address in `p`". This is called **dereferencing** the pointer. You can read through it, or write through it, as `*p = 25` does.
+
+(`%p` prints a pointer, and `(void *)` just tells the compiler to treat it as a plain address.) The address is in **hexadecimal**, which is what the `0x` means: a way of writing numbers with 16 digits, 0 to 9 and then `a` to `f`, instead of 10. The number changes from run to run, because the operating system deliberately moves the stack around to make programs harder to attack.
+
+A pointer is an ordinary value: a number that happens to be an address. It's 8 bytes on a 64-bit computer, whatever it points to.
+
+```text
+name      address        value
+        ┌─────────────┬─────────────┐
+p       │ 0x16b6aa5d0 │ 0x16b6aa5d8 │ ──┐
+        ├─────────────┼─────────────┤   │
+price   │ 0x16b6aa5d8 │ 20          │ ◀─┘
+        └─────────────┴─────────────┘
+```
+
+## Letting a function change your variable
+
+C copies every argument into the function's frame. So a function that changes its argument changes only its own copy, unless you give it an address to write to:
+
+```c
+#include <stdio.h>
+
+void discount_copy(int price) {
+    price = price - 5;
+}
+
+void discount(int *price) {
+    *price = *price - 5;
+}
+
+int main(void) {
+    int price = 20;
+
+    discount_copy(price);
+    printf("after discount_copy: %d\n", price);
+
+    discount(&price);
+    printf("after discount: %d\n", price);
+    return 0;
+}
+```
+
+```text
+after discount_copy: 20
+after discount: 15
+```
+
+This is what Python and JavaScript do when you pass a list or an object. The function gets a copy of a reference, and a reference is a pointer underneath, so changes made through it show up in the caller. [References, copies, and garbage collection](/learn/cs-for-working-devs/memory/references-copies-and-garbage-collection) covers what that means for your code. The difference is that a reference only ever leads to a real object, and you can't do arithmetic on it. A C pointer can hold any address at all.
+
+## Arrays and pointer arithmetic
+
+An array in C is only its elements, side by side. There's no length stored with it. When you assign an array to a pointer, you get the address of its first element, and adding 1 to the pointer moves it along by one whole element:
+
+```c
+#include <stdio.h>
+
+int main(void) {
+    int prices[4] = {12, 7, 30, 5};
+    int *p = prices;
+
+    for (int i = 0; i < 4; i++) {
+        printf("%p holds %d\n", (void *)(p + i), *(p + i));
+    }
+    printf("prices[2] is %d\n", prices[2]);
+    return 0;
+}
+```
+
+```text
+0x16bcae5d0 holds 12
+0x16bcae5d4 holds 7
+0x16bcae5d8 holds 30
+0x16bcae5dc holds 5
+prices[2] is 30
+```
+
+The loop header `for (int i = 0; i < 4; i++)` counts `i` from 0 to 3. Each address is 4 more than the last, since an `int` is 4 bytes. (After 8, hexadecimal counts 9, a, b, c, so `dc` is 4 more than `d8`.) `prices[2]` is just a shorter way to write `*(prices + 2)`. It's the calculation from [Arrays and dynamic arrays](/learn/cs-for-working-devs/arrays-and-linked-lists/arrays-and-dynamic-arrays), start address + index × element size, with C doing the multiplication for you.
+
+So what does `prices[4]` do, when the last index is 3? Python and JavaScript know how long the list is, and check:
+
+<CodeTabs>
+```python
+prices = [12, 7, 30, 5]
+
+try:
+    print(prices[4])
+except IndexError as error:
+    print("IndexError:", error)
+```
+```text python
+IndexError: list index out of range
+```
+```js
+const prices = [12, 7, 30, 5];
+
+console.log(prices[4]);
+```
+```text js
+undefined
+```
+</CodeTabs>
+
+C doesn't check. It goes four along and reads whatever is there. In one run, that printed `-291569408`: leftover bytes from something else, treated as a number. Writing past the end is worse, because it overwrites something else.
+
+The C standard calls this **undefined behavior**: the program has broken the rules, and anything may happen. It might crash, print nonsense, or look as if it works.
+
+## malloc and free
+
+`prices` above is in `main`'s stack frame, so it's gone when `main` returns. For data that has to outlive the function that makes it, or whose size you only know when the program runs, you ask for heap memory:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int *make_squares(int count) {
+    int *squares = malloc(count * sizeof(int));
+    if (squares == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < count; i++) {
+        squares[i] = i * i;
+    }
+    return squares;
+}
+
+int main(void) {
+    int *squares = make_squares(5);
+    if (squares == NULL) {
+        return 1;
+    }
+    printf("%d %d\n", squares[3], squares[4]);
+    free(squares);
+    return 0;
+}
+```
+
+```text
+9 16
+```
+
+- **`malloc(bytes)`** finds a free block of at least that many bytes on the heap, and returns its address. It counts in bytes, so you multiply the number of elements by `sizeof(int)`, the size of one. The block holds whatever was there before until you write to it.
+- If there's no room, `malloc` returns **`NULL`**, a pointer that points to nothing. Careful code checks for it.
+- **`free(pointer)`** gives the block back, so a later `malloc` can use it.
+
+`make_squares` returns only the address. Its frame is popped, including the variable `squares`, but the block stays on the heap until something frees it. The job of freeing it passes to the caller, and nothing in the code says so. C programs rely on documentation and habit to keep track of who has to free what.
+
+## The classic mistakes
+
+Every `malloc` needs exactly one `free`, after the last use. Each way of getting that wrong has a name.
+
+### Leaks: never freeing
+
+```c
+void handle_order(int items) {
+    int *prices = malloc(items * sizeof(int));
+    if (items > 100) {
+        printf("too many items\n");
+        return;
+    }
+    free(prices);
+}
+```
+
+The early `return` skips the `free`. The only pointer to the block was in the frame that just got popped, so nothing can ever free it: it's **leaked**. One leak does no harm, and the operating system takes everything back when the program ends. But a server that leaks a little on each bad request grows until it runs out of memory.
+
+### Use-after-free: freeing too early
+
+```c
+int *price = malloc(sizeof(int));
+*price = 20;
+free(price);
+
+int *stock = malloc(sizeof(int));
+*stock = 3;
+
+printf("price is %d\n", *price);
+```
+
+```text
+price is 3
+```
+
+`free` doesn't change `price`, which still holds the old address. It's now a **dangling pointer**: it points to memory that isn't its own any more. The second `malloc` handed out the same block again, so reading the price gives the stock. No error, just a wrong answer. If an attacker can choose what goes into the reused block, this is a security hole, and use-after-free bugs have been behind many serious attacks on browsers and operating systems.
+
+Freeing the same block twice, a **double free**, is just as bad. If you're lucky, the allocator notices and stops the program. If not, its own records get corrupted, or it takes the block away from whoever has it now.
+
+### Returning a pointer to a local variable
+
+```c
+int *make_total(void) {
+    int total = 24;
+    return &total;
+}
+
+int main(void) {
+    int *total = make_total();
+    printf("total is %d\n", *total);
+    printf("total is %d\n", *total);
+    return 0;
+}
+```
+
+```text
+total is 24
+total is 1
+```
+
+`total` lives in `make_total`'s frame, which is popped when it returns. The first line looks right, because nothing has overwritten that part of the stack yet. Then the first `printf` call uses the same memory for its own frame, and the second line prints what it left behind. The fix is to return the value itself, or put it on the heap with `malloc`.
+
+This one is easy to spot, and the compiler does warn you: `address of stack memory associated with local variable 'total' returned`.
+
+### Finding them
+
+These bugs are hard to find because the program often seems fine. So C programmers use tools that check every memory access as the program runs. One is AddressSanitizer, which is built into the compiler. Here it is on the use-after-free above, saved as `uaf.c`, with most of the report left out:
+
+```console
+$ clang -g -fsanitize=address uaf.c -o uaf
+$ ./uaf
+==98634==ERROR: AddressSanitizer: heap-use-after-free on address 0x6020000000d0 ...
+...
+SUMMARY: AddressSanitizer: heap-use-after-free uaf.c:12 in main
+```
+
+The full report also says which line allocated the block and which line freed it.
+
+## What malloc does
+
+`malloc` isn't magic, or part of the processor. It's ordinary library code that manages one big region of memory. It has to remember which parts are in use, and how big each block is, which is why `free` needs only an address and not a size.
+
+A simple allocator keeps a list of the free gaps. To allocate, it looks for a gap that's big enough, and takes what it needs from the start of it. Using the first one that fits is called **first fit**. To free, it turns the block back into a gap, and joins it to any gaps right beside it, so they can hold something bigger later.
+
+```text
+ 0          20          40          60
+ ┌───────────┬───────────┬───────────┐
+ │  (free)   │  in use   │  (free)   │
+ └───────────┴───────────┴───────────┘
+```
+
+Here 40 bytes are free, but `malloc(40)` fails, because no single gap is big enough. The allocator can't slide the middle block along to make room, since the program is holding its address. This is **fragmentation**. Real allocators keep it down by grouping blocks of similar sizes together.
+
+## What this means for your code
+
+Python and JavaScript close off all of these mistakes except leaks, which still happen when something keeps a reference you've stopped needing ([References, copies, and garbage collection](/learn/cs-for-working-devs/memory/references-copies-and-garbage-collection) covers the usual causes). You pay for that in some speed and memory, and in garbage collection.
+
+You can still meet the C version. A Python package with parts written in C can crash the whole interpreter with a **segmentation fault**: the operating system stopping a program that touched memory it isn't allowed to. A `try` can't catch it. When you see one, suspect the package, not your Python code.
+
+## Check your understanding
+
+<Quiz title="Pointers, malloc, and free">
+  <Question id="dereference">
+    `int stock = 8;` and `int *p = &stock;`. What does `*p = 3;` do?
+    <Option>Makes `p` point to address 3</Option>
+    <Option correct>Sets `stock` to 3</Option>
+    <Option>Makes a new variable holding 3, and leaves `stock` at 8</Option>
+    <Explanation>`p` holds the address of `stock`, and `*p` means the value at that address. Writing to `*p` writes to `stock` itself.</Explanation>
+  </Question>
+
+  <Question id="past-the-end">
+    `int prices[4] = {12, 7, 30, 5};`. What does reading `prices[4]` do in C?
+    <Option>Stops the program with an "index out of range" error</Option>
+    <Option>Gives `NULL`</Option>
+    <Option correct>Reads whatever bytes come after the array, or crashes, with no guarantee which</Option>
+    <Explanation>The last index is 3. C stores no length with the array and doesn't check the index, so this is undefined behavior: it might give a nonsense number, crash, or look as if it works.</Explanation>
+  </Question>
+
+  <Question id="spot-the-bug">
+    A function calls `malloc`, stores the address in a local variable, and returns without calling `free` or passing the address on. What happens to the block?
+    <Option>It's freed when the function's frame is popped</Option>
+    <Option>The garbage collector frees it later</Option>
+    <Option correct>It stays allocated until the program ends, and nothing can free it before then</Option>
+    <Explanation>Popping the frame removes the pointer, not the block it points to. C has no garbage collector, so with the address lost, the block is leaked.</Explanation>
+  </Question>
+
+  <Question id="after-free">
+    After `free(p)`, what does reading `*p` do?
+    <Option>It always crashes the program</Option>
+    <Option>It gives `NULL`</Option>
+    <Option correct>Anything: it may give the old value, another variable's value, or a crash</Option>
+    <Explanation>This is undefined behavior. `free` leaves the address in `p` unchanged, and the block may or may not have been reused, so the result depends on luck. That's why these bugs are hard to find.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="heap-allocator">
+
+Write the part of `malloc` that decides where each block goes. A `Heap` manages `size` bytes, with addresses from 0 to `size - 1`. It doesn't store any data, only which addresses are in use.
+
+- `malloc(size)` finds a free gap of at least `size` bytes and returns the address where the new block starts. Use **first fit**: take the gap with the lowest address that's big enough, and put the block at the start of it. If no gap is big enough, return `None` (`null` in JavaScript). `size` is always at least 1.
+- `free(address)` gives back the block that starts at `address`, so its space can be used again, together with any free space beside it. If no block in use starts there, raise a `ValueError` (throw an `Error` in JavaScript), and leave the heap as it was.
+
+```python starter
+class Heap:
+    def __init__(self, size):
+        self.size = size
+
+    def malloc(self, size):
+        pass
+
+    def free(self, address):
+        pass
+```
+```python test places blocks side by side
+heap = Heap(100)
+assert_equal(heap.malloc(30), 0)
+assert_equal(heap.malloc(50), 30)
+assert_equal(heap.malloc(21), None)
+assert_equal(heap.malloc(20), 80)
+assert_equal(heap.malloc(1), None)
+```
+```python test reuses the first gap that fits
+heap = Heap(100)
+for size in [20, 10, 30, 10, 15]:
+    heap.malloc(size)
+heap.free(70)
+heap.free(30)
+heap.free(0)
+assert_equal(heap.malloc(25), 30)
+assert_equal(heap.malloc(15), 0)
+assert_equal(heap.malloc(5), 15)
+assert_equal(heap.malloc(5), 55)
+assert_equal(heap.malloc(30), 70)
+```
+```python test uses the lowest gap, not the tightest
+heap = Heap(100)
+for size in [30, 10, 20, 40]:
+    heap.malloc(size)
+heap.free(0)
+heap.free(40)
+assert_equal(heap.malloc(20), 0)
+assert_equal(heap.malloc(20), 40)
+```
+```python test joins free space that's side by side
+heap = Heap(60)
+for size in [20, 20, 20]:
+    heap.malloc(size)
+heap.free(0)
+heap.free(40)
+assert_equal(heap.malloc(40), None)
+heap.free(20)
+assert_equal(heap.malloc(60), 0)
+```
+```python test rejects a bad free
+heap = Heap(50)
+assert_equal(heap.malloc(10), 0)
+assert_equal(heap.malloc(10), 10)
+heap.free(0)
+for address in [0, 15, 20]:
+    try:
+        heap.free(address)
+    except ValueError:
+        continue
+    assert False, f"free({address}) should raise a ValueError"
+assert_equal(heap.malloc(30), 20)
+assert_equal(heap.malloc(10), 0)
+```
+```js starter
+class Heap {
+  constructor(size) {
+    this.size = size;
+  }
+
+  malloc(size) {
+  }
+
+  free(address) {
+  }
+}
+```
+```js test places blocks side by side
+const heap = new Heap(100);
+assertEqual(heap.malloc(30), 0);
+assertEqual(heap.malloc(50), 30);
+assertEqual(heap.malloc(21), null);
+assertEqual(heap.malloc(20), 80);
+assertEqual(heap.malloc(1), null);
+```
+```js test reuses the first gap that fits
+const heap = new Heap(100);
+for (const size of [20, 10, 30, 10, 15]) {
+  heap.malloc(size);
+}
+heap.free(70);
+heap.free(30);
+heap.free(0);
+assertEqual(heap.malloc(25), 30);
+assertEqual(heap.malloc(15), 0);
+assertEqual(heap.malloc(5), 15);
+assertEqual(heap.malloc(5), 55);
+assertEqual(heap.malloc(30), 70);
+```
+```js test uses the lowest gap, not the tightest
+const heap = new Heap(100);
+for (const size of [30, 10, 20, 40]) {
+  heap.malloc(size);
+}
+heap.free(0);
+heap.free(40);
+assertEqual(heap.malloc(20), 0);
+assertEqual(heap.malloc(20), 40);
+```
+```js test joins free space that's side by side
+const heap = new Heap(60);
+for (const size of [20, 20, 20]) {
+  heap.malloc(size);
+}
+heap.free(0);
+heap.free(40);
+assertEqual(heap.malloc(40), null);
+heap.free(20);
+assertEqual(heap.malloc(60), 0);
+```
+```js test rejects a bad free
+const heap = new Heap(50);
+assertEqual(heap.malloc(10), 0);
+assertEqual(heap.malloc(10), 10);
+heap.free(0);
+for (const address of [0, 15, 20]) {
+  let threw = false;
+  try {
+    heap.free(address);
+  } catch {
+    threw = true;
+  }
+  assert(threw, `free(${address}) should throw an Error`);
+}
+assertEqual(heap.malloc(30), 20);
+assertEqual(heap.malloc(10), 0);
+```
+
+<Hint>You can store the blocks in use, instead of the gaps: a list of (address, size) pairs, kept in address order. The gaps are whatever is left between them, so free space that's side by side joins up without any extra work.</Hint>
+
+<Hint>In `malloc`, start with a candidate address of 0 and go through the blocks in order. If the space between the candidate and the next block is big enough, use it. If not, move the candidate to the end of that block. After the last block, check the space up to the end of the heap.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A pointer is a variable that holds an address. `&x` gives the address of `x`, and `*p` reads or writes the value at the address in `p`.
+- C passes copies, so a function needs a pointer to change its caller's variable. References in Python and JavaScript are pointers underneath, with the dangerous parts removed.
+- `prices[i]` means "go `i` elements along from the start". C stores no length and checks nothing, so going past the end reads or overwrites something else.
+- `malloc` takes a block from the heap and `free` gives it back. Each block must be freed exactly once, after its last use.
+- Getting it wrong causes leaks, use-after-free, double frees, and pointers to frames that are gone. Apart from leaks, these are undefined behavior.
+- An allocator is ordinary code that tracks which memory is in use. Fragmentation is when enough memory is free, but not in one piece.
