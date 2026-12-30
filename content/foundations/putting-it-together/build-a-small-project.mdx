@@ -1,0 +1,654 @@
+You've learned the pieces: variables, loops, functions, collections, handling errors, checks and git. This lesson puts them together. You'll build one small program from start to finish: an expense tracker that records what you spend, and shows where the money went.
+
+Every example here runs on its own, so each step repeats the functions it needs from earlier steps.
+
+## Plan before you code
+
+It's tempting to start typing straight away. A few minutes of planning first makes the code much easier to write. Start with what the program should do, in plain words:
+
+1. Record an expense: what it was, its category, and how much it cost.
+2. Work out the total, for everything or for one category.
+3. Show how much went on each category.
+4. Cope with an amount that isn't a number.
+
+Next, decide how to store the data, because every function will depend on it. Each expense has the same three parts, so a dictionary suits one expense, and a list of them keeps them in order:
+
+<CodeTabs>
+```python
+expenses = [
+    {"description": "Lunch", "category": "food", "amount": 9},
+    {"description": "Bus ticket", "category": "travel", "amount": 3},
+    {"description": "Groceries", "category": "food", "amount": 42},
+]
+
+for expense in expenses:
+    print(f"{expense['description']}: {expense['amount']}")
+```
+```js
+let expenses = [
+  { description: "Lunch", category: "food", amount: 9 },
+  { description: "Bus ticket", category: "travel", amount: 3 },
+  { description: "Groceries", category: "food", amount: 42 },
+];
+
+for (const expense of expenses) {
+  console.log(`${expense["description"]}: ${expense["amount"]}`);
+}
+```
+</CodeTabs>
+
+```text
+Lunch: 9
+Bus ticket: 3
+Groceries: 42
+```
+
+To keep things simple, amounts are whole numbers.
+
+Making up a few records like this is a good first step for any program. You can see whether the shape works, and you have something to test with before you write the part that asks for input.
+
+## Totals and filters
+
+Now turn the plan into small functions, each with one job. Two are enough for step 2 of the plan: one adds up a list of expenses, and one picks out a category. Type this out yourself, then run it:
+
+<CodeTabs type>
+```python
+def total(expenses):
+    result = 0
+    for expense in expenses:
+        result += expense["amount"]
+    return result
+
+def in_category(expenses, category):
+    return [expense for expense in expenses if expense["category"] == category]
+
+expenses = [
+    {"description": "Lunch", "category": "food", "amount": 9},
+    {"description": "Bus ticket", "category": "travel", "amount": 3},
+    {"description": "Groceries", "category": "food", "amount": 42},
+]
+
+print(total(expenses))
+print(total(in_category(expenses, "food")))
+```
+```js
+function total(expenses) {
+  let result = 0;
+  for (const expense of expenses) {
+    result += expense["amount"];
+  }
+  return result;
+}
+
+function inCategory(expenses, category) {
+  return expenses.filter((expense) => expense["category"] === category);
+}
+
+let expenses = [
+  { description: "Lunch", category: "food", amount: 9 },
+  { description: "Bus ticket", category: "travel", amount: 3 },
+  { description: "Groceries", category: "food", amount: 42 },
+];
+
+console.log(total(expenses));
+console.log(total(inCategory(expenses, "food")));
+```
+</CodeTabs>
+
+```text
+54
+51
+```
+
+To total one category, pass the filtered list straight into the total function. That works because both functions use the shape from the plan.
+
+## Totals for every category
+
+For step 3, you want a total for each category, without knowing in advance which categories there are. That's the counting pattern from the dictionaries lesson, adding the amount each time instead of 1. The JavaScript version checks with `Object.hasOwn`, because someone could type any word as a category, even one of the built-in keys:
+
+<CodeTabs>
+```python
+def totals_by_category(expenses):
+    totals = {}
+    for expense in expenses:
+        category = expense["category"]
+        totals[category] = totals.get(category, 0) + expense["amount"]
+    return totals
+
+expenses = [
+    {"description": "Lunch", "category": "food", "amount": 9},
+    {"description": "Bus ticket", "category": "travel", "amount": 3},
+    {"description": "Groceries", "category": "food", "amount": 42},
+]
+
+for category, amount in totals_by_category(expenses).items():
+    print(f"{category}: {amount}")
+```
+```js
+function totalsByCategory(expenses) {
+  let totals = {};
+  for (const expense of expenses) {
+    let category = expense["category"];
+    if (!Object.hasOwn(totals, category)) {
+      totals[category] = 0;
+    }
+    totals[category] += expense["amount"];
+  }
+  return totals;
+}
+
+let expenses = [
+  { description: "Lunch", category: "food", amount: 9 },
+  { description: "Bus ticket", category: "travel", amount: 3 },
+  { description: "Groceries", category: "food", amount: 42 },
+];
+
+for (const [category, amount] of Object.entries(totalsByCategory(expenses))) {
+  console.log(`${category}: ${amount}`);
+}
+```
+</CodeTabs>
+
+```text
+food: 51
+travel: 3
+```
+
+The function gives back a dictionary, and leaves the printing to the main part of the program. That way you can check it, or use its result for something else later.
+
+## Adding expenses safely
+
+So far the data was typed into the program. Real expenses will come from a person, as text, and some of it will be wrong. The first function here is like the one you wrote for quantities in Handling errors: it turns text into a number, or stops with an error. The second uses it to add an expense:
+
+<CodeTabs>
+```python
+def parse_amount(text):
+    amount = int(text)
+    if amount < 1:
+        raise ValueError("the amount must be above 0")
+    return amount
+
+def add_expense(expenses, description, category, amount_text):
+    amount = parse_amount(amount_text)
+    expenses.append({
+        "description": description,
+        "category": category.strip().lower(),
+        "amount": amount,
+    })
+
+expenses = []
+add_expense(expenses, "Lunch", " Food", "9")
+try:
+    add_expense(expenses, "Coffee", "food", "three")
+except ValueError:
+    print("Not added: the amount must be a whole number above 0")
+print(expenses)
+```
+```text python
+Not added: the amount must be a whole number above 0
+[{'description': 'Lunch', 'category': 'food', 'amount': 9}]
+```
+```js
+function parseAmount(text) {
+  let amount = Number(text);
+  if (!Number.isInteger(amount) || amount < 1) {
+    throw new Error("the amount must be a whole number above 0");
+  }
+  return amount;
+}
+
+function addExpense(expenses, description, category, amountText) {
+  let amount = parseAmount(amountText);
+  expenses.push({
+    description: description,
+    category: category.trim().toLowerCase(),
+    amount: amount,
+  });
+}
+
+let expenses = [];
+addExpense(expenses, "Lunch", " Food", "9");
+try {
+  addExpense(expenses, "Coffee", "food", "three");
+} catch (error) {
+  console.log(`Not added: ${error.message}`);
+}
+console.log(expenses);
+```
+```text js
+Not added: the amount must be a whole number above 0
+[{ description: "Lunch", category: "food", amount: 9 }]
+```
+</CodeTabs>
+
+Three things to notice:
+
+- The amount is checked **before** anything is added. If it's no good, the error leaves the function straight away, and the list isn't touched.
+- The functions stop with an error, but don't decide what to do about it. The code that calls them does.
+- `" Food"` was tidied into `"food"`. Otherwise "Food" and "food" would be counted as two categories.
+
+The two languages catch the error differently. Python catches only a `ValueError`, so it knows the amount was the problem. JavaScript's `catch` catches everything, so it prints the error's own message. If the real cause is a bug, such as a misspelled name, the message will say so.
+
+## Check it works
+
+Before building on these functions, make sure they're right. Use the made-up records, where you can work out the answers yourself, and include the edge cases, such as an empty list:
+
+<CodeTabs>
+```python
+def total(expenses):
+    result = 0
+    for expense in expenses:
+        result += expense["amount"]
+    return result
+
+def in_category(expenses, category):
+    return [expense for expense in expenses if expense["category"] == category]
+
+def totals_by_category(expenses):
+    totals = {}
+    for expense in expenses:
+        category = expense["category"]
+        totals[category] = totals.get(category, 0) + expense["amount"]
+    return totals
+
+expenses = [
+    {"description": "Lunch", "category": "food", "amount": 9},
+    {"description": "Bus ticket", "category": "travel", "amount": 3},
+    {"description": "Groceries", "category": "food", "amount": 42},
+]
+
+assert total(expenses) == 54, "adds up every expense"
+assert total([]) == 0, "no expenses total 0"
+assert len(in_category(expenses, "food")) == 2, "finds both food expenses"
+assert len(in_category(expenses, "rent")) == 0, "no expenses in an unknown category"
+assert totals_by_category(expenses)["food"] == 51, "adds up one category"
+assert len(totals_by_category([])) == 0, "no expenses, no categories"
+print("All checks passed")
+```
+```js
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function total(expenses) {
+  let result = 0;
+  for (const expense of expenses) {
+    result += expense["amount"];
+  }
+  return result;
+}
+
+function inCategory(expenses, category) {
+  return expenses.filter((expense) => expense["category"] === category);
+}
+
+function totalsByCategory(expenses) {
+  let totals = {};
+  for (const expense of expenses) {
+    let category = expense["category"];
+    if (!Object.hasOwn(totals, category)) {
+      totals[category] = 0;
+    }
+    totals[category] += expense["amount"];
+  }
+  return totals;
+}
+
+let expenses = [
+  { description: "Lunch", category: "food", amount: 9 },
+  { description: "Bus ticket", category: "travel", amount: 3 },
+  { description: "Groceries", category: "food", amount: 42 },
+];
+
+assert(total(expenses) === 54, "adds up every expense");
+assert(total([]) === 0, "no expenses total 0");
+assert(inCategory(expenses, "food").length === 2, "finds both food expenses");
+assert(inCategory(expenses, "rent").length === 0, "no expenses in an unknown category");
+assert(totalsByCategory(expenses)["food"] === 51, "adds up one category");
+assert(Object.keys(totalsByCategory([])).length === 0, "no expenses, no categories");
+console.log("All checks passed");
+```
+</CodeTabs>
+
+```text
+All checks passed
+```
+
+Try breaking something, such as changing `+=` to `=` in the total function, and run it again. A check should fail and tell you which part is wrong. Put it back afterwards.
+
+## The whole program
+
+All that's left is the part that talks to the person using it. It asks for expenses until they type `done`, then prints a summary. Run it, and try typing an amount that isn't a number:
+
+<CodeTabs>
+```python
+def total(expenses):
+    result = 0
+    for expense in expenses:
+        result += expense["amount"]
+    return result
+
+def totals_by_category(expenses):
+    totals = {}
+    for expense in expenses:
+        category = expense["category"]
+        totals[category] = totals.get(category, 0) + expense["amount"]
+    return totals
+
+def parse_amount(text):
+    amount = int(text)
+    if amount < 1:
+        raise ValueError("the amount must be above 0")
+    return amount
+
+def add_expense(expenses, description, category, amount_text):
+    amount = parse_amount(amount_text)
+    expenses.append({
+        "description": description,
+        "category": category.strip().lower(),
+        "amount": amount,
+    })
+
+expenses = []
+while True:
+    description = input("What did you buy? (or done) ")
+    if description == "done":
+        break
+    category = input("Category: ")
+    amount_text = input("Amount: ")
+    try:
+        add_expense(expenses, description, category, amount_text)
+    except ValueError:
+        print("Not added: the amount must be a whole number above 0")
+
+for category, amount in totals_by_category(expenses).items():
+    print(f"{category}: {amount}")
+print(f"Total: {total(expenses)}")
+```
+```js
+function total(expenses) {
+  let result = 0;
+  for (const expense of expenses) {
+    result += expense["amount"];
+  }
+  return result;
+}
+
+function totalsByCategory(expenses) {
+  let totals = {};
+  for (const expense of expenses) {
+    let category = expense["category"];
+    if (!Object.hasOwn(totals, category)) {
+      totals[category] = 0;
+    }
+    totals[category] += expense["amount"];
+  }
+  return totals;
+}
+
+function parseAmount(text) {
+  let amount = Number(text);
+  if (!Number.isInteger(amount) || amount < 1) {
+    throw new Error("the amount must be a whole number above 0");
+  }
+  return amount;
+}
+
+function addExpense(expenses, description, category, amountText) {
+  let amount = parseAmount(amountText);
+  expenses.push({
+    description: description,
+    category: category.trim().toLowerCase(),
+    amount: amount,
+  });
+}
+
+let expenses = [];
+while (true) {
+  let description = prompt("What did you buy? (or done) ");
+  if (description === "done") {
+    break;
+  }
+  let category = prompt("Category: ");
+  let amountText = prompt("Amount: ");
+  try {
+    addExpense(expenses, description, category, amountText);
+  } catch (error) {
+    console.log(`Not added: ${error.message}`);
+  }
+}
+
+for (const [category, amount] of Object.entries(totalsByCategory(expenses))) {
+  console.log(`${category}: ${amount}`);
+}
+console.log(`Total: ${total(expenses)}`);
+```
+</CodeTabs>
+
+```text
+What did you buy? (or done) Lunch
+Category: food
+Amount: 9
+What did you buy? (or done) Train
+Category: travel
+Amount: lots
+Not added: the amount must be a whole number above 0
+What did you buy? (or done) Train
+Category: travel
+Amount: 25
+What did you buy? (or done) done
+food: 9
+travel: 25
+Total: 34
+```
+
+The main part is short, because the functions do the work. It reads almost like the plan: ask, add, show the totals. The function that picks out one category isn't here, because this summary shows them all. It's ready for when you want to list the expenses in just one.
+
+## Make it your own
+
+The program is finished, but you can always add more. Pick something you'd find useful:
+
+- **Add a month** to each expense, like `"2026-03"`, then show the total for one month. You can filter by month just as you did by category.
+- **Set a budget** for each category, and warn when you go over it. You'll write part of this in the exercise.
+- **Print the expenses as JSON** at the end, and let the program start from JSON text you paste into it. Saving to a file is a good thing to look up next.
+- **Write a class** that holds the list of expenses, with methods to add one and get the totals.
+
+Copy your checks into the program, make one change at a time, and run them after each one.
+
+If you have Python or Node on your own computer, it's also a good project to keep in git. Node doesn't have `prompt`, so in JavaScript, start with a list of expenses in the program instead of asking for them. Make a folder with the program in it, then save your first version:
+
+```bash
+git init
+git add .
+git commit -m "Add expense tracker"
+```
+
+From then on, commit each time something new works. If an idea goes wrong, you can always get back to a version that did.
+
+## Check your understanding
+
+<Quiz title="Build a small project">
+  <Question id="plan-first">
+    Why decide on the shape of the data before writing the functions?
+    <Option>The program won't run without a plan</Option>
+    <Option correct>Every function reads or changes the data, so they all depend on its shape</Option>
+    <Option>The shape can never be changed later</Option>
+    <Explanation>If all the functions agree on what an expense looks like, they work together. You can change the shape later, but then you have to change every function that uses it.</Explanation>
+  </Question>
+
+  <Question id="check-before-add">
+    `add_expense` (or `addExpense`) works out the amount before it adds anything to the list. What would go wrong if it added the expense first, and checked the amount afterwards?
+    <Option>Nothing: the order doesn't matter</Option>
+    <Option correct>A bad amount would cause an error, but the bad expense would already be in the list</Option>
+    <Option>The error would never happen</Option>
+    <Explanation>An error stops the function where it is, but doesn't undo what it has already done. Checking first means a failed call changes nothing.</Explanation>
+  </Question>
+
+  <Question id="untidy-category">
+    One person types `Food` as a category and another types `food`. What would the summary show if the program didn't tidy categories up?
+    <Option>An error, because the category already exists</Option>
+    <Option>One total for food, with both expenses in it</Option>
+    <Option correct>Two separate totals, `Food` and `food`</Option>
+    <Explanation>Keys have to match exactly, so a different capital letter makes a different category. Tidying each one as it's added means every function can rely on the data being consistent.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="expense-extras">
+
+Add three features to the tracker. Each function takes a list of expenses in the same shape as the lesson, and the function that totals each category is already there for you to use.
+
+- `biggest(expenses)` returns the expense with the highest amount, as a whole dictionary. If there are no expenses, return `None` in Python or `null` in JavaScript. If two are equally big, return the first.
+- `over_budget(expenses, budgets)` in Python, or `overBudget(expenses, budgets)` in JavaScript, takes a dictionary of budgets, like `{"food": 50, "travel": 20}`. It returns a list of the categories where more was spent than the budget allows, in the order they appear in `budgets`. Nothing might have been spent in some of them.
+- `rename_category(expenses, old, new)` in Python, or `renameCategory(expenses, oldName, newName)` in JavaScript, moves every expense in the old category to the new one, by changing the expenses in the list. It returns how many it changed.
+
+```python starter
+def totals_by_category(expenses):
+    totals = {}
+    for expense in expenses:
+        category = expense["category"]
+        totals[category] = totals.get(category, 0) + expense["amount"]
+    return totals
+
+def biggest(expenses):
+    pass
+
+def over_budget(expenses, budgets):
+    pass
+
+def rename_category(expenses, old, new):
+    pass
+```
+```python test biggest finds the expense with the highest amount
+lunch = {"description": "Lunch", "category": "food", "amount": 9}
+rent = {"description": "Rent", "category": "home", "amount": 600}
+bus = {"description": "Bus", "category": "travel", "amount": 3}
+assert_equal(biggest([lunch, rent, bus]), rent)
+assert_equal(biggest([rent, lunch]), rent)
+assert_equal(biggest([bus, lunch]), lunch)
+```
+```python test biggest handles no expenses and ties
+assert_equal(biggest([]), None)
+tea = {"description": "Tea", "category": "food", "amount": 4}
+cake = {"description": "Cake", "category": "food", "amount": 4}
+assert_equal(biggest([tea, cake]), tea)
+```
+```python test over_budget lists the categories that went over
+expenses = [
+    {"description": "Bus", "category": "travel", "amount": 15},
+    {"description": "Lunch", "category": "food", "amount": 30},
+    {"description": "Groceries", "category": "food", "amount": 21},
+    {"description": "Train", "category": "travel", "amount": 6},
+]
+assert_equal(over_budget(expenses, {"food": 50, "travel": 20}), ["food", "travel"])
+assert_equal(over_budget(expenses, {"food": 51, "travel": 20}), ["travel"])
+assert_equal(over_budget(expenses, {"food": 100, "travel": 100}), [])
+```
+```python test over_budget handles categories on only one side
+expenses = [{"description": "Film", "category": "fun", "amount": 12}]
+assert_equal(over_budget(expenses, {"food": 50, "fun": 10}), ["fun"])
+assert_equal(over_budget(expenses, {"food": 50}), [])
+assert_equal(over_budget([], {"food": 50}), [])
+```
+```python test rename_category changes the expenses and counts them
+expenses = [
+    {"description": "Lunch", "category": "food", "amount": 9},
+    {"description": "Bus", "category": "travel", "amount": 3},
+    {"description": "Dinner", "category": "food", "amount": 20},
+]
+assert_equal(rename_category(expenses, "food", "eating out"), 2)
+assert_equal(expenses, [
+    {"description": "Lunch", "category": "eating out", "amount": 9},
+    {"description": "Bus", "category": "travel", "amount": 3},
+    {"description": "Dinner", "category": "eating out", "amount": 20},
+])
+assert_equal(rename_category(expenses, "rent", "home"), 0)
+```
+```js starter
+function totalsByCategory(expenses) {
+  let totals = {};
+  for (const expense of expenses) {
+    let category = expense["category"];
+    if (!Object.hasOwn(totals, category)) {
+      totals[category] = 0;
+    }
+    totals[category] += expense["amount"];
+  }
+  return totals;
+}
+
+function biggest(expenses) {
+}
+
+function overBudget(expenses, budgets) {
+}
+
+function renameCategory(expenses, oldName, newName) {
+}
+```
+```js test biggest finds the expense with the highest amount
+const lunch = { description: "Lunch", category: "food", amount: 9 };
+const rent = { description: "Rent", category: "home", amount: 600 };
+const bus = { description: "Bus", category: "travel", amount: 3 };
+assertEqual(biggest([lunch, rent, bus]), rent);
+assertEqual(biggest([rent, lunch]), rent);
+assertEqual(biggest([bus, lunch]), lunch);
+```
+```js test biggest handles no expenses and ties
+assertEqual(biggest([]), null);
+const tea = { description: "Tea", category: "food", amount: 4 };
+const cake = { description: "Cake", category: "food", amount: 4 };
+assertEqual(biggest([tea, cake]), tea);
+```
+```js test overBudget lists the categories that went over
+const expenses = [
+  { description: "Bus", category: "travel", amount: 15 },
+  { description: "Lunch", category: "food", amount: 30 },
+  { description: "Groceries", category: "food", amount: 21 },
+  { description: "Train", category: "travel", amount: 6 },
+];
+assertEqual(overBudget(expenses, { food: 50, travel: 20 }), ["food", "travel"]);
+assertEqual(overBudget(expenses, { food: 51, travel: 20 }), ["travel"]);
+assertEqual(overBudget(expenses, { food: 100, travel: 100 }), []);
+```
+```js test overBudget handles categories on only one side
+const expenses = [{ description: "Film", category: "fun", amount: 12 }];
+assertEqual(overBudget(expenses, { food: 50, fun: 10 }), ["fun"]);
+assertEqual(overBudget(expenses, { food: 50 }), []);
+assertEqual(overBudget([], { food: 50 }), []);
+```
+```js test renameCategory changes the expenses and counts them
+const expenses = [
+  { description: "Lunch", category: "food", amount: 9 },
+  { description: "Bus", category: "travel", amount: 3 },
+  { description: "Dinner", category: "food", amount: 20 },
+];
+assertEqual(renameCategory(expenses, "food", "eating out"), 2);
+assertEqual(expenses, [
+  { description: "Lunch", category: "eating out", amount: 9 },
+  { description: "Bus", category: "travel", amount: 3 },
+  { description: "Dinner", category: "eating out", amount: 20 },
+]);
+assertEqual(renameCategory(expenses, "rent", "home"), 0);
+```
+
+<Hint>`biggest` is the "find the biggest" pattern, but keep the whole expense and compare the amounts. Deal with an empty list first.</Hint>
+
+<Hint>For `over_budget`, get the totals for every category once, then loop over the budgets. A category with no expenses isn't in the totals, so look it up with a default of 0.</Hint>
+
+<Hint>For `rename_category`, loop over the expenses. When one has the old category, assign the new one to it, and add 1 to a count.</Hint>
+
+</Exercise>
+
+## Recap
+
+- Plan first: write down what the program should do, then choose the shape of its data.
+- Start with a few made-up records, so you can write and test functions before asking for input.
+- Give each function one job, and have it return its result. Functions that agree on the shape of the data can be combined.
+- Check input before changing anything, and let the main part of the program decide what to do about an error.
+- Keep your checks, and commit each version that works.
+
+That's the end of the Foundations track. You can now write programs that make decisions, repeat work, organize data and split into functions, find and fix what goes wrong, and keep your work safe and shared with git. You've also built one from start to finish. When you're ready for more, the CS for Working Devs track looks at the ideas underneath, like how to tell whether code is fast.

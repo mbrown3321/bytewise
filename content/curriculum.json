@@ -3,7 +3,7 @@
     {
       "slug": "foundations",
       "title": "Foundations",
-      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, working with data, how to debug your code, and how to save and share your work with git.",
+      "description": "Learn to program from scratch in Python or JavaScript: values and variables, decisions and loops, functions, collections, working with data, how to debug your code, how to save and share your work with git, and how to build a small program of your own.",
       "audience": "Complete beginners with no programming experience.",
       "modules": [
         {
@@ -299,6 +299,21 @@
               "summary": "Undo edits, staged files, and commits safely, then push your project to GitHub, clone it, and pull changes from other computers.",
               "minutes": 15,
               "file": "foundations/version-control/undoing-and-sharing.mdx"
+            }
+          ]
+        },
+        {
+          "slug": "putting-it-together",
+          "title": "Putting it together",
+          "description": "Use everything from this track to build one small program from start to finish.",
+          "lessons": [
+            {
+              "id": "build-a-small-project",
+              "slug": "build-a-small-project",
+              "title": "Build a small project",
+              "summary": "Build an expense tracker step by step: plan the data, write small functions, handle bad input, check your work, and make it your own.",
+              "minutes": 20,
+              "file": "foundations/putting-it-together/build-a-small-project.mdx"
             }
           ]
         }

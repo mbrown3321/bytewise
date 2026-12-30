@@ -8,7 +8,7 @@ Learn computer science and software development fundamentals through short lesso
 
 ## Tracks
 
-- **Foundations**: for complete beginners. Covers what a program is, variables, control flow, functions, collections, working with data, debugging, and git.
+- **Foundations**: for complete beginners. Covers what a program is, variables, control flow, functions, collections, working with data, debugging, git, and a small project to finish.
 - **CS for Working Devs**: for self-taught developers filling gaps. Covers Big-O, data structures and algorithms, memory, git internals, and testing.
 
 ## Stack
