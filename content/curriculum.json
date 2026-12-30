@@ -474,7 +474,7 @@
         {
           "slug": "c-and-assembly",
           "title": "Down to the machine: C and assembly",
-          "description": "Go below Python and JavaScript to see memory the way C does, with addresses you can read, and blocks you ask for and give back yourself.",
+          "description": "Go below Python and JavaScript to see memory the way C does, and the instructions a processor really runs.",
           "lessons": [
             {
               "id": "pointers-malloc-and-free",
@@ -483,6 +483,14 @@
               "summary": "Read enough C to follow a pointer, manage heap memory by hand with malloc and free, and see the bugs that garbage collectors save you from.",
               "minutes": 20,
               "file": "cs-for-working-devs/c-and-assembly/pointers-malloc-and-free.mdx"
+            },
+            {
+              "id": "from-c-to-assembly",
+              "slug": "from-c-to-assembly",
+              "title": "From C to assembly",
+              "summary": "Read the machine instructions a compiler makes from C, see how an if and a loop become jumps, and learn how Python and JavaScript get by without compiling first.",
+              "minutes": 20,
+              "file": "cs-for-working-devs/c-and-assembly/from-c-to-assembly.mdx"
             }
           ]
         },

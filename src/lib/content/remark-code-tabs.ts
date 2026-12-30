@@ -74,8 +74,9 @@ export const NEUTRAL_LANGUAGES: ReadonlySet<string> = new Set([
   "jsx",
   "vue",
   "angular-ts",
-  // C, for lessons on what happens below Python and JavaScript
+  // C and assembly, for lessons on what happens below Python and JavaScript
   "c",
+  "asm",
 ]);
 
 const PROGRAM_LANGUAGES: Record<string, CodeLanguage> = {

@@ -1,0 +1,465 @@
+A processor can't run C, any more than it can run Python or JavaScript. All it understands is **machine code**: numbers that stand for tiny steps like "copy this value there" or "add these two". In this lesson you'll take three small C functions, look at the machine code a compiler makes from them, and see what happens to an `if` and a loop on the way. If you haven't seen C before, [Pointers, malloc, and free](/learn/cs-for-working-devs/c-and-assembly/pointers-malloc-and-free) covers all you need.
+
+You're unlikely to write any of this by hand. But reading a little of it shows what your code costs, and what an interpreter does for you.
+
+## Machine code and assembly
+
+Here's a C function that adds two numbers:
+
+```c
+int add_tax(int amount, int tax) {
+    int total = amount + tax;
+    return total;
+}
+```
+
+A compiler turned it into 24 bytes of machine code. Here they are in hexadecimal, two digits to a byte:
+
+```text
+55 48 89 e5 89 7d fc 89 75 f8 8b 45 fc 03 45 f8 89 45 f4 8b 45 f4 5d c3
+```
+
+Nobody wants to read that. **Assembly** is the same instructions written as text, one per line. `03 45 f8`, for example, is `add eax, dword ptr [rbp - 8]`. Each line of assembly stands for one machine instruction, so nothing is hidden, unlike a line of C, which can turn into many.
+
+There's no single assembly language: each family of processors has its own instructions. This lesson uses **x86-64**, which Intel and AMD processors run. Macs with Apple silicon, and nearly all phones, run **ARM** instead. Its instructions have different names and details, but the ideas are the same.
+
+You can get a compiler to stop at the assembly with `-S`. This writes it to `add_tax.s`, and works on any computer with `clang`, because `-target` picks the processor to compile for:
+
+```console
+$ clang -target x86_64-linux-gnu -S -masm=intel add_tax.c
+```
+
+The real file also has comments, and directives such as `.globl`, which are notes to other tools. The listings here leave those out. They come from Apple clang 21, and another version may give slightly different code.
+
+## Registers
+
+Instructions mostly work on **registers**: a few slots inside the processor itself, each holding one value. x86-64 has 16 for general use, 8 bytes each. They're the fastest storage there is, but with so few, most values live in memory and visit a register only while they're being worked on.
+
+Each one has a fixed name. These are the main ones you'll meet here:
+
+| Register | Used for |
+| --- | --- |
+| `edi` | a function's first argument |
+| `esi` | its second argument |
+| `eax` | working things out, and the value a function returns |
+| `ecx` | working things out |
+| `rbp` | the address of the current stack frame |
+
+The names starting with `e` are the lower 4 bytes of a register, which is the size of an `int`. The full 8 bytes start with `r`, so `eax` is the lower half of `rax`. Addresses need all 8.
+
+The processor doesn't care which register holds an argument. That's an agreement, called a **calling convention**, so that code from different compilers can work together. This is the one Linux and Macs use on x86-64. Windows has its own.
+
+## Reading a function
+
+Here's all of `add_tax`:
+
+```asm
+add_tax:
+    push    rbp
+    mov     rbp, rsp
+    mov     dword ptr [rbp - 4], edi
+    mov     dword ptr [rbp - 8], esi
+    mov     eax, dword ptr [rbp - 4]
+    add     eax, dword ptr [rbp - 8]
+    mov     dword ptr [rbp - 12], eax
+    mov     eax, dword ptr [rbp - 12]
+    pop     rbp
+    ret
+```
+
+You need three things to read it:
+
+- **`mov a, b` copies `b` into `a`**, and `add a, b` adds `b` to `a`. The destination comes first, like `a = b` and `a += b`. (Some tools show another style, called AT&T, with the destination last and a `%` before each register.)
+- **Square brackets mean memory.** `[rbp - 4]` is the value at the address 4 below the one in `rbp`. It's C's `*p`, and `dword ptr` says to use 4 bytes.
+- **The first two lines and `pop rbp`** set up the function's [stack frame](/learn/cs-for-working-devs/memory/the-stack-and-the-heap) and put it away again. You can skip over them. `ret` goes back to the caller, using the return address kept on the stack.
+
+After that, each variable is just a fixed place in the frame, and its name is gone. The offsets are negative because the stack grows toward lower addresses, so the variables sit below the address in `rbp`. The middle six lines say:
+
+```text
+mov  [rbp - 4], edi       amount = first argument
+mov  [rbp - 8], esi       tax = second argument
+mov  eax, [rbp - 4]       eax = amount
+add  eax, [rbp - 8]       eax = eax + tax
+mov  [rbp - 12], eax      total = eax
+mov  eax, [rbp - 12]      return total
+```
+
+The last two lines store `eax` in `total`, then copy it straight back. That's because the compiler wasn't asked to optimize, so it follows the C line by line. You'll see what happens when it is.
+
+## How an if works
+
+There's no `if` instruction. The processor runs instructions in order, one after another, unless one tells it to **jump** somewhere else. An `if` is a comparison followed by a jump that only sometimes happens.
+
+This function charges 5 for shipping, or nothing for orders of 50 or more:
+
+```c
+int shipping(int total) {
+    int cost = 5;
+    if (total >= 50) {
+        cost = 0;
+    }
+    return cost;
+}
+```
+
+```asm
+shipping:
+    push    rbp
+    mov     rbp, rsp
+    mov     dword ptr [rbp - 4], edi
+    mov     dword ptr [rbp - 8], 5
+    cmp     dword ptr [rbp - 4], 50
+    jl      .LBB0_2
+    mov     dword ptr [rbp - 8], 0
+.LBB0_2:
+    mov     eax, dword ptr [rbp - 8]
+    pop     rbp
+    ret
+```
+
+- `cmp` compares `total` with 50, and the processor remembers the result.
+- `jl` means "jump if less". If `total` was less than 50, it jumps to the **label** `.LBB0_2`. Otherwise it does nothing, and the next line runs.
+- A label isn't an instruction. It's a name for a place in the code, which becomes an address in the machine code.
+
+The test has been turned around. The C says "if `total` is at least 50, do this", and the assembly says "if it's less than 50, skip this". Compilers do that because skipping the body takes only one jump.
+
+The other conditional jumps work the same way: `jg` for greater, `je` for equal, `jne` for not equal, and `jge` and `jle` for "or equal". A plain `jmp` always jumps.
+
+## How a loop works
+
+Jumping forward skips code. Jumping backward repeats it, and that's all a loop is:
+
+```c
+int sum_to(int n) {
+    int sum = 0;
+    int i = 1;
+    while (i <= n) {
+        sum = sum + i;
+        i = i + 1;
+    }
+    return sum;
+}
+```
+
+The compiler turns it into this. The comments after each `;` are added here:
+
+```asm
+sum_to:
+    push    rbp
+    mov     rbp, rsp
+    mov     dword ptr [rbp - 4], edi     ; n
+    mov     dword ptr [rbp - 8], 0       ; sum = 0
+    mov     dword ptr [rbp - 12], 1      ; i = 1
+.LBB0_1:
+    mov     eax, dword ptr [rbp - 12]
+    cmp     eax, dword ptr [rbp - 4]     ; compare i with n
+    jg      .LBB0_3                      ; if i > n, leave the loop
+    mov     eax, dword ptr [rbp - 8]
+    add     eax, dword ptr [rbp - 12]
+    mov     dword ptr [rbp - 8], eax     ; sum = sum + i
+    mov     eax, dword ptr [rbp - 12]
+    add     eax, 1
+    mov     dword ptr [rbp - 12], eax    ; i = i + 1
+    jmp     .LBB0_1                      ; back to the top
+.LBB0_3:
+    mov     eax, dword ptr [rbp - 8]
+    pop     rbp
+    ret
+```
+
+The condition is at the top, turned around again: "if `i` is greater than `n`, leave". At the bottom, `jmp` goes back to check it again. `for` loops, `break` and `continue` are built from the same two pieces, a comparison and a jump.
+
+Notice that `sum = sum + i` takes three instructions: load it, add to it, store it. Instructions like `mov` and `add` can use only one place in memory at a time, so adding one variable to another has to go through a register. (`i = i + 1` could be a single `add`, but without optimization the compiler uses the same pattern for everything.)
+
+## What the optimizer does
+
+So far the compiler has translated the C literally, which is easy to follow but slow. Real programs are built with optimization turned on. Here's `sum_to` again, compiled with `-O1`, the first level:
+
+```asm
+sum_to:
+    test    edi, edi
+    jle     .LBB0_1
+    lea     eax, [rdi - 1]
+    lea     ecx, [rdi - 2]
+    imul    rcx, rax
+    shr     rcx
+    lea     eax, [rcx + 2*rdi]
+    dec     eax
+    ret
+.LBB0_1:
+    xor     eax, eax
+    ret
+```
+
+You don't need to follow every line to spot what's missing: nothing jumps backward. **The loop is gone.** The compiler recognized that adding up 1 to `n` has a formula, and wrote that instead: a multiplication (`imul`), a halving (`shr`) and a few additions. (`lea` is the exception to the rule about square brackets: it works out the sum inside them and keeps the answer, without touching memory.) The C is O(n), and the machine code is O(1). The variables have gone from memory too, so there's no stack frame to set up.
+
+A compiler can change anything it likes, as long as the program's results stay the same. So the C you write describes what you want, not what the processor will do step by step.
+
+## What Python and JavaScript do instead
+
+You run a Python or JavaScript program without compiling it first, so where does its machine code come from?
+
+**CPython** does compile your code, but not to machine code. It makes **bytecode**: instructions for an imaginary, simpler machine. Python's `dis` module shows it. This is `add_tax` written in Python, on Python 3.14 (with the line numbers left out):
+
+```text
+RESUME                   0
+LOAD_FAST_BORROW_LOAD_FAST_BORROW 1 (amount, tax)
+BINARY_OP                0 (+)
+STORE_FAST               2 (total)
+LOAD_FAST_BORROW         2 (total)
+RETURN_VALUE
+```
+
+It has the same shape as the assembly: load two values, add them, store the result, load it, return. (`RESUME` is bookkeeping, and the long name is two loads combined into one instruction.) But no processor runs these. The **interpreter**, a compiled C program, does: it loops over the bytecode, works out what each instruction is, and runs the machine code for it. So each step costs many machine instructions instead of one.
+
+The add is where that shows most. In C, both values are known to be `int`s when the program is compiled, so `+` is a single `add`. In Python and JavaScript, `+` has to look at the values each time, because they could be anything:
+
+<CodeTabs>
+```python
+def add_tax(amount, tax):
+    total = amount + tax
+    return total
+
+print(add_tax(20, 4))
+print(add_tax("20", "4"))
+```
+```js
+function addTax(amount, tax) {
+  const total = amount + tax;
+  return total;
+}
+
+console.log(addTax(20, 4));
+console.log(addTax("20", "4"));
+```
+</CodeTabs>
+
+```text
+24
+204
+```
+
+**JavaScript engines** start the same way, by interpreting bytecode. But they watch which functions run often, and compile those to machine code while the program is running. This is a **just-in-time (JIT) compiler**. It bets on what it has seen so far: if `addTax` has only ever been given small whole numbers, V8 makes machine code for adding those, with a quick check first. If a string turns up, the check fails, and it falls back to the slower code that handles anything. That's why JavaScript usually runs faster when a function always gets the same types of values.
+
+CPython has been gaining a JIT too, but it's still experimental in 3.14, and off unless you turn it on.
+
+If you'd like to see what your own C turns into, [Compiler Explorer](https://godbolt.org/) shows the assembly beside the code as you type.
+
+## Check your understanding
+
+<Quiz title="From C to assembly">
+  <Question id="what-is-assembly">
+    What's the difference between assembly and machine code?
+    <Option>Assembly is a higher-level language, where one line can become many machine instructions</Option>
+    <Option correct>They're the same instructions: assembly is text for people, and machine code is the bytes the processor runs</Option>
+    <Option>Assembly runs on any processor, and machine code only on one kind</Option>
+    <Explanation>Each line of assembly stands for one machine instruction. Both are specific to a family of processors, such as x86-64 or ARM.</Explanation>
+  </Question>
+
+  <Question id="read-instructions">
+    `ecx` holds 3. What's in `eax` after `mov eax, 10`, then `add eax, ecx`, then `mov ecx, eax`?
+    <Option>3</Option>
+    <Option>10</Option>
+    <Option correct>13</Option>
+    <Explanation>The destination comes first. `eax` becomes 10, then 10 + 3 = 13. The last line copies 13 into `ecx`, and leaves `eax` as it was.</Explanation>
+  </Question>
+
+  <Question id="skip-the-body">
+    A compiler turns `if (stock == 0) { reorder(); }` into a `cmp` of `stock` with 0, followed by a jump past the call. Which jump is it?
+    <Option>`je`, jump if equal</Option>
+    <Option correct>`jne`, jump if not equal</Option>
+    <Option>`jmp`, always jump</Option>
+    <Explanation>The jump skips the body, so it has to happen when the condition is false: when `stock` is not equal to 0.</Explanation>
+  </Question>
+
+  <Question id="bytecode">
+    What runs Python's bytecode?
+    <Option>The processor, directly</Option>
+    <Option correct>The Python interpreter, a compiled program that carries out each instruction</Option>
+    <Option>The operating system</Option>
+    <Explanation>Bytecode is for an imaginary machine. The interpreter reads each bytecode instruction and runs machine code that does what it says.</Explanation>
+  </Question>
+</Quiz>
+
+## Try it yourself
+
+<Exercise id="tiny-processor">
+
+Write an interpreter for a tiny assembly language. `run(program, registers)` runs the program, starting with the values in `registers`, a dict (an object in JavaScript) from register names to whole numbers. It returns a dict (or object) of every register and its value at the end.
+
+A program is a list of instructions, and each instruction is a list:
+
+- `["mov", "eax", 5]` sets `eax` to 5.
+- `["add", "eax", 5]` adds 5 to `eax`.
+- `["cmp", "eax", 5]` compares `eax` with 5, and remembers which is bigger, or that they're equal, until the next `cmp`. Changing the register afterwards doesn't change the result.
+- `["jmp", "top"]` jumps to the label `top`.
+- `["je", "top"]`, `["jl", "top"]` and `["jg", "top"]` jump only if, in the last `cmp`, the first value was equal to, less than, or greater than the second.
+- `["label", "top"]` marks a place to jump to, and does nothing when it's run.
+
+The last item of `mov`, `add` and `cmp` is either a number or the name of a register, as in `["add", "eax", "ecx"]`. A label can come before or after the jumps that use it. The program ends when it runs past its last instruction.
+
+```python starter
+def run(program, registers):
+    pass
+```
+```python test moves and adds
+program = [
+    ["mov", "eax", 5],
+    ["mov", "ecx", "eax"],
+    ["add", "ecx", 3],
+    ["add", "eax", "ecx"],
+]
+assert_equal(run(program, {}), {"eax": 13, "ecx": 8})
+assert_equal(run([["add", "eax", "edi"]], {"eax": 1, "edi": -4}), {"eax": -3, "edi": -4})
+assert_equal(run([], {"edi": 7}), {"edi": 7})
+```
+```python test skips code with a conditional jump
+shipping = [
+    ["mov", "eax", 5],
+    ["cmp", "edi", 50],
+    ["jl", "done"],
+    ["mov", "eax", 0],
+    ["label", "done"],
+]
+assert_equal(run(shipping, {"edi": 49})["eax"], 5)
+assert_equal(run(shipping, {"edi": 50})["eax"], 0)
+```
+```python test loops with a backward jump
+sum_to = [
+    ["mov", "eax", 0],
+    ["mov", "ecx", 1],
+    ["label", "top"],
+    ["cmp", "ecx", "edi"],
+    ["jg", "done"],
+    ["add", "eax", "ecx"],
+    ["add", "ecx", 1],
+    ["jmp", "top"],
+    ["label", "done"],
+]
+assert_equal(run(sum_to, {"edi": 4}), {"edi": 4, "eax": 10, "ecx": 5})
+assert_equal(run(sum_to, {"edi": 0})["eax"], 0)
+```
+```python test takes each jump only when it should
+def jumps(jump, first, second):
+    program = [
+        ["mov", "eax", 1],
+        ["cmp", "edi", "esi"],
+        [jump, "end"],
+        ["mov", "eax", 0],
+        ["label", "end"],
+    ]
+    return run(program, {"edi": first, "esi": second})["eax"] == 1
+
+pairs = [(3, 3), (-2, 3), (3, -2)]
+assert_equal([jumps("je", a, b) for a, b in pairs], [True, False, False])
+assert_equal([jumps("jl", a, b) for a, b in pairs], [False, True, False])
+assert_equal([jumps("jg", a, b) for a, b in pairs], [False, False, True])
+assert_equal([jumps("jmp", a, b) for a, b in pairs], [True, True, True])
+```
+```python test remembers the last comparison
+program = [
+    ["cmp", "edi", 10],
+    ["add", "edi", 90],
+    ["jl", "small"],
+    ["mov", "eax", 1],
+    ["jmp", "end"],
+    ["label", "small"],
+    ["mov", "eax", 2],
+    ["jl", "end"],
+    ["add", "eax", 5],
+    ["label", "end"],
+]
+assert_equal(run(program, {"edi": 4}), {"edi": 94, "eax": 2})
+assert_equal(run(program, {"edi": 12}), {"edi": 102, "eax": 1})
+```
+```js starter
+function run(program, registers) {
+}
+```
+```js test moves and adds
+const program = [
+  ["mov", "eax", 5],
+  ["mov", "ecx", "eax"],
+  ["add", "ecx", 3],
+  ["add", "eax", "ecx"],
+];
+assertEqual(run(program, {}), { eax: 13, ecx: 8 });
+assertEqual(run([["add", "eax", "edi"]], { eax: 1, edi: -4 }), { eax: -3, edi: -4 });
+assertEqual(run([], { edi: 7 }), { edi: 7 });
+```
+```js test skips code with a conditional jump
+const shipping = [
+  ["mov", "eax", 5],
+  ["cmp", "edi", 50],
+  ["jl", "done"],
+  ["mov", "eax", 0],
+  ["label", "done"],
+];
+assertEqual(run(shipping, { edi: 49 }).eax, 5);
+assertEqual(run(shipping, { edi: 50 }).eax, 0);
+```
+```js test loops with a backward jump
+const sumTo = [
+  ["mov", "eax", 0],
+  ["mov", "ecx", 1],
+  ["label", "top"],
+  ["cmp", "ecx", "edi"],
+  ["jg", "done"],
+  ["add", "eax", "ecx"],
+  ["add", "ecx", 1],
+  ["jmp", "top"],
+  ["label", "done"],
+];
+assertEqual(run(sumTo, { edi: 4 }), { edi: 4, eax: 10, ecx: 5 });
+assertEqual(run(sumTo, { edi: 0 }).eax, 0);
+```
+```js test takes each jump only when it should
+function jumps(jump, first, second) {
+  const program = [
+    ["mov", "eax", 1],
+    ["cmp", "edi", "esi"],
+    [jump, "end"],
+    ["mov", "eax", 0],
+    ["label", "end"],
+  ];
+  return run(program, { edi: first, esi: second }).eax === 1;
+}
+
+const pairs = [[3, 3], [-2, 3], [3, -2]];
+assertEqual(pairs.map(([a, b]) => jumps("je", a, b)), [true, false, false]);
+assertEqual(pairs.map(([a, b]) => jumps("jl", a, b)), [false, true, false]);
+assertEqual(pairs.map(([a, b]) => jumps("jg", a, b)), [false, false, true]);
+assertEqual(pairs.map(([a, b]) => jumps("jmp", a, b)), [true, true, true]);
+```
+```js test remembers the last comparison
+const program = [
+  ["cmp", "edi", 10],
+  ["add", "edi", 90],
+  ["jl", "small"],
+  ["mov", "eax", 1],
+  ["jmp", "end"],
+  ["label", "small"],
+  ["mov", "eax", 2],
+  ["jl", "end"],
+  ["add", "eax", 5],
+  ["label", "end"],
+];
+assertEqual(run(program, { edi: 4 }), { edi: 94, eax: 2 });
+assertEqual(run(program, { edi: 12 }), { edi: 102, eax: 1 });
+```
+
+<Hint>Keep the index of the current instruction in a variable, and use a `while` loop. Most instructions add 1 to the index. A jump sets it to somewhere else.</Hint>
+
+<Hint>Before running anything, go through the program once and record the index of each label, so that a jump can look up where to go.</Hint>
+
+<Hint>For `cmp`, store the first value minus the second. `je` jumps if that's 0, `jl` if it's negative, and `jg` if it's positive.</Hint>
+
+</Exercise>
+
+## Key takeaways
+
+- A processor runs only machine code. Assembly is the same instructions written as text, and each family of processors has its own.
+- Registers are a few very fast slots inside the processor. Values are loaded from memory into registers, worked on, and stored back.
+- An `if` is a comparison and a jump that skips code. A loop is a jump back to earlier code.
+- An optimizing compiler keeps your program's results, not its steps. It can remove variables, and even whole loops.
+- CPython runs bytecode in an interpreter, so each step costs many machine instructions. JavaScript engines also compile busy functions to machine code as the program runs.

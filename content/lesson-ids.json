@@ -54,6 +54,7 @@
     "the-stack-and-the-heap",
     "references-copies-and-garbage-collection",
     "pointers-malloc-and-free",
+    "from-c-to-assembly",
     "gits-object-model",
     "branches-head-and-refs",
     "merging-and-rebasing-under-the-hood",
