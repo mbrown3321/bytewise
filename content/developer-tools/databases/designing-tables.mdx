@@ -1,0 +1,389 @@
+An online shop keeps its orders in one big table, and every order carries the customer's address. One customer has ordered hundreds of times. Some of those rows say Hill Road and others say Dock Street. Did they move? Is one a mistake? The database can't tell you, because one column is being used for two things: where the customer lives, and where each order was sent.
+
+That isn't a bug in anyone's code. It's a problem with the design of the tables. In this lesson you'll take a table like that apart, rebuild it as several smaller ones, and get the database to refuse bad data.
+
+## One table for everything
+
+To follow along, you need the practice Postgres server from [the psql lesson](/learn/developer-tools/databases/exploring-postgres-with-psql). If you removed it, start a new one, and give it a few seconds:
+
+```bash
+docker run -d --name db -e POSTGRES_PASSWORD=practice postgres:17-alpine
+```
+
+Open psql with `docker exec -it db psql -U postgres`, then create a database for this lesson and connect to it:
+
+```text
+postgres=# CREATE DATABASE store;
+CREATE DATABASE
+postgres=# \c store
+You are now connected to database "store" as user "postgres".
+```
+
+Here's the shop's big table, cut down to four orders. Paste it in:
+
+```sql
+CREATE TABLE order_sheet (
+  order_id integer,
+  ordered_on date,
+  customer text,
+  email text,
+  address text,
+  items text
+);
+
+INSERT INTO order_sheet VALUES
+  (1, '2026-03-02', 'Ana Silva', 'ana@example.com', '12 Hill Road', '2 x Mug, 1 x Teapot'),
+  (2, '2026-03-05', 'Ben Okafor', 'ben@example.com', '4 Mill Lane', '1 x Mug'),
+  (3, '2026-04-18', 'Ana Silva', 'ana@example.com', '8 Dock Street', '1 x Teapot'),
+  (4, '2026-04-20', 'Chloe Martin', 'chloe@example.com', '31 Park Avenue', '6 x Mug');
+```
+
+It looks like a spreadsheet, and it's a natural first attempt. But the same fact, such as Ana's address, is stored once per order, and that causes trouble:
+
+- **Changing a fact means finding every copy.** Miss one, and the rows disagree.
+- **Some facts have nowhere to go.** You can't store a customer who hasn't ordered yet.
+- **Deleting one thing loses another.** Delete Ben's only order, and you've lost Ben's address too.
+
+The `items` column has a different problem: it packs a list into one piece of text. To count the mugs sold, you'd have to pull that text apart, and searching it for "Mug" would also find a "Mug rack".
+
+## One table for each kind of thing
+
+The fix starts with a question: **what kinds of thing does this data describe?** Here there are three: customers, orders and products. Each gets its own table, with one **row** for each customer, order or product, and one **column** for each fact about it.
+
+To decide where a column belongs, ask what the fact is about. An address is about a customer. A date is about an order. A price is about a product.
+
+Start with customers:
+
+```sql
+CREATE TABLE customers (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL UNIQUE,
+  address text NOT NULL
+);
+```
+
+Each column has a name, a **type**, and sometimes extra rules, which you'll come to below.
+
+### Choosing types
+
+The type decides which values a column accepts, and how they sort and compare. These cover most needs:
+
+| Type | For |
+| --- | --- |
+| `text` | Names, emails, anything written |
+| `integer`, `bigint` | Whole numbers (`bigint` for very large ones) |
+| `numeric(8, 2)` | Exact decimals, such as money: up to 8 digits, 2 of them after the point |
+| `boolean` | True or false |
+| `date` | A day |
+| `timestamptz` | An exact moment, such as when a payment was made |
+
+`numeric` matters for money because ordinary decimals [aren't always exact](/learn/foundations/values-and-variables/working-with-numbers).
+
+Pick the type that matches the meaning, rather than storing everything as `text`. As text, `'10'` sorts before `'9'`, and nothing stops someone saving "next Tuesday" as a date. With a real `date` column, the server refuses it:
+
+```text
+store=# INSERT INTO order_sheet (order_id, ordered_on) VALUES (5, 'next Tuesday');
+ERROR:  invalid input syntax for type date: "next Tuesday"
+LINE 1: ...NTO order_sheet (order_id, ordered_on) VALUES (5, 'next Tues...
+                                                             ^
+```
+
+Not every number should be a number, though. Phone numbers and postcodes are text: you never add them up, and a number would lose a leading zero.
+
+### Primary keys
+
+You saw primary and foreign keys in the output of `\d orders` in the psql lesson. Now you get to choose them.
+
+Every table needs a way to point at exactly one row. That's the **primary key**: a column whose value is different in every row, and never missing.
+
+You could use the email, since no two customers share one. But people change their email address, and then every other table that refers to it would have to change too. So most tables use an `id` that means nothing and never needs to change. `GENERATED ALWAYS AS IDENTITY` tells Postgres to number the rows itself.
+
+The email still has to be unique, so it gets its own rule, `UNIQUE`.
+
+### Moving the customers across
+
+Which customers does the old table know about? `SELECT DISTINCT` leaves out repeated rows, so it should give one row for each:
+
+```text
+store=# SELECT DISTINCT customer, email, address FROM order_sheet ORDER BY email, address;
+   customer   |       email       |    address
+--------------+-------------------+----------------
+ Ana Silva    | ana@example.com   | 12 Hill Road
+ Ana Silva    | ana@example.com   | 8 Dock Street
+ Ben Okafor   | ben@example.com   | 4 Mill Lane
+ Chloe Martin | chloe@example.com | 31 Park Avenue
+(4 rows)
+```
+
+Three customers, but four rows. The disagreement was there all along, and splitting the table has brought it into the open. `customers` has room for only one Ana, so somebody has to decide which address is right.
+
+Perhaps both are. Order 1 may well have gone to Hill Road, before Ana moved. "Where Ana lives" and "where this order was sent" are two different facts, so they need two columns. The first belongs in `customers`, and the second will go in `orders`.
+
+Say you've asked Ana, and they live at Dock Street now. With so few customers, you can type them in:
+
+```sql
+INSERT INTO customers (name, email, address) VALUES
+  ('Ana Silva', 'ana@example.com', '8 Dock Street'),
+  ('Ben Okafor', 'ben@example.com', '4 Mill Lane'),
+  ('Chloe Martin', 'chloe@example.com', '31 Park Avenue'),
+  ('Dev Patel', 'dev@example.com', '7 Station Road');
+```
+
+Dev is new, and hasn't ordered anything yet. The old table had no place for them, but this one does.
+
+## Connecting tables with foreign keys
+
+An order belongs to a customer. Instead of copying the customer's details into the order, store the customer's `id`:
+
+```sql
+CREATE TABLE orders (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id integer NOT NULL REFERENCES customers (id),
+  ordered_on date NOT NULL,
+  ship_to text NOT NULL
+);
+```
+
+`REFERENCES customers (id)` makes `customer_id` a **foreign key**: its value must be the `id` of a row in `customers`.
+
+This is a **one-to-many** relationship: one customer can have many orders, and each order has one customer. The foreign key always goes on the "many" side. The other way round, a customer would need a column holding a list of orders, which is the `items` problem again.
+
+### Moving the orders across
+
+An `INSERT` can take its rows from a `SELECT` instead of a list of `VALUES`, so you can fill `orders` from the old table. Each order needs its customer's `id`, so match the two tables up by email. That's a **join**: it pairs each row of one table with the rows it matches in another. With two tables in play, `customers.id` means the `id` column of `customers`.
+
+```sql
+INSERT INTO orders (customer_id, ordered_on, ship_to)
+SELECT customers.id, order_sheet.ordered_on, order_sheet.address
+FROM order_sheet
+JOIN customers ON customers.email = order_sheet.email
+ORDER BY order_sheet.order_id;
+```
+
+```text
+store=# SELECT * FROM orders ORDER BY id;
+ id | customer_id | ordered_on |    ship_to
+----+-------------+------------+----------------
+  1 |           1 | 2026-03-02 | 12 Hill Road
+  2 |           2 | 2026-03-05 | 4 Mill Lane
+  3 |           1 | 2026-04-18 | 8 Dock Street
+  4 |           3 | 2026-04-20 | 31 Park Avenue
+(4 rows)
+```
+
+Ana is customer 1, so orders 1 and 3 are theirs, and each one still says where it was sent. If Ana moves again, you change one row in `customers`, and the old orders stay as they were.
+
+### The database keeps the link valid
+
+A foreign key is more than a note to other developers. The server checks it on every change. You can't add an order for a customer who doesn't exist:
+
+```text
+store=# INSERT INTO orders (customer_id, ordered_on, ship_to) VALUES (99, '2026-05-01', '1 High Street');
+ERROR:  insert or update on table "orders" violates foreign key constraint "orders_customer_id_fkey"
+DETAIL:  Key (customer_id)=(99) is not present in table "customers".
+```
+
+And you can't delete a customer who still has orders:
+
+```text
+store=# DELETE FROM customers WHERE id = 1;
+ERROR:  update or delete on table "customers" violates foreign key constraint "orders_customer_id_fkey" on table "orders"
+DETAIL:  Key (id)=(1) is still referenced from table "orders".
+```
+
+That refusal is the default, and usually what you want. When the rows on the "many" side make no sense alone, you can add `ON DELETE CASCADE` to the foreign key, and they're deleted along with the row they point to. Use it with care, since one `DELETE` can then remove far more than you typed. When you delete by hand, do it inside a transaction, so you can still roll back.
+
+## Many-to-many needs a table in the middle
+
+That leaves the products. One order can include many products, and one product can be in many orders. That's a **many-to-many** relationship, and a single foreign key can't describe it. `product_id` on an order would allow only one product per order, and `order_id` on a product would allow it to be sold only once.
+
+The answer is a third table, with one row for each *pairing* of an order and a product. It's called a **join table**:
+
+```sql
+CREATE TABLE products (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  price numeric(8, 2) NOT NULL CHECK (price >= 0)
+);
+
+CREATE TABLE order_items (
+  order_id integer NOT NULL REFERENCES orders (id),
+  product_id integer NOT NULL REFERENCES products (id),
+  quantity integer NOT NULL CHECK (quantity > 0),
+  unit_price numeric(8, 2) NOT NULL CHECK (unit_price >= 0),
+  PRIMARY KEY (order_id, product_id)
+);
+
+INSERT INTO products (name, price) VALUES
+  ('Mug', 8.00),
+  ('Teapot', 25.00);
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES
+  (1, 1, 2, 8.00),
+  (1, 2, 1, 25.00),
+  (2, 1, 1, 8.00),
+  (3, 2, 1, 25.00),
+  (4, 1, 6, 8.00);
+```
+
+A many-to-many relationship is really two one-to-many ones: an order has many items, and a product appears in many items.
+
+The primary key here is the *pair* of columns. Each order can list a product only once, and wanting two mugs means a `quantity` of 2, not a second row. The table is also the right home for facts about the pairing itself, like the quantity, which belongs to neither the order nor the product alone.
+
+Counting the mugs sold no longer means picking text apart:
+
+```text
+store=# SELECT sum(quantity) FROM order_items WHERE product_id = 1;
+ sum
+-----
+   9
+(1 row)
+```
+
+## Rules the data can't break
+
+You've already used several **constraints**: rules that every row must follow. Here they are together:
+
+| Constraint | The rule |
+| --- | --- |
+| `NOT NULL` | There must be a value |
+| `UNIQUE` | No two rows can have the same value |
+| `CHECK (...)` | The condition can't be false |
+| `PRIMARY KEY` | Unique and not null: this identifies the row |
+| `REFERENCES` | A value must exist in the other table |
+
+When a change would break one, the server refuses the whole statement and tells you which rule it was:
+
+```text
+store=# UPDATE order_items SET quantity = 0 WHERE order_id = 1 AND product_id = 1;
+ERROR:  new row for relation "order_items" violates check constraint "order_items_quantity_check"
+DETAIL:  Failing row contains (1, 1, 0, 8.00).
+```
+
+```text
+store=# UPDATE customers SET email = 'ana@example.com' WHERE id = 2;
+ERROR:  duplicate key value violates unique constraint "customers_email_key"
+DETAIL:  Key (email)=(ana@example.com) already exists.
+```
+
+Your application should check its input too, so it can show a friendly message. But the application isn't the only thing that writes to a database. There are scripts, imports, older versions of the code, and people using psql. A constraint covers all of them. It also covers two requests that arrive at the same moment: both could look for an email, find it free, and try to save it, and only the constraint is sure to stop the second.
+
+`NULL` slips past some of these rules. A `CHECK` on a missing value isn't false, so it passes. A `UNIQUE` column can hold any number of `NULL`s, and a foreign key that's `NULL` points at nothing, which is allowed. So make columns `NOT NULL` unless you can say what a missing value would mean.
+
+You can add a rule later with `ALTER TABLE`, but Postgres checks the existing rows first, and refuses if any of them break it. It's much easier to add constraints on the first day than after a year of bad rows.
+
+## Store each fact once
+
+You've just done what's called **normalization**: rearranging tables so that each fact is stored in one place. There's formal theory behind it, but these questions get you most of the way:
+
+- **If this fact changes, how many rows do I have to update?** If it's more than one, it probably belongs in another table.
+- **Does this column hold a list?** Give the list its own table, with one row per item. Columns named `phone1`, `phone2` and `phone3` are a list too.
+- **Is this column about the thing the table is named after?** If not, it belongs somewhere else.
+
+The price of splitting tables up is that you have to put them back together to read them. This query joins all four tables to list what each customer ordered. `AS` gives a column a different name in the result:
+
+```text
+store=# SELECT orders.id, customers.name, products.name AS product, order_items.quantity
+store-# FROM orders
+store-# JOIN customers ON customers.id = orders.customer_id
+store-# JOIN order_items ON order_items.order_id = orders.id
+store-# JOIN products ON products.id = order_items.product_id
+store-# ORDER BY orders.id, products.id;
+ id |     name     | product | quantity
+----+--------------+---------+----------
+  1 | Ana Silva    | Mug     |        2
+  1 | Ana Silva    | Teapot  |        1
+  2 | Ben Okafor   | Mug     |        1
+  3 | Ana Silva    | Teapot  |        1
+  4 | Chloe Martin | Mug     |        6
+(5 rows)
+```
+
+Databases are built for this. Postgres gives every primary key an index, so finding a row by its `id` is quick even in a huge table ([B-trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) are why). It doesn't do the same for foreign keys, so a big table may need an index on a column like `customer_id`.
+
+## When a copy is the right choice
+
+Look again at `order_items`. It has a `unit_price`, but `products` already has a `price`. Isn't that the same fact twice?
+
+See what happens when the price of a mug goes up:
+
+```text
+store=# UPDATE products SET price = 9.50 WHERE name = 'Mug';
+UPDATE 1
+store=# SELECT order_id, quantity, unit_price FROM order_items WHERE product_id = 1 ORDER BY order_id;
+ order_id | quantity | unit_price
+----------+----------+------------
+        1 |        2 |       8.00
+        2 |        1 |       8.00
+        4 |        6 |       8.00
+(3 rows)
+```
+
+The old orders still say 8.00, and they should, because that's what people paid. "What a mug costs now" and "what this customer paid for a mug" are two different facts that happened to start out equal. Without `unit_price`, raising a price would rewrite the history of every past order.
+
+`ship_to` is the same idea. It often matches the customer's address, but it records where that order went, so it must *not* change when the customer moves.
+
+The other good reason to keep a copy is speed. If a page shows a product's average rating thousands of times a minute, you might store the average instead of working it out from every review each time. This really is the same fact twice, so you take on the job of updating the copy whenever the original changes. If you ever forget, they disagree, and you're back at the start of this lesson.
+
+So start with each fact in one place. Add a copy when you've measured a real problem, and make sure you can rebuild it from the original.
+
+When you've finished, quit psql with `\q`, then remove the practice server and its data:
+
+```bash
+docker rm -f -v db
+```
+
+## Check your understanding
+
+<Quiz title="Designing tables">
+  <Question id="where-the-key-goes">
+    An author can write many books, and each book in your database has exactly one author. Where does the foreign key go?
+    <Option>`book_id` on the `authors` table</Option>
+    <Option correct>`author_id` on the `books` table</Option>
+    <Option>In a join table with `author_id` and `book_id`</Option>
+    <Explanation>This is one-to-many, so the key goes on the "many" side: each book points to its one author. A `book_id` on the author would allow only one book each. You'd need a join table if a book could have several authors.</Explanation>
+  </Question>
+
+  <Question id="students-and-courses">
+    Students take many courses, and each course has many students. You also need to store each student's grade in each course. Where does the grade go?
+    <Option>On the `students` table</Option>
+    <Option>On the `courses` table</Option>
+    <Option correct>On the join table that links students and courses</Option>
+    <Explanation>A grade is about one student in one course, which is exactly what a row of the join table stands for. On `students`, there would be room for only one grade, whatever the course.</Explanation>
+  </Question>
+
+  <Question id="why-constraint">
+    Your sign-up code already checks that an email isn't taken before saving a new customer. Why add `UNIQUE` to the column as well?
+    <Option>It makes the check in the code unnecessary, so you can show no message at all</Option>
+    <Option correct>Two sign-ups at the same moment could both pass the check, and other programs might not check at all</Option>
+    <Option>Without it, the column can't be searched</Option>
+    <Explanation>There's a gap between checking and saving, and another request can slip into it. The constraint is enforced by the server on every write, whoever makes it. Keep the check in your code too, for a friendlier message.</Explanation>
+  </Question>
+
+  <Question id="check-and-null">
+    A column is declared as `age integer CHECK (age >= 18)`. Which of these values does it accept?
+    <Option>17</Option>
+    <Option correct>`NULL`</Option>
+    <Option>Neither</Option>
+    <Explanation>A `CHECK` refuses a row only when the condition is false. Comparing a missing value gives neither true nor false, so `NULL` is accepted. Add `NOT NULL` if the age is required.</Explanation>
+  </Question>
+
+  <Question id="fair-copy">
+    Which of these copies is storing a *different* fact, rather than the same fact twice?
+    <Option>The customer's current email on every one of their orders, to save a join</Option>
+    <Option>The number of reviews on each product, so the page loads faster</Option>
+    <Option correct>The tax rate on each invoice, copied from the settings when the invoice was made</Option>
+    <Explanation>The rate that applied to an invoice stays the same when the current rate changes, so it's a fact about the invoice. The other two have to be updated whenever the original changes. They may be worth it for speed, but they can go out of date.</Explanation>
+  </Question>
+</Quiz>
+
+## Key takeaways
+
+- Give each kind of thing its own table, with a row for each one and a column for each fact about it.
+- Choose the type that matches the meaning. Use `numeric` for money, real dates for dates, and `text` for phone numbers.
+- A primary key identifies one row. An `id` with no meaning is a safe choice, because it never needs to change.
+- For one-to-many, put a foreign key on the "many" side. For many-to-many, add a join table with a key to each side.
+- Constraints make the database refuse bad data, whoever sends it. Add them from the start, and make columns `NOT NULL` unless a missing value means something.
+- Store each fact once. If changing a fact means updating many rows, it's in the wrong table.
+- A copy is fine when it records what was true at the time, or when you've measured a need for speed and have a plan to keep it up to date.

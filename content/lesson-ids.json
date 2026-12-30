@@ -57,7 +57,8 @@
     "branches-head-and-refs",
     "merging-and-rebasing-under-the-hood",
     "docker-images-and-containers",
-    "exploring-postgres-with-psql"
+    "exploring-postgres-with-psql",
+    "designing-tables"
   ],
   "retired": []
 }
