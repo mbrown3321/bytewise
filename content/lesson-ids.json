@@ -58,7 +58,8 @@
     "merging-and-rebasing-under-the-hood",
     "docker-images-and-containers",
     "exploring-postgres-with-psql",
-    "designing-tables"
+    "designing-tables",
+    "joins-and-grouping"
   ],
   "retired": []
 }

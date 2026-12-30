@@ -631,6 +631,14 @@
               "summary": "Split one messy table into several that can't contradict each other, using keys, relationships and constraints, and learn when a copy is worth keeping.",
               "minutes": 18,
               "file": "developer-tools/databases/designing-tables.mdx"
+            },
+            {
+              "id": "joins-and-grouping",
+              "slug": "joins-and-grouping",
+              "title": "Joins and grouping",
+              "summary": "Answer questions that span several tables with joins and GROUP BY, and avoid the mistakes that give a wrong total, a missing row or a slow page.",
+              "minutes": 20,
+              "file": "developer-tools/databases/joins-and-grouping.mdx"
             }
           ]
         }

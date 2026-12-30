@@ -1,0 +1,622 @@
+A shop's sales report says shipping fees brought in 18.00 this spring. The bank says 13.50. Nobody has lost any money, and no row in the database is wrong. The query joined two tables, and one order's fee was counted twice.
+
+[Splitting data into tables](/learn/developer-tools/databases/designing-tables) stores each fact once, but the questions people ask usually need several tables at a time. In this lesson you'll use joins to put tables back together and grouping to summarize them, and you'll learn to spot the mistakes that give a believable wrong answer.
+
+## Setting up
+
+You need the practice Postgres server from [the psql lesson](/learn/developer-tools/databases/exploring-postgres-with-psql). If you removed it, start a new one, and give it a few seconds:
+
+```bash
+docker run -d --name db -e POSTGRES_PASSWORD=practice postgres:17-alpine
+```
+
+Open psql with `docker exec -it db psql -U postgres`. Create a new database and connect to it, and have psql show `NULL` as something you can see:
+
+```text
+postgres=# CREATE DATABASE sales;
+CREATE DATABASE
+postgres=# \c sales
+You are now connected to database "sales" as user "postgres".
+sales=# \pset null '(null)'
+Null display is "(null)".
+```
+
+These are the tables from the last lesson, with two additions: each order has a `shipping` fee, and it may have used a coupon. Paste them in:
+
+```sql
+CREATE TABLE customers (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL UNIQUE,
+  address text NOT NULL
+);
+
+CREATE TABLE coupons (
+  code text PRIMARY KEY,
+  percent_off integer NOT NULL
+);
+
+CREATE TABLE orders (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id integer NOT NULL REFERENCES customers (id),
+  ordered_on date NOT NULL,
+  ship_to text NOT NULL,
+  shipping numeric(8, 2) NOT NULL,
+  coupon_code text REFERENCES coupons (code)
+);
+
+CREATE TABLE products (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  price numeric(8, 2) NOT NULL CHECK (price >= 0)
+);
+
+CREATE TABLE order_items (
+  order_id integer NOT NULL REFERENCES orders (id),
+  product_id integer NOT NULL REFERENCES products (id),
+  quantity integer NOT NULL CHECK (quantity > 0),
+  unit_price numeric(8, 2) NOT NULL CHECK (unit_price >= 0),
+  PRIMARY KEY (order_id, product_id)
+);
+
+INSERT INTO customers (name, email, address) VALUES
+  ('Ana Silva', 'ana@example.com', '8 Dock Street'),
+  ('Ben Okafor', 'ben@example.com', '4 Mill Lane'),
+  ('Chloe Martin', 'chloe@example.com', '31 Park Avenue'),
+  ('Dev Patel', 'dev@example.com', '7 Station Road');
+
+INSERT INTO coupons (code, percent_off) VALUES
+  ('WELCOME', 10),
+  ('SPRING', 15);
+
+INSERT INTO orders (customer_id, ordered_on, ship_to, shipping, coupon_code) VALUES
+  (1, '2026-03-02', '12 Hill Road', 4.50, 'WELCOME'),
+  (2, '2026-03-05', '4 Mill Lane', 4.50, NULL),
+  (1, '2026-04-18', '8 Dock Street', 4.50, NULL),
+  (3, '2026-04-20', '31 Park Avenue', 0.00, NULL);
+
+INSERT INTO products (name, price) VALUES
+  ('Mug', 9.50),
+  ('Teapot', 25.00);
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES
+  (1, 1, 2, 8.00),
+  (1, 2, 1, 25.00),
+  (2, 1, 1, 8.00),
+  (3, 2, 1, 25.00),
+  (4, 1, 6, 8.00);
+```
+
+## Inner joins: only the matches
+
+A **join** pairs up rows from two tables. The condition after `ON` decides which rows belong together, and it's usually a foreign key equal to the primary key it points to:
+
+```sql
+SELECT customers.name, orders.id AS order_id, orders.ordered_on
+FROM customers
+JOIN orders ON orders.customer_id = customers.id
+ORDER BY orders.id;
+```
+
+```text
+     name     | order_id | ordered_on
+--------------+----------+------------
+ Ana Silva    |        1 | 2026-03-02
+ Ben Okafor   |        2 | 2026-03-05
+ Ana Silva    |        3 | 2026-04-18
+ Chloe Martin |        4 | 2026-04-20
+(4 rows)
+```
+
+You can picture it as a pair of [nested loops](/learn/cs-for-working-devs/big-o/big-o-in-everyday-code): for each customer, look at every order, and keep the pair if the condition is true. Postgres usually finds a faster way, but the result is the same.
+
+Two things about that result are easy to miss:
+
+- **Ana appears twice**, because Ana has two orders. The result has a row for each *matching pair*, so one row now stands for an order, not a customer. Keep asking what one row stands for. It matters a lot once you start adding things up.
+- **Dev doesn't appear at all**, because Dev has no orders. A plain `JOIN` keeps only rows that have a match. Its full name is `INNER JOIN`.
+
+## Left joins: keep everyone
+
+If you want a list of all customers, with their orders if they have any, use a `LEFT JOIN`:
+
+```sql
+SELECT customers.name, orders.id AS order_id, orders.ordered_on
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+ORDER BY customers.id, orders.id;
+```
+
+```text
+     name     | order_id | ordered_on
+--------------+----------+------------
+ Ana Silva    |        1 | 2026-03-02
+ Ana Silva    |        3 | 2026-04-18
+ Ben Okafor   |        2 | 2026-03-05
+ Chloe Martin |        4 | 2026-04-20
+ Dev Patel    |   (null) | (null)
+(5 rows)
+```
+
+A left join keeps every row of the table on the left, the one named first. Where there's no match on the right, it fills in the right-hand columns with `NULL`.
+
+There's a `RIGHT JOIN` too, which keeps every row of the second table, and a `FULL JOIN`, which keeps both. You'll rarely see a right join, since you can swap the tables and use a left one.
+
+### Finding rows with no match
+
+Those `NULL`s are useful. An order's `id` is a primary key, so it's never `NULL` in the table itself. If it's `NULL` after the join, there was no order. That finds the customers who have never bought anything:
+
+```sql
+SELECT customers.name
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+WHERE orders.id IS NULL;
+```
+
+```text
+   name
+-----------
+ Dev Patel
+(1 row)
+```
+
+Test a column that can't be `NULL` in its own table, such as the primary key. If you test `coupon_code`, you'll also catch real orders that didn't use a coupon.
+
+### A filter that undoes the left join
+
+Now say you want every customer, with only the orders they made in April. This looks right:
+
+```sql
+SELECT customers.name, orders.id AS order_id
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+WHERE orders.ordered_on >= '2026-04-01'
+ORDER BY customers.id, orders.id;
+```
+
+```text
+     name     | order_id
+--------------+----------
+ Ana Silva    |        3
+ Chloe Martin |        4
+(2 rows)
+```
+
+Ben and Dev are gone. `WHERE` runs after the join, and for Dev it compares a `NULL` date with April. As you saw in the psql lesson, comparing with `NULL` is never true, so the row is dropped. Ben's only match was a March order, and that was dropped too.
+
+Put the condition in the `ON` instead, so that it decides which orders *match*, not which rows to keep:
+
+```sql
+SELECT customers.name, orders.id AS order_id
+FROM customers
+LEFT JOIN orders
+  ON orders.customer_id = customers.id
+  AND orders.ordered_on >= '2026-04-01'
+ORDER BY customers.id, orders.id;
+```
+
+```text
+     name     | order_id
+--------------+----------
+ Ana Silva    |        3
+ Ben Okafor   |   (null)
+ Chloe Martin |        4
+ Dev Patel    |   (null)
+(4 rows)
+```
+
+Whenever a `WHERE` mentions the right-hand table of a left join, check that you meant it. Apart from `IS NULL`, it nearly always turns the left join into an inner one.
+
+## Grouping: one row for each group
+
+`GROUP BY` gathers rows that share a value and turns each group into a single row. **Aggregate functions** such as `count`, `sum`, `avg`, `min` and `max` work out one value from all the rows in the group.
+
+This groups the order lines by order, to get each order's total:
+
+```sql
+SELECT order_id, count(*) AS lines, sum(quantity * unit_price) AS total
+FROM order_items
+GROUP BY order_id
+ORDER BY order_id;
+```
+
+```text
+ order_id | lines | total
+----------+-------+-------
+        1 |     2 | 41.00
+        2 |     1 |  8.00
+        3 |     1 | 25.00
+        4 |     1 | 48.00
+(4 rows)
+```
+
+With one exception you'll see below, every column you select must either be in the `GROUP BY` or be inside an aggregate. Otherwise Postgres can't tell which of the group's values you want:
+
+```sql
+SELECT order_id, quantity FROM order_items GROUP BY order_id;
+```
+
+```text
+ERROR:  column "order_items.quantity" must appear in the GROUP BY clause or be used in an aggregate function
+LINE 1: SELECT order_id, quantity FROM order_items GROUP BY order_id...
+                         ^
+```
+
+Order 1 has two quantities, 2 and 1, and only one row to show them in. Did you want the sum, or the largest? You have to say.
+
+### Counting when there's nothing to count
+
+Grouping works on the result of a join too. This counts each customer's orders, in two ways:
+
+```sql
+SELECT customers.name, count(*) AS rows, count(orders.id) AS orders
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+GROUP BY customers.id
+ORDER BY customers.id;
+```
+
+```text
+     name     | rows | orders
+--------------+------+--------
+ Ana Silva    |    2 |      2
+ Ben Okafor   |    1 |      1
+ Chloe Martin |    1 |      1
+ Dev Patel    |    1 |      0
+(4 rows)
+```
+
+Dev has no orders, but `count(*)` says 1. It counts *rows*, and the left join made a row for Dev, filled with `NULL`s. `count(orders.id)` counts only the rows where `orders.id` isn't `NULL`, so it gives 0. After a left join, count a column from the right-hand table.
+
+(Here's that exception: selecting `customers.name` is allowed because `customers.id` is the primary key. One `id` means one customer, so there's only one name to choose from.)
+
+The other aggregates skip `NULL` as well. With nothing left to add up, `sum` gives `NULL`, not 0. `coalesce` returns the first of its values that isn't `NULL`, so you can use it to fill in a zero:
+
+```sql
+SELECT customers.name,
+  sum(orders.shipping) AS shipping,
+  coalesce(sum(orders.shipping), 0) AS shipping_or_zero
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+GROUP BY customers.id
+ORDER BY customers.id;
+```
+
+```text
+     name     | shipping | shipping_or_zero
+--------------+----------+------------------
+ Ana Silva    |     9.00 |             9.00
+ Ben Okafor   |     4.50 |             4.50
+ Chloe Martin |     0.00 |             0.00
+ Dev Patel    |   (null) |                0
+(4 rows)
+```
+
+### `WHERE` filters rows, `HAVING` filters groups
+
+To keep only the customers with more than one order, you need to filter on a count. `WHERE` can't do it, because it runs before the groups exist. `HAVING` runs after:
+
+```sql
+SELECT customers.name, count(*) AS orders
+FROM customers
+JOIN orders ON orders.customer_id = customers.id
+GROUP BY customers.id
+HAVING count(*) > 1;
+```
+
+```text
+   name    | orders
+-----------+--------
+ Ana Silva |      2
+(1 row)
+```
+
+You can think of a query as running in this order, which isn't the order you write it in:
+
+1. `FROM` and `JOIN` put the rows together.
+2. `WHERE` drops rows.
+3. `GROUP BY` makes groups.
+4. `HAVING` drops groups.
+5. `SELECT` works out the columns.
+6. `ORDER BY` sorts, and `LIMIT` cuts the result short.
+
+A query can use both filters. `WHERE orders.ordered_on >= '2026-04-01'` with `HAVING count(*) > 1` would find customers with more than one order *since April*. If a condition is about single rows, it goes in `WHERE`. By the time `HAVING` runs, there are only groups left, so it can only use grouped columns and aggregates.
+
+This order also explains the April filter that lost Ben and Dev. The left join had already produced their rows, and then `WHERE` dropped them.
+
+## Joins multiply rows
+
+Back to the wrong report from the start. Here's the right answer, from `orders` alone:
+
+```sql
+SELECT count(*) AS orders, sum(shipping) AS shipping FROM orders;
+```
+
+```text
+ orders | shipping
+--------+----------
+      4 |    13.50
+(1 row)
+```
+
+Then someone wants the number of items sold in the same report, so they join `order_items`:
+
+```sql
+SELECT count(*) AS orders,
+  sum(orders.shipping) AS shipping,
+  sum(order_items.quantity) AS items
+FROM orders
+JOIN order_items ON order_items.order_id = orders.id;
+```
+
+```text
+ orders | shipping | items
+--------+----------+-------
+      5 |    18.00 |    11
+(1 row)
+```
+
+Five orders and 18.00 of shipping, and both are wrong. To see why, look at the rows before they're added up:
+
+```sql
+SELECT orders.id AS order_id, orders.shipping, order_items.product_id, order_items.quantity
+FROM orders
+JOIN order_items ON order_items.order_id = orders.id
+ORDER BY orders.id, order_items.product_id;
+```
+
+```text
+ order_id | shipping | product_id | quantity
+----------+----------+------------+----------
+        1 |     4.50 |          1 |        2
+        1 |     4.50 |          2 |        1
+        2 |     4.50 |          1 |        1
+        3 |     4.50 |          2 |        1
+        4 |     0.00 |          1 |        6
+(5 rows)
+```
+
+Order 1 has two items, so it became two rows, and its shipping fee was copied into both. The items are right, because each one still appears once. Anything from the "one" side of a one-to-many join is repeated for every match on the "many" side.
+
+`count(DISTINCT orders.id)` counts each order once, which fixes the count. Don't try the same trick with the fees. `sum(DISTINCT orders.shipping)` adds up the different *amounts*, so three separate fees of 4.50 become one.
+
+Instead, group the "many" side first, and then join. Now one row stands for one order on both sides, so the join has nothing to repeat. A query in brackets can stand in for a table, as long as you give it a name. The left join keeps any order that has no items yet:
+
+```sql
+SELECT count(*) AS orders,
+  sum(orders.shipping) AS shipping,
+  sum(per_order.items) AS items
+FROM orders
+LEFT JOIN (
+  SELECT order_id, sum(quantity) AS items
+  FROM order_items
+  GROUP BY order_id
+) AS per_order ON per_order.order_id = orders.id;
+```
+
+```text
+ orders | shipping | items
+--------+----------+-------
+      4 |    13.50 |    11
+(1 row)
+```
+
+The same thing happens, only worse, when you join two "many" tables to the same row. An order with 3 items and 2 payments becomes 6 rows, and both totals are wrong.
+
+So before you trust a total, ask **what does one row stand for?** If the answer is "one item of an order", you can't add up a fact about the whole order. When you're not sure, take out the aggregates and look at the rows, as you did here.
+
+## `NULL` never matches
+
+Most of the orders didn't use a coupon, so their `coupon_code` is `NULL`. A join condition has to be true, and a comparison with `NULL` never is. So an inner join from orders to coupons loses three orders out of four:
+
+```sql
+SELECT orders.id AS order_id, coupons.percent_off
+FROM orders
+JOIN coupons ON coupons.code = orders.coupon_code;
+```
+
+```text
+ order_id | percent_off
+----------+-------------
+        1 |          10
+(1 row)
+```
+
+If a foreign key can be `NULL`, you probably want a `LEFT JOIN`.
+
+`GROUP BY` is different. It puts all the `NULL`s together in one group:
+
+```sql
+SELECT coupon_code, count(*) AS orders
+FROM orders
+GROUP BY coupon_code
+ORDER BY coupon_code;
+```
+
+```text
+ coupon_code | orders
+-------------+--------
+ WELCOME     |      1
+ (null)      |      3
+(2 rows)
+```
+
+The most surprising case is `NOT IN`. Which coupons has nobody used? `SPRING` is one, but this doesn't find it:
+
+```sql
+SELECT code FROM coupons
+WHERE code NOT IN (SELECT coupon_code FROM orders);
+```
+
+```text
+ code
+------
+(0 rows)
+```
+
+For `NOT IN` to be true, `SPRING` has to be different from every value in the list. The list includes `NULL`, a missing value, so the answer to "is it different from that one?" is unknown. One unknown is enough to stop the whole test from ever being true, so the query returns nothing, with no error.
+
+Use the left join from earlier instead. An order with no coupon doesn't match anything, so it can't get in the way:
+
+```sql
+SELECT coupons.code
+FROM coupons
+LEFT JOIN orders ON orders.coupon_code = coupons.code
+WHERE orders.id IS NULL;
+```
+
+```text
+  code
+--------
+ SPRING
+(1 row)
+```
+
+You'll also see this written with `NOT EXISTS`, which is just as safe.
+
+## The N+1 query problem
+
+The last mistake isn't in the SQL. It's in the code that sends it. Here's a program that lists each customer's number of orders. The two functions stand in for real database calls, and count how many queries they'd send:
+
+<CodeTabs>
+```python
+order_counts = {1: 2, 2: 1, 3: 1, 4: 0}
+queries = 0
+
+def fetch_customers():
+    # SELECT id, name FROM customers
+    global queries
+    queries += 1
+    return [(1, "Ana"), (2, "Ben"), (3, "Chloe"), (4, "Dev")]
+
+def fetch_order_count(customer_id):
+    # SELECT count(*) FROM orders WHERE customer_id = ...
+    global queries
+    queries += 1
+    return order_counts[customer_id]
+
+for customer_id, name in fetch_customers():
+    print(name, fetch_order_count(customer_id))
+
+print("Queries:", queries)
+```
+```js
+const orderCounts = { 1: 2, 2: 1, 3: 1, 4: 0 };
+let queries = 0;
+
+function fetchCustomers() {
+  // SELECT id, name FROM customers
+  queries += 1;
+  return [[1, "Ana"], [2, "Ben"], [3, "Chloe"], [4, "Dev"]];
+}
+
+function fetchOrderCount(customerId) {
+  // SELECT count(*) FROM orders WHERE customer_id = ...
+  queries += 1;
+  return orderCounts[customerId];
+}
+
+for (const [customerId, name] of fetchCustomers()) {
+  console.log(name, fetchOrderCount(customerId));
+}
+
+console.log("Queries:", queries);
+```
+</CodeTabs>
+
+```text
+Ana 2
+Ben 1
+Chloe 1
+Dev 0
+Queries: 5
+```
+
+That's one query for the list, then one more for each of the N customers, which is why it's called the **N+1 query problem**. Each query may be fast, but each one is also a [round trip](/learn/cs-for-working-devs/how-the-web-works/what-happens-when-you-load-a-page) to the server. If a round trip takes 2 milliseconds, 4 customers cost about 10 milliseconds, and nobody notices. A page of 1,000 customers takes 2 seconds, all of it spent waiting.
+
+It's easy to write by accident, because the query is often hidden. Many programs use an **ORM**, a library that turns rows into objects, and with some of them just reading `customer.orders` inside a loop sends a query. It's also easy to miss, because your test data has five rows and production has thousands.
+
+You already know the fix. Ask for everything at once:
+
+```sql
+SELECT customers.name, count(orders.id) AS orders
+FROM customers
+LEFT JOIN orders ON orders.customer_id = customers.id
+GROUP BY customers.id
+ORDER BY customers.id;
+```
+
+```text
+     name     | orders
+--------------+--------
+ Ana Silva    |      2
+ Ben Okafor   |      1
+ Chloe Martin |      1
+ Dev Patel    |      0
+(4 rows)
+```
+
+It's the same answer from one query, however many customers there are.
+
+If you need the orders themselves, not just a count, you can also use two queries: one for the customers, and one for all their orders, with `WHERE customer_id IN (1, 2, 3, 4)`. Then [group the orders by customer](/learn/foundations/working-with-data/nested-data) in your code. A join would repeat the customer's details on every order, and joining a second list, such as their payments, would multiply the rows again. Most ORMs can do either for you, often under a name like "eager loading".
+
+To find the problem, log the queries that one page sends. The same query many times over, with only the `id` changing, is the sign.
+
+When you've finished, quit psql with `\q`, then remove the practice server and its data:
+
+```bash
+docker rm -f -v db
+```
+
+## Check your understanding
+
+<Quiz title="Joins and grouping">
+  <Question id="how-many-rows">
+    There are three authors. One has written 3 books, one has written 1, and one has written none. How many rows does `authors LEFT JOIN books ON books.author_id = authors.id` give?
+    <Option>3</Option>
+    <Option>4</Option>
+    <Option correct>5</Option>
+    <Explanation>There's a row for each matching pair, so 3 + 1, plus one for the author with no books, filled in with `NULL`. An inner join would give 4.</Explanation>
+  </Question>
+
+  <Question id="missing-authors">
+    You want every author, with only the books they published in 2025, if any. You left join `authors` to `books` and add `WHERE books.year = 2025`. What's wrong?
+    <Option>Nothing: a left join always keeps every author</Option>
+    <Option correct>Authors with no books from 2025 are missing</Option>
+    <Option>Books from other years are still in the result</Option>
+    <Explanation>`WHERE` runs after the join, and drops every row where `books.year` isn't 2025, including the ones filled in with `NULL`. Move the condition into the `ON`, so it decides which books match and not which authors to keep.</Explanation>
+  </Question>
+
+  <Question id="where-or-having">
+    You want the products that have sold more than 100 units in total, counting only sales made this year. Where do the two conditions go?
+    <Option>Both in `WHERE`</Option>
+    <Option correct>The year in `WHERE`, the total in `HAVING`</Option>
+    <Option>The total in `WHERE`, the year in `HAVING`</Option>
+    <Explanation>The year is about single sales, so filter those rows before grouping. The total only exists once the rows are grouped, so it has to go in `HAVING`.</Explanation>
+  </Question>
+
+  <Question id="doubled-budget">
+    Each project has a `budget` and many tasks. A report joins `projects` to `tasks` and selects `sum(projects.budget)`. The total is far too high. Why?
+    <Option correct>Each project's budget is added once for every task it has</Option>
+    <Option>Projects with no tasks are counted as well</Option>
+    <Option>`sum` treats `NULL` budgets as a very large number</Option>
+    <Explanation>The join gives a row for each task, with the project's budget copied into every one. Add up the budgets from `projects` alone, or group the tasks by project before you join. Projects with no tasks aren't the cause: an inner join leaves them out, which would make the total lower, not higher.</Explanation>
+  </Question>
+
+  <Question id="count-the-queries">
+    A page loads 50 blog posts with one query. Then, inside a loop, it loads the author of each post by `id`. How many queries is that, and what's a good fix?
+    <Option>50, and the fix is an index on the author's `id`</Option>
+    <Option>2, so there's nothing to fix</Option>
+    <Option correct>51, and the fix is to join the authors in the first query</Option>
+    <Explanation>One query for the list, plus one for each of the 50 posts. The author's `id` is a primary key, so it already has an index. The time goes on 51 trips to the server. Joining doesn't add any rows here, since each post has only one author.</Explanation>
+  </Question>
+</Quiz>
+
+## Key takeaways
+
+- An inner join keeps only the pairs that match. A left join also keeps left-hand rows with no match, and fills in `NULL`s.
+- To find rows with no match, left join and keep the rows where the right-hand primary key `IS NULL`.
+- Conditions on the right-hand table of a left join usually belong in the `ON`, not the `WHERE`.
+- `WHERE` filters rows before grouping, and `HAVING` filters groups after it.
+- A join repeats the "one" side for every match on the "many" side. Before you add anything up, ask what one row stands for.
+- `count(*)` counts rows, while `count(column)` skips `NULL`s. `NULL` never matches in a join, and it breaks `NOT IN`.
+- Don't send a query for each row in a loop. Use a join, or fetch everything you need in a second query.
