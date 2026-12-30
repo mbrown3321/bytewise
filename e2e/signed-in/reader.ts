@@ -12,8 +12,8 @@ type Fixtures = {
   reader: Reader;
 };
 
-/** The local stack's admin API, for what readers can't do themselves. */
-function adminAuth() {
+/** The local stack's admin client, for what readers can't do themselves. */
+export function admin() {
   const supabase = localSupabase();
   if (!supabase)
     throw new Error(
@@ -21,12 +21,12 @@ function adminAuth() {
     );
   return createClient(supabase.url, supabase.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }).auth;
+  });
 }
 
 /** The link in a password reset email, without sending one. */
 export async function resetLink({ email }: Reader) {
-  const { data, error } = await adminAuth().admin.generateLink({
+  const { data, error } = await admin().auth.admin.generateLink({
     type: "recovery",
     email,
   });
@@ -44,7 +44,7 @@ export async function resetLink({ email }: Reader) {
  */
 export const test = base.extend<Fixtures>({
   createReader: async ({}, provide) => {
-    const auth = adminAuth();
+    const { auth } = admin();
     const ids: string[] = [];
 
     await provide(async () => {

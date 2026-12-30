@@ -33,7 +33,12 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", testIgnore: "signed-in/**" },
-    { name: "signed-in", testMatch: "signed-in/**/*.spec.ts" },
+    { name: "stack", testMatch: "signed-in/stack.setup.ts" },
+    {
+      name: "signed-in",
+      testMatch: "signed-in/**/*.spec.ts",
+      dependencies: ["stack"],
+    },
   ],
   webServer: {
     command: `npm run build && npm run start -- --port ${PORT}`,
