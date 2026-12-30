@@ -59,7 +59,8 @@
     "docker-images-and-containers",
     "exploring-postgres-with-psql",
     "designing-tables",
-    "joins-and-grouping"
+    "joins-and-grouping",
+    "indexes-and-query-plans"
   ],
   "retired": []
 }

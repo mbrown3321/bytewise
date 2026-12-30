@@ -1,0 +1,450 @@
+A page that lists a customer's orders opened instantly when you tested it with twenty orders. A year later, the shop has millions, and the same page takes seconds. Nobody changed the code. The query still gives the right answer, but the database now has far more to read before it can find it.
+
+You could guess at a fix. But Postgres will tell you exactly how it runs a query, if you ask. In this lesson you'll learn to read its answer, add an **index** so it can go straight to the right rows, and see why it sometimes ignores the index you made.
+
+## A table big enough to be slow
+
+You need the practice Postgres server from [the psql lesson](/learn/developer-tools/databases/exploring-postgres-with-psql). If you removed it, start a new one, and give it a few seconds:
+
+```bash
+docker run -d --name db -e POSTGRES_PASSWORD=practice postgres:17-alpine
+```
+
+Open psql with `docker exec -it db psql -U postgres`, then create a database for this lesson and connect to it:
+
+```text
+postgres=# CREATE DATABASE speed;
+CREATE DATABASE
+postgres=# \c speed
+You are now connected to database "speed" as user "postgres".
+```
+
+This makes a table of a million orders, from 20,000 customers. `generate_series` produces the numbers from 0 to 999,999, and the `SELECT` turns each one into a made-up order. About one order in a thousand is still pending:
+
+```sql
+CREATE TABLE orders (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id integer NOT NULL,
+  ordered_on date NOT NULL,
+  status text NOT NULL,
+  total numeric(8, 2) NOT NULL
+);
+
+SELECT setseed(0.5);
+
+INSERT INTO orders (customer_id, ordered_on, status, total)
+SELECT
+  random(1, 20000),
+  date '2024-01-01' + n / 1000,
+  CASE WHEN random() < 0.001 THEN 'pending' ELSE 'delivered' END,
+  random(5.00, 200.00)
+FROM generate_series(0, 999999) AS n;
+
+VACUUM ANALYZE orders;
+```
+
+`setseed` makes the random numbers come out the same each time, so your rows should match the ones here. `VACUUM ANALYZE` tidies the new table and collects statistics about it, which you'll need later. The statistics come from a random sample, so the estimates you see may differ a little from these.
+
+For a big table, Postgres may split the work between several processes, which makes its plans longer. Turn that off for this session, to keep them easy to read:
+
+```sql
+SET max_parallel_workers_per_gather = 0;
+```
+
+## Asking for the plan
+
+SQL says *what* you want, not how to get it. Part of Postgres called the **planner** works out the ways it could run your query, estimates what each would cost, and picks the cheapest. Put `EXPLAIN` in front of a query to see the plan it chose:
+
+```sql
+EXPLAIN SELECT * FROM orders WHERE customer_id = 42;
+```
+
+```text
+                         QUERY PLAN
+------------------------------------------------------------
+ Seq Scan on orders  (cost=0.00..19853.00 rows=50 width=27)
+   Filter: (customer_id = 42)
+(2 rows)
+```
+
+A **sequential scan** (`Seq Scan`) reads the whole table from start to finish, and `Filter` is the test it applies to each row. The numbers in brackets are estimates:
+
+- **`cost`** is in made-up units, useful only for comparing plans. The first number is the cost before the first row can come out, and the second is the total.
+- **`rows`** is how many rows it expects to find.
+- **`width`** is the average size of a row, in bytes.
+
+`EXPLAIN` doesn't run the query, so it answers at once, even for a query that would take an hour.
+
+## Measuring what really happened
+
+`EXPLAIN ANALYZE` does run the query. It shows the same plan, with real measurements beside the estimates:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 42;
+```
+
+```text
+                                               QUERY PLAN
+--------------------------------------------------------------------------------------------------------
+ Seq Scan on orders  (cost=0.00..19853.00 rows=50 width=27) (actual time=0.077..20.365 rows=58 loops=1)
+   Filter: (customer_id = 42)
+   Rows Removed by Filter: 999942
+ Planning Time: 0.221 ms
+ Execution Time: 20.395 ms
+(5 rows)
+```
+
+The actual time is in milliseconds. Yours will be different, since it depends on the machine, on what else it's doing, and on how much of the table is already in memory. Look at the line that doesn't change: `Rows Removed by Filter: 999942`. Postgres read a million rows to find 58.
+
+20 milliseconds might not sound slow. But this is a small table that fits in memory, on a computer with nothing else to do. A sequential scan is [O(n)](/learn/cs-for-working-devs/big-o/what-big-o-measures): with 100 times the rows, it's 100 times the work. Add slow disks, and hundreds of people opening the page at once, and you have the seconds from the start of this lesson.
+
+When you read a plan, check three things first:
+
+1. **Where does the time go?** Plans can have several steps, and a step's time includes the steps inside it.
+2. **Is a step reading far more rows than it keeps?** That's the sign of a missing index.
+3. **Are the estimated and actual `rows` close?** Here they're 50 and 58, which is fine. If they're wildly different, the planner is choosing with bad information.
+
+`loops` is how many times the step ran. In a join it can be thousands, and then the time and the rows are averages for a single run, so multiply them by `loops` to get the total.
+
+### Be careful with writes
+
+`EXPLAIN ANALYZE` runs *any* statement you give it. On a `DELETE`, the rows are really deleted. So wrap it in a [transaction](/learn/developer-tools/databases/exploring-postgres-with-psql), and roll back:
+
+```sql
+BEGIN;
+EXPLAIN ANALYZE DELETE FROM orders WHERE customer_id = 42;
+ROLLBACK;
+```
+
+Even then, the work is done before it's undone, and it locks the rows meanwhile. On a database that people are using, plain `EXPLAIN` is the safer choice for a write.
+
+## Adding an index
+
+An index is a separate, sorted structure that the database keeps beside the table. For each value in a column, it says where to find the matching rows, much like the index at the back of a book. In Postgres it's normally a B-tree, and [Trees and binary search trees](/learn/cs-for-working-devs/trees-and-graphs/trees-and-binary-search-trees) explains how one finds a value among millions in a few steps. Because it's sorted, equal values sit side by side. Postgres jumps to the first match, then reads on until the matches stop. **An index works best when the rows you want are in one unbroken stretch of it.** Keep that in mind, because it explains most of what follows.
+
+You already have one index, which `\d orders` lists under `Indexes`. Postgres made it for the primary key, so a search by `id` doesn't need to read the table:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM orders WHERE id = 42;
+```
+
+```text
+                                                     QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------
+ Index Scan using orders_pkey on orders  (cost=0.42..8.44 rows=1 width=27) (actual time=0.012..0.012 rows=1 loops=1)
+   Index Cond: (id = 42)
+ Planning Time: 0.217 ms
+ Execution Time: 0.045 ms
+(4 rows)
+```
+
+`Index Scan` means Postgres found the entry in the index and followed it to the row. `Index Cond` is the part of the `WHERE` that the index could answer.
+
+Nothing like that exists for `customer_id`, so make one:
+
+```sql
+CREATE INDEX orders_customer_id_idx ON orders (customer_id);
+```
+
+Then run the slow query again. `COSTS OFF` hides the estimates, to keep the lines short:
+
+```sql
+EXPLAIN (ANALYZE, COSTS OFF) SELECT * FROM orders WHERE customer_id = 42;
+```
+
+```text
+                                          QUERY PLAN
+----------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on orders (actual time=0.023..0.268 rows=58 loops=1)
+   Recheck Cond: (customer_id = 42)
+   Heap Blocks: exact=57
+   ->  Bitmap Index Scan on orders_customer_id_idx (actual time=0.014..0.014 rows=58 loops=1)
+         Index Cond: (customer_id = 42)
+ Planning Time: 0.257 ms
+ Execution Time: 0.302 ms
+(7 rows)
+```
+
+From 20 milliseconds to a fraction of one, for the same 58 rows, with no change to the query. Nothing says `Rows Removed by Filter` any more, because Postgres read only the rows it wanted.
+
+This plan has two steps, one inside the other. Read it from the most indented line outwards:
+
+1. **`Bitmap Index Scan`** searches the index and makes a list of where the matching rows are.
+2. **`Bitmap Heap Scan`** fetches them from the table (the **heap** is Postgres's name for the table's own storage).
+
+Postgres stores rows in 8 KB **pages**, and reads a whole page at a time. Making the list first means it can visit each page once, in order, even if several matching rows are on it. It's still using your index. You'll tend to see a plain `Index Scan` when it expects only a few rows, when it wants them in the index's order, or when the table already stores them in nearly that order.
+
+In a real database, `customer_id` would be a foreign key. Postgres [doesn't index those for you](/learn/developer-tools/databases/designing-tables), so they're a common place to find a missing index. Joins often need them too: to join one customer to their orders, Postgres has to find the orders with that `customer_id`, which is this same search.
+
+One warning before you do this at work: `CREATE INDEX` stops anyone from writing to the table until it's done. On a busy database, use `CREATE INDEX CONCURRENTLY`, which takes longer but lets writes carry on.
+
+## Indexes on more than one column
+
+The orders page doesn't show everything. It shows the customer's five latest orders:
+
+```sql
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT * FROM orders WHERE customer_id = 42 ORDER BY ordered_on DESC LIMIT 5;
+```
+
+```text
+                                                QUERY PLAN
+----------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.221..0.221 rows=5 loops=1)
+   ->  Sort (actual time=0.220..0.220 rows=5 loops=1)
+         Sort Key: ordered_on DESC
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  Bitmap Heap Scan on orders (actual time=0.014..0.202 rows=58 loops=1)
+               Recheck Cond: (customer_id = 42)
+               Heap Blocks: exact=57
+               ->  Bitmap Index Scan on orders_customer_id_idx (actual time=0.007..0.008 rows=58 loops=1)
+                     Index Cond: (customer_id = 42)
+ Planning Time: 0.281 ms
+ Execution Time: 0.247 ms
+(11 rows)
+```
+
+Postgres uses the index to find all 58 of the customer's orders, sorts them by date, and throws away all but five. That's quick for 58 orders, but it wouldn't be for a customer with 500,000.
+
+An index can cover several columns. Then it's sorted by the first, and rows with the same first value are sorted by the second:
+
+```sql
+CREATE INDEX orders_customer_id_ordered_on_idx ON orders (customer_id, ordered_on);
+```
+
+```sql
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT * FROM orders WHERE customer_id = 42 ORDER BY ordered_on DESC LIMIT 5;
+```
+
+```text
+                                                      QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.018..0.030 rows=5 loops=1)
+   ->  Index Scan Backward using orders_customer_id_ordered_on_idx on orders (actual time=0.017..0.029 rows=5 loops=1)
+         Index Cond: (customer_id = 42)
+ Planning Time: 0.344 ms
+ Execution Time: 0.045 ms
+(5 rows)
+```
+
+The sort is gone. All of customer 42's orders are together in the index, already in date order. Postgres starts at the latest one, reads backwards, and stops after five. It would do the same small amount of work however many orders the customer had.
+
+### The order of the columns matters
+
+Does that index also help to find every customer's orders from one day?
+
+```sql
+EXPLAIN (ANALYZE, COSTS OFF) SELECT * FROM orders WHERE ordered_on = '2025-06-01';
+```
+
+```text
+                            QUERY PLAN
+-------------------------------------------------------------------
+ Seq Scan on orders (actual time=11.097..21.022 rows=1000 loops=1)
+   Filter: (ordered_on = '2025-06-01'::date)
+   Rows Removed by Filter: 999000
+ Planning Time: 0.278 ms
+ Execution Time: 21.062 ms
+(5 rows)
+```
+
+No: it's back to reading the whole table. Think of a phone book, sorted by last name and then by first name. It's quick to find everyone called Silva, and quick to find Ana Silva. But to find everyone called Ana, you'd have to read the whole book, because the Anas are spread all through it, not in one stretch.
+
+So an index on `(customer_id, ordered_on)` helps with searches on:
+
+- `customer_id` alone
+- `customer_id` and `ordered_on` together
+
+It doesn't do much for `ordered_on` alone. (From version 18, Postgres can sometimes skip through an index like this, but only when the first column has few different values.)
+
+To choose the order, put the columns you compare with `=` first, then the one you sort by or search for a range of. With `customer_id` first, customer 42's orders since June are side by side. With `ordered_on` first, Postgres would have to go through everyone's orders since June to pick out theirs.
+
+It also means the first index you made is no longer needed, since the new one can do its job. Drop it (on a busy database, `DROP INDEX` has a `CONCURRENTLY` version too):
+
+```sql
+DROP INDEX orders_customer_id_idx;
+```
+
+## When Postgres ignores your index
+
+Sometimes you add an index, and the plan doesn't change. Usually there's a good reason. Index the `status` column, then search for the pending orders:
+
+```sql
+CREATE INDEX orders_status_idx ON orders (status);
+```
+
+```sql
+EXPLAIN SELECT * FROM orders WHERE status = 'pending';
+```
+
+```text
+                                     QUERY PLAN
+-------------------------------------------------------------------------------------
+ Index Scan using orders_status_idx on orders  (cost=0.42..50.84 rows=1067 width=27)
+   Index Cond: (status = 'pending'::text)
+(2 rows)
+```
+
+That uses the index. (It's a plain `Index Scan` this time, but either kind means the index is doing its job.) Now search for the delivered ones:
+
+```sql
+EXPLAIN SELECT * FROM orders WHERE status = 'delivered';
+```
+
+```text
+                           QUERY PLAN
+----------------------------------------------------------------
+ Seq Scan on orders  (cost=0.00..19853.00 rows=998933 width=27)
+   Filter: (status = 'delivered'::text)
+(2 rows)
+```
+
+It's the same column and the same index, but a different plan, and the planner is right. Nearly every order is delivered. An index only says where the rows are, and Postgres still has to fetch them. Customer 42's 58 orders were on 57 different pages. That's fine for 58 rows, but to fetch most of the table it would visit nearly every page anyway, on top of reading the index. Reading the table from start to finish is less work.
+
+There's no fixed point where an index stops being worth it. The planner compares the costs each time.
+
+The planner knew the difference before it ran anything, because of the statistics that `ANALYZE` collected: roughly how many different values each column has, and which are the most common. That's where the `rows` estimates come from.
+
+Here are the usual reasons for an index being ignored:
+
+- **The query wants a large part of the table.** Reading all of it is cheaper.
+- **The table is small.** If it fits in a page or two, an index only adds steps. That's why a plan from your test database can look nothing like the one in production.
+- **The query doesn't use the index's first column**, as with the phone book.
+- **The statistics are out of date.** Postgres refreshes them by itself, but it can take a while to catch up after a big import. Run `ANALYZE orders;` if the estimates look wrong.
+- **The query searches for the middle or end of some text**, as in `LIKE '%mug'`. The index is sorted by the *start* of the text. `LIKE 'mug%'` can use an index, but in most databases it has to be one made for the purpose, with `text_pattern_ops`.
+- **The query changes the column before comparing it.**
+
+The last one catches a lot of people. Say you want to match the status whatever its capital letters:
+
+```sql
+EXPLAIN SELECT * FROM orders WHERE lower(status) = 'pending';
+```
+
+```text
+                          QUERY PLAN
+--------------------------------------------------------------
+ Seq Scan on orders  (cost=0.00..22353.00 rows=5000 width=27)
+   Filter: (lower(status) = 'pending'::text)
+(2 rows)
+```
+
+The index is sorted by `status`, not by `lower(status)`, so Postgres can't tell where the matches would be, and has to work out the value for every row. The same goes for `customer_id + 1 = 43`, or for taking the year out of a date to compare it.
+
+Often you can rewrite the query to leave the column alone. For orders from 2025, ask for a range: `ordered_on >= '2025-01-01' AND ordered_on < '2026-01-01'`. Then an index that starts with `ordered_on` can help, if there is one. If you can't rewrite it, you can index the result of the function instead, with `CREATE INDEX ON orders (lower(status))`.
+
+You can also index only the rows you search for. `orders_status_idx` has a million entries, and only the thousand or so pending ones are any use. A **partial index**, such as `CREATE INDEX ON orders (ordered_on) WHERE status = 'pending'`, leaves out the rest, so it's tiny. Postgres can use it for queries that include the same condition.
+
+## What an index costs
+
+If indexes make searches so much faster, why not index every column? Because each one is a second copy of some of your data, and it has to be kept up to date.
+
+To see what that costs, make two empty copies of the table, one without indexes and one with the three that `orders` has now. Then turn on psql's timer, and fill them both:
+
+```sql
+CREATE TABLE without_indexes (LIKE orders);
+CREATE TABLE with_indexes (LIKE orders INCLUDING INDEXES);
+```
+
+```sql
+\timing on
+INSERT INTO without_indexes SELECT * FROM orders;
+INSERT INTO with_indexes SELECT * FROM orders;
+\timing off
+```
+
+```text
+Timing is on.
+INSERT 0 1000000
+Time: 283.071 ms
+INSERT 0 1000000
+Time: 2135.113 ms (00:02.135)
+Timing is off.
+```
+
+The exact times will vary, but the gap won't close. Every new row needs a new entry in every index, each in its own sorted place. Many updates have to do the same, and the entries for deleted rows have to be cleaned up later.
+
+They take up space as well. Postgres keeps a record of each index, including how many times it's been used:
+
+```sql
+SELECT indexrelname AS index,
+  pg_size_pretty(pg_relation_size(indexrelid)) AS size,
+  idx_scan AS scans
+FROM pg_stat_user_indexes
+WHERE relname = 'orders'
+ORDER BY indexrelname;
+```
+
+```text
+               index               |  size   | scans
+-----------------------------------+---------+-------
+ orders_customer_id_ordered_on_idx | 21 MB   |     1
+ orders_pkey                       | 21 MB   |     1
+ orders_status_idx                 | 6904 kB |     0
+(3 rows)
+```
+
+The table itself is 57 MB, so its indexes are almost as big as the data. (Your `scans` will depend on what you've tried.)
+
+In a real database, an index that still has 0 scans after months of normal use is slowing down every write for nothing, and you can probably drop it. (If you have read replicas, check those too, since each server keeps its own count.) Keep the ones behind a primary key or a `UNIQUE` rule, though, even if no search uses them: they're how Postgres enforces the rule.
+
+So don't add indexes just in case. Start from a query that's really slow, look at its plan, add the index it needs, and look at the plan again to check that it worked. Do it with a realistic amount of data, or the planner may well choose something else.
+
+When you've finished, quit psql with `\q`, then remove the practice server and its data:
+
+```bash
+docker rm -f -v db
+```
+
+## Check your understanding
+
+<Quiz title="Indexes and query plans">
+  <Question id="read-the-plan">
+    A plan shows a `Seq Scan` with `rows=3` found and `Rows Removed by Filter: 2000000`. What does that tell you?
+    <Option>The query deleted two million rows</Option>
+    <Option correct>Postgres read about two million rows to find three, so an index would probably help</Option>
+    <Option>The table's statistics are out of date</Option>
+    <Explanation>The filter is the `WHERE` test, and "removed" means left out of the result. Reading a huge number of rows to keep a handful is just what an index avoids. Bad statistics show up as a big gap between the estimated and actual `rows`.</Explanation>
+  </Question>
+
+  <Question id="explain-analyze-update">
+    You run `EXPLAIN ANALYZE UPDATE products SET price = price * 2;` to see how long it would take. What happens to the prices?
+    <Option>Nothing: `EXPLAIN` never changes data</Option>
+    <Option correct>They all double</Option>
+    <Option>They double, then go back when the plan has been shown</Option>
+    <Explanation>`ANALYZE` runs the statement for real. Plain `EXPLAIN` doesn't. If you need the measurements, use `BEGIN` first and `ROLLBACK` after.</Explanation>
+  </Question>
+
+  <Question id="column-order">
+    A page runs `WHERE shop_id = 7 AND created_at > '2026-01-01'`. There are thousands of shops. Which index suits it best?
+    <Option correct>`(shop_id, created_at)`</Option>
+    <Option>`(created_at, shop_id)`</Option>
+    <Option>They're the same, since both contain both columns</Option>
+    <Explanation>With `shop_id` first, all the rows for shop 7 are together, in date order, so the matches are one unbroken stretch of the index. With `created_at` first, Postgres has to go through every shop's entries since January to pick out one shop's.</Explanation>
+  </Question>
+
+  <Question id="ignored-index">
+    You index `is_active` on a table where 97% of users are active. `WHERE is_active = true` still uses a sequential scan. Why?
+    <Option>Postgres can't index `boolean` columns</Option>
+    <Option>You need to restart the server before it uses a new index</Option>
+    <Option correct>Reading the whole table is cheaper than using an index to fetch nearly all of it</Option>
+    <Explanation>The planner knows from its statistics that almost every row matches. A search for the 3% who aren't active might well use the index.</Explanation>
+  </Question>
+
+  <Question id="index-everything">
+    A table takes in thousands of new rows a second, and someone suggests indexing all 15 columns to be safe. What's the main problem?
+    <Option correct>Every insert would have to update 15 indexes, so writes would be much slower</Option>
+    <Option>Postgres allows only one index on each table</Option>
+    <Option>Searches would be slower, because Postgres would read all 15 indexes each time</Option>
+    <Explanation>Each index has to be kept up to date on every insert, and takes up space. Add the ones that real queries need. A search uses only the indexes the planner picks.</Explanation>
+  </Question>
+</Quiz>
+
+## Key takeaways
+
+- A sequential scan reads the whole table, so it gets slower as the table grows. An index is sorted, so Postgres can go straight to the rows it needs.
+- `EXPLAIN` shows the plan and its estimates. `EXPLAIN ANALYZE` runs the query and shows what really happened, so roll back if it's a write.
+- In a plan, look for the step that takes the time, for steps that read far more rows than they keep, and for estimates that are far from the actual numbers.
+- An index on `(a, b)` helps searches on `a`, or on `a` and `b`, but not much on `b` alone. Put the columns you compare with `=` first.
+- Postgres ignores an index when reading the table is cheaper, or when the query changes the column before comparing it.
+- Every index slows down writes and takes up space. Add one for a query you've measured, then check that the plan uses it.

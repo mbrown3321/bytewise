@@ -639,6 +639,14 @@
               "summary": "Answer questions that span several tables with joins and GROUP BY, and avoid the mistakes that give a wrong total, a missing row or a slow page.",
               "minutes": 20,
               "file": "developer-tools/databases/joins-and-grouping.mdx"
+            },
+            {
+              "id": "indexes-and-query-plans",
+              "slug": "indexes-and-query-plans",
+              "title": "Indexes and query plans",
+              "summary": "Find out why a query is slow with EXPLAIN, speed it up with the right index, and learn why Postgres sometimes ignores one and what each one costs.",
+              "minutes": 20,
+              "file": "developer-tools/databases/indexes-and-query-plans.mdx"
             }
           ]
         }
